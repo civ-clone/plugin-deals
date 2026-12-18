@@ -1,0 +1,35 @@
+{
+  "name": "@civ-clone/deals",
+  "version": "0.1.0",
+  "description": "Deals between players in a civ-clone game: what each term is worth, what a computer player makes of a deal, and what it puts back.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-deals.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "civ-clone": {
+    "addOn": {
+      "id": "deals"
+    }
+  },
+  "peerDependencies": {
+    "@civ-clone/base-city-yield-gold": "^0.1.1",
+    "@civ-clone/base-deal-term-advance": "^0.1.0",
+    "@civ-clone/base-deal-term-gold": "^0.1.0",
+    "@civ-clone/base-deal-term-gold-each-turn": "^0.1.0",
+    "@civ-clone/base-deal-term-maps": "^0.1.0",
+    "@civ-clone/base-deal-term-unit": "^0.1.0",
+    "@civ-clone/core-agreement": "^0.1.0",
+    "@civ-clone/core-city-build": "^0.1.28",
+    "@civ-clone/core-deal": "^0.1.0",
+    "@civ-clone/core-diplomacy": "^0.1.10",
+    "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-player": "^0.1.10",
+    "@civ-clone/core-rule": "^0.1.13",
+    "@civ-clone/core-science": "^0.1.11"
+  }
+}

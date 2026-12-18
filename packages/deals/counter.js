@@ -1,0 +1,120 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.counterTo = void 0;
+const judge_1 = require("./judge");
+const worth_1 = require("./worth");
+const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
+const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
+const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const settle_1 = require("@civ-clone/core-deal/settle");
+const terms_1 = require("@civ-clone/core-deal/terms");
+/** What a price is rounded up to, where whoever pays it has that much. */
+const ROUNDED_TO = 5;
+const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
+/**
+ * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
+ *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of is made up by what suits them least badly
+ *  to ask for: giving less gold, then more gold, then gold each turn, then an advance.
+ *
+ * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
+ *  `least` is as for `judge`, and then it may give them nothing: what it stands in for didn't either.
+ */
+const counterTo = (game, deal, player, least = 0) => {
+    const other = (0, worth_1.otherOn)(deal, player), first = (0, judge_1.judge)(game, deal, player, least);
+    if (first.answer === 'agreed') {
+        return null;
+    }
+    const refusals = first.answer === 'refused' ? first.refusals : [], wanted = refusals.flatMap(({ wants }) => wants === undefined ? [] : [wants]), unwanted = refusals
+        .filter(({ wants }) => wants === undefined)
+        .map(({ term }) => term);
+    if (unwanted.includes(null)) {
+        return null;
+    }
+    const terms = [...deal.terms(), ...wanted].filter((term) => !unwanted.some((one) => one === term ||
+        // A treaty is on both lists, so both come off.
+        (one.isTreaty() && term.constructor === one.constructor))), 
+    // Nobody is asked for something for nothing, unless `player` had asked for it already.
+    isFair = (made) => least > 0 || made.some((term) => term.from() === player), 
+    // Put by `player`, so what they give comes first.
+    make = (...made) => new Deal_1.default(player, other, ...made), takes = (made) => {
+        const put = make(...made);
+        return (isFair(made) &&
+            (0, judge_1.judge)(game, put, player, least).answer === 'agreed' &&
+            (0, settle_1.checkDeal)(put, game.rules) === null);
+    };
+    if (!isFair(terms)) {
+        return null;
+    }
+    if (refusals.length > 0 && takes(terms)) {
+        return make(...terms);
+    }
+    const made = (0, judge_1.judge)(game, make(...terms), player, least);
+    if (made.answer !== 'short') {
+        return null;
+    }
+    const { by } = made, without = (...taken) => terms.filter((term) => !taken.includes(term)), goldFrom = (from) => terms.find((term) => term instanceof GoldTerm_1.default && term.from() === from), most = (kind) => {
+        var _a;
+        const [all] = (0, terms_1.choicesOf)(other, player, kind, game.rules);
+        return (_a = all === null || all === void 0 ? void 0 : all.amount()) !== null && _a !== void 0 ? _a : 0;
+    }, 
+    // Each worked out only if the one before won't do.
+    ways = [
+        () => {
+            const given = goldFrom(player);
+            if (given === undefined || terms.length === 1) {
+                return null;
+            }
+            // What isn't given needs no margin on it either.
+            const less = by / (1 + (0, worth_1.marginWith)(game, player, other)), left = Math.floor((given.amount() - less) / ROUNDED_TO) * ROUNDED_TO;
+            return left > 0
+                ? [...without(given), new GoldTerm_1.default(player, other, left)]
+                : null;
+        },
+        () => {
+            var _a;
+            const put = goldFrom(other), exact = Math.ceil(((_a = put === null || put === void 0 ? void 0 : put.amount()) !== null && _a !== void 0 ? _a : 0) + by), limit = most(GoldTerm_1.default);
+            return exact <= limit
+                ? [
+                    ...without(put),
+                    new GoldTerm_1.default(other, player, Math.min(roundedUp(exact), limit)),
+                ]
+                : null;
+        },
+        () => {
+            var _a, _b, _c;
+            const put = terms.find((term) => term instanceof GoldEachTurnTerm_1.default && term.from() === other), [each] = [new GoldEachTurnTerm_1.default(other, player, 1)].map((term) => (0, worth_1.termWorth)(game, term, player));
+            // Nothing is owed by someone never trusted to pay.
+            if ((0, worth_1.trustIn)(game, player, other) === 0 || !(each > 0)) {
+                return null;
+            }
+            const amount = ((_a = put === null || put === void 0 ? void 0 : put.amount()) !== null && _a !== void 0 ? _a : 0) + Math.ceil(by / each), 
+            // What they have now is the most they may promise, and it would leave them nothing for anything else.
+            limit = Math.floor((most(GoldEachTurnTerm_1.default) - ((_c = (_b = goldFrom(other)) === null || _b === void 0 ? void 0 : _b.amount()) !== null && _c !== void 0 ? _c : 0)) / 2);
+            return amount <= limit
+                ? [...without(put), new GoldEachTurnTerm_1.default(other, player, amount)]
+                : null;
+        },
+        () => {
+            const [cheapest] = (0, terms_1.choicesOf)(other, player, AdvanceTerm_1.default, game.rules)
+                .filter((choice) => !terms.some((term) => term.isSameAs(choice)))
+                .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
+                .filter(([, worth]) => worth >= by)
+                .sort(([, a], [, b]) => a - b);
+            return cheapest === undefined ? null : [...terms, cheapest[0]];
+        },
+    ];
+    for (const way of ways) {
+        const tried = way();
+        if (tried !== null && takes(tried)) {
+            return make(...tried);
+        }
+    }
+    return null;
+};
+exports.counterTo = counterTo;
+exports.default = exports.counterTo;
+//# sourceMappingURL=counter.js.map

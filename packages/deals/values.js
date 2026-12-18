@@ -1,0 +1,100 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.valueRules = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_GIVEN = void 0;
+const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
+const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
+const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
+const agreeing_1 = require("@civ-clone/core-agreement/agreeing");
+const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
+const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
+const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
+const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
+const criteria_1 = require("@civ-clone/core-deal/criteria");
+/**
+ * What giving an advance away loses its giver, as a part of what it is worth to whoever gets it. They still know it, but
+ *  the other player catches up. It is below 1, or two players with an advance each would never swap them.
+ */
+exports.ADVANCE_GIVEN = 0.6;
+/** How much less an advance is worth once everyone else knows it. */
+exports.ADVANCE_COMMON = 0.5;
+/** What a tile a player hasn't seen is worth to them, in gold. */
+exports.TILE_SEEN = 0.25;
+/** What showing a map loses its giver, as a part of what it is worth to whoever sees it. */
+exports.MAPS_GIVEN = 0.5;
+/** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
+exports.UNIT_GIVEN = 1.5;
+/**
+ * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
+ *  counting whoever would give it to them.
+ */
+const advanceWorth = (game, AdvanceType, player, from) => {
+    const [research] = game.playerResearch.getBy('player', player);
+    if (research === undefined) {
+        return 0;
+    }
+    const [cost] = game.rules.process(Cost_1.default, AdvanceType, research), others = game.playerResearch
+        .entries()
+        .filter((other) => other !== research &&
+        other.player() !== from &&
+        game.players.includes(other.player())), knowing = others.filter((other) => other.completed(AdvanceType)).length;
+    return Math.round((cost !== null && cost !== void 0 ? cost : 0) *
+        (1 - (others.length === 0 ? 0 : knowing / others.length) * exports.ADVANCE_COMMON));
+};
+exports.advanceWorth = advanceWorth;
+/** What being shown `from`'s map is worth to `to`. */
+const mapsWorth = (game, from, to) => {
+    const [shown] = game.playerWorlds.getBy('player', from), [known] = game.playerWorlds.getBy('player', to);
+    return shown === undefined || known === undefined
+        ? 0
+        : Math.round(shown.tiles().filter((tile) => !known.includes(tile.tile())).length *
+            exports.TILE_SEEN);
+};
+exports.mapsWorth = mapsWorth;
+/** What `term`'s unit cost to build. */
+const unitWorth = (game, term) => {
+    var _a;
+    const UnitType = term.unit().sourceClass(), [cost] = game.rules.process(BuildCost_1.default, { item: () => UnitType }, null);
+    return (_a = cost === null || cost === void 0 ? void 0 : cost.value()) !== null && _a !== void 0 ? _a : 0;
+};
+exports.unitWorth = unitWorth;
+const rule = (name, kind, worth) => new TermValue_1.default(`deals:term/value/${name}`, (0, criteria_1.termIs)(kind), new Effect_1.default((term, player) => {
+    const { given, got } = worth(term);
+    return player === term.to()
+        ? got
+        : player === term.from()
+            ? // Not `-0`, which isn't the 0 a test or a page expects.
+                0 - given
+            : 0;
+}));
+/** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
+const valueRules = (game) => [
+    rule('gold', GoldTerm_1.default, (term) => ({
+        given: term.amount(),
+        got: term.amount(),
+    })),
+    rule('gold-each-turn', GoldEachTurnTerm_1.default, (term) => {
+        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term));
+        return { given: total, got: total };
+    }),
+    rule('advance', AdvanceTerm_1.default, (term) => {
+        const worth = (0, exports.advanceWorth)(game, term.advance(), term.to(), term.from());
+        return { given: Math.round(worth * exports.ADVANCE_GIVEN), got: worth };
+    }),
+    rule('maps', MapsTerm_1.default, (term) => {
+        const worth = (0, exports.mapsWorth)(game, term.from(), term.to());
+        return { given: Math.round(worth * exports.MAPS_GIVEN), got: worth };
+    }),
+    rule('unit', UnitTerm_1.default, (term) => {
+        const worth = (0, exports.unitWorth)(game, term);
+        return { given: Math.round(worth * exports.UNIT_GIVEN), got: worth };
+    }),
+];
+exports.valueRules = valueRules;
+exports.default = exports.valueRules;
+//# sourceMappingURL=values.js.map

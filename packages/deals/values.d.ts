@@ -1,0 +1,30 @@
+import Advance from '@civ-clone/core-science/Advance';
+import Game from '@civ-clone/core-game/Game';
+import Player from '@civ-clone/core-player/Player';
+import TermValue from '@civ-clone/core-deal/Rules/TermValue';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+/**
+ * What giving an advance away loses its giver, as a part of what it is worth to whoever gets it. They still know it, but
+ *  the other player catches up. It is below 1, or two players with an advance each would never swap them.
+ */
+export declare const ADVANCE_GIVEN = 0.6;
+/** How much less an advance is worth once everyone else knows it. */
+export declare const ADVANCE_COMMON = 0.5;
+/** What a tile a player hasn't seen is worth to them, in gold. */
+export declare const TILE_SEEN = 0.25;
+/** What showing a map loses its giver, as a part of what it is worth to whoever sees it. */
+export declare const MAPS_GIVEN = 0.5;
+/** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
+export declare const UNIT_GIVEN = 1.5;
+/**
+ * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
+ *  counting whoever would give it to them.
+ */
+export declare const advanceWorth: (game: Game, AdvanceType: typeof Advance, player: Player, from: Player) => number;
+/** What being shown `from`'s map is worth to `to`. */
+export declare const mapsWorth: (game: Game, from: Player, to: Player) => number;
+/** What `term`'s unit cost to build. */
+export declare const unitWorth: (game: Game, term: UnitTerm) => number;
+/** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
+export declare const valueRules: (game: Game) => TermValue[];
+export default valueRules;

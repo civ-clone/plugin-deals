@@ -1,0 +1,9 @@
+{
+  "extends": "./tsconfig.json",
+  "exclude": [
+    "node_modules",
+    "**/*.d.ts",
+    "packages/*/tests/**",
+    "packages/ui-deals/**"
+  ]
+}

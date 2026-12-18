@@ -1,0 +1,181 @@
+import { judge } from './judge';
+import { marginWith, otherOn, termWorth, trustIn } from './worth';
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import Deal from '@civ-clone/core-deal/Deal';
+import Game from '@civ-clone/core-game/Game';
+import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import Player from '@civ-clone/core-player/Player';
+import Term from '@civ-clone/core-deal/Term';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { choicesOf } from '@civ-clone/core-deal/terms';
+
+/** What a price is rounded up to, where whoever pays it has that much. */
+const ROUNDED_TO = 5;
+
+const roundedUp = (amount: number): number =>
+  Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
+
+/**
+ * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
+ *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of is made up by what suits them least badly
+ *  to ask for: giving less gold, then more gold, then gold each turn, then an advance.
+ *
+ * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
+ *  `least` is as for `judge`, and then it may give them nothing: what it stands in for didn't either.
+ */
+export const counterTo = (
+  game: Game,
+  deal: Deal,
+  player: Player,
+  least: number = 0
+): Deal | null => {
+  const other = otherOn(deal, player),
+    first = judge(game, deal, player, least);
+
+  if (first.answer === 'agreed') {
+    return null;
+  }
+
+  const refusals = first.answer === 'refused' ? first.refusals : [],
+    wanted = refusals.flatMap(({ wants }) =>
+      wants === undefined ? [] : [wants]
+    ),
+    unwanted = refusals
+      .filter(({ wants }) => wants === undefined)
+      .map(({ term }) => term);
+
+  if (unwanted.includes(null)) {
+    return null;
+  }
+
+  const terms = [...deal.terms(), ...wanted].filter(
+      (term) =>
+        !unwanted.some(
+          (one) =>
+            one === term ||
+            // A treaty is on both lists, so both come off.
+            (one!.isTreaty() && term.constructor === one!.constructor)
+        )
+    ),
+    // Nobody is asked for something for nothing, unless `player` had asked for it already.
+    isFair = (made: Term[]): boolean =>
+      least > 0 || made.some((term) => term.from() === player),
+    // Put by `player`, so what they give comes first.
+    make = (...made: Term[]): Deal => new Deal(player, other, ...made),
+    takes = (made: Term[]): boolean => {
+      const put = make(...made);
+
+      return (
+        isFair(made) &&
+        judge(game, put, player, least).answer === 'agreed' &&
+        checkDeal(put, game.rules) === null
+      );
+    };
+
+  if (!isFair(terms)) {
+    return null;
+  }
+
+  if (refusals.length > 0 && takes(terms)) {
+    return make(...terms);
+  }
+
+  const made = judge(game, make(...terms), player, least);
+
+  if (made.answer !== 'short') {
+    return null;
+  }
+
+  const { by } = made,
+    without = (...taken: (Term | undefined)[]): Term[] =>
+      terms.filter((term) => !taken.includes(term)),
+    goldFrom = (from: Player): GoldTerm | undefined =>
+      terms.find(
+        (term): term is GoldTerm =>
+          term instanceof GoldTerm && term.from() === from
+      ),
+    most = (kind: typeof GoldEachTurnTerm | typeof GoldTerm): number => {
+      const [all] = choicesOf(other, player, kind, game.rules) as (
+        | GoldEachTurnTerm
+        | GoldTerm
+      )[];
+
+      return all?.amount() ?? 0;
+    },
+    // Each worked out only if the one before won't do.
+    ways: (() => Term[] | null)[] = [
+      () => {
+        const given = goldFrom(player);
+
+        if (given === undefined || terms.length === 1) {
+          return null;
+        }
+
+        // What isn't given needs no margin on it either.
+        const less = by / (1 + marginWith(game, player, other)),
+          left = Math.floor((given.amount() - less) / ROUNDED_TO) * ROUNDED_TO;
+
+        return left > 0
+          ? [...without(given), new GoldTerm(player, other, left)]
+          : null;
+      },
+      () => {
+        const put = goldFrom(other),
+          exact = Math.ceil((put?.amount() ?? 0) + by),
+          limit = most(GoldTerm);
+
+        return exact <= limit
+          ? [
+              ...without(put),
+              new GoldTerm(other, player, Math.min(roundedUp(exact), limit)),
+            ]
+          : null;
+      },
+      () => {
+        const put = terms.find(
+            (term): term is GoldEachTurnTerm =>
+              term instanceof GoldEachTurnTerm && term.from() === other
+          ),
+          [each] = [new GoldEachTurnTerm(other, player, 1)].map((term) =>
+            termWorth(game, term, player)
+          );
+
+        // Nothing is owed by someone never trusted to pay.
+        if (trustIn(game, player, other) === 0 || !(each > 0)) {
+          return null;
+        }
+
+        const amount = (put?.amount() ?? 0) + Math.ceil(by / each),
+          // What they have now is the most they may promise, and it would leave them nothing for anything else.
+          limit = Math.floor(
+            (most(GoldEachTurnTerm) - (goldFrom(other)?.amount() ?? 0)) / 2
+          );
+
+        return amount <= limit
+          ? [...without(put), new GoldEachTurnTerm(other, player, amount)]
+          : null;
+      },
+      () => {
+        const [cheapest] = choicesOf(other, player, AdvanceTerm, game.rules)
+          .filter((choice) => !terms.some((term) => term.isSameAs(choice)))
+          .map((term): [Term, number] => [term, termWorth(game, term, player)])
+          .filter(([, worth]) => worth >= by)
+          .sort(([, a], [, b]) => a - b);
+
+        return cheapest === undefined ? null : [...terms, cheapest[0]];
+      },
+    ];
+
+  for (const way of ways) {
+    const tried = way();
+
+    if (tried !== null && takes(tried)) {
+      return make(...tried);
+    }
+  }
+
+  return null;
+};
+
+export default counterTo;

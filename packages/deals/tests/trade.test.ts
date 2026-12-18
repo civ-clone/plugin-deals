@@ -1,0 +1,145 @@
+import Advance from '@civ-clone/core-science/Advance';
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import Cost from '@civ-clone/core-science/Rules/Cost';
+import Effect from '@civ-clone/core-rule/Effect';
+import { EVERY, lookForDeals } from '../trade';
+import Game from '@civ-clone/core-game/Game';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import MayTrade from '../Rules/MayTrade';
+import Player from '@civ-clone/core-player/Player';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { expect } from 'chai';
+import { kindIs } from '@civ-clone/core-deal/criteria';
+import { kindsIn } from '../kinds';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import register from '../registerRules';
+import { register as registerAdvance } from '@civ-clone/base-deal-term-advance/registerRules';
+import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
+import { register as registerEachTurn } from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import { register as registerGold } from '@civ-clone/base-deal-term-gold/registerRules';
+
+class Pottery extends Advance {}
+class Bronze extends Advance {}
+
+const COST = 100;
+
+const setUp = (
+  gold: number[],
+  known: (typeof Advance)[][],
+  { trading = true }: { trading?: boolean } = {}
+) => {
+  const game = new Game();
+
+  registerAgreements(game);
+  registerGold(game);
+  registerEachTurn(game);
+  registerAdvance(game);
+  register(game);
+  game.rules.register(
+    new Cost(new Effect((): number => COST) as any),
+    ...[AdvanceTerm, GoldTerm].map(
+      (kind) => new TermInRules(kindIs(kind), new Effect((): boolean => true))
+    )
+  );
+
+  if (trading) {
+    game.rules.register(new MayTrade(new Effect((): boolean => true)));
+  }
+
+  const players = gold.map((amount, index) => {
+    const player = new Player(game.rules),
+      treasury = new PlayerTreasury(player, Gold, game.cityBuilds, game.rules),
+      research = new PlayerResearch(player, game.advances, game.rules);
+
+    treasury.set(amount);
+    game.players.register(player);
+    game.playerTreasuries.register(treasury);
+    game.playerResearch.register(research);
+    known[index].forEach((AdvanceType) => research.addAdvance(AdvanceType));
+
+    return player;
+  });
+
+  // The turn the first two look at each other.
+  game.turn.set(EVERY - 1);
+
+  return {
+    game,
+    players,
+    purse: () =>
+      players.map((player) =>
+        game.playerTreasuries.getByPlayerAndType(player, Gold).value()
+      ),
+    knows: (player: Player, AdvanceType: typeof Advance): boolean =>
+      game.playerResearch.getByPlayer(player).completed(AdvanceType),
+  };
+};
+
+describe('computer players', (): void => {
+  it('buy what another has at a price both think fair, as their turn starts', async (): Promise<void> => {
+    const { game, players, purse, knows } = setUp([500, 0], [[], [Bronze]]);
+
+    game.rules.process(TurnStart, players[0]);
+    await new Promise((resolve) => setTimeout(resolve));
+
+    expect(knows(players[0], Bronze)).equal(true);
+    // 60 lost to its seller, and a tenth over, in 5s.
+    expect(purse()).eql([430, 70]);
+  });
+
+  it('swap advances when neither has gold', async (): Promise<void> => {
+    const { game, players, knows } = setUp([0, 0], [[Pottery], [Bronze]]);
+
+    expect(await lookForDeals(game, players[0])).not.equal(null);
+    expect(knows(players[0], Bronze)).equal(true);
+    expect(knows(players[1], Pottery)).equal(true);
+  });
+
+  it('keep half of their gold', async (): Promise<void> => {
+    const { game, players, purse } = setUp([100, 0], [[], [Bronze]]);
+
+    expect(await lookForDeals(game, players[0])).equal(null);
+    expect(purse()).eql([100, 0]);
+    expect(game.extension(agreements).entries()).eql([]);
+  });
+
+  it('look only on the turn it is for each two, and only where a rule lets them', async (): Promise<void> => {
+    const { game, players } = setUp([500, 0], [[], [Bronze]]);
+
+    for (let turn = EVERY; turn < EVERY * 2 - 1; turn++) {
+      game.turn.set(turn);
+      expect(await lookForDeals(game, players[0])).equal(null);
+    }
+
+    game.turn.set(EVERY * 2 - 1);
+    expect(await lookForDeals(game, players[0])).not.equal(null);
+
+    const untold = setUp([500, 0], [[], [Bronze]], { trading: false });
+
+    expect(await lookForDeals(untold.game, untold.players[0])).equal(null);
+
+    const forbidden = setUp([500, 0], [[], [Bronze]]);
+
+    forbidden.game.rules.register(
+      new MayTrade(new Effect((): boolean => false))
+    );
+    expect(await lookForDeals(forbidden.game, forbidden.players[0])).equal(
+      null
+    );
+  });
+});
+
+describe('kindsIn', (): void => {
+  it('has each kind the game’s rules allow, and no open term', (): void => {
+    expect(kindsIn(setUp([], []).game)).eql([
+      AdvanceTerm,
+      GoldEachTurnTerm,
+      GoldTerm,
+    ]);
+  });
+});

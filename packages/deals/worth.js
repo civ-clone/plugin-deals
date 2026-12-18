@@ -1,0 +1,48 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.worthOf = exports.termWorth = exports.isValued = exports.marginWith = exports.trustIn = exports.otherOn = void 0;
+const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
+const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
+const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
+const terms_1 = require("@civ-clone/core-deal/terms");
+/** The player on `deal` who isn't `player`. */
+const otherOn = (deal, player) => deal.players().find((one) => one !== player);
+exports.otherOn = otherOn;
+/** What part of a promise over time `player` expects `other` to keep. */
+const trustIn = (game, player, other) => Math.min(1, Math.max(0, game.rules
+    .process(TrustIn_1.default, player, other)
+    .reduce((total, trust) => total * trust, 1)));
+exports.trustIn = trustIn;
+/** How much more than it gives `player` wants from a deal with `other`, as a part of what it gives. */
+const marginWith = (game, player, other) => Math.max(0, game.rules
+    .process(DealMargin_1.default, player, other)
+    .reduce((total, margin) => total + margin, 0));
+exports.marginWith = marginWith;
+/** Whether anything says what `term` is worth to `player`. */
+const isValued = (game, term, player) => game.rules.process(TermValue_1.default, term, player).length > 0;
+exports.isValued = isValued;
+/**
+ * What `term` is worth to `player`. What they would get over time is worth less than its face, as it may stop. What they
+ *  would give over time counts in full.
+ */
+const termWorth = (game, term, player) => {
+    const value = (0, terms_1.valueOf)(term, player, game.rules);
+    return value > 0 && term.runs() && term.from() !== player
+        ? value * (0, exports.trustIn)(game, player, term.from())
+        : value;
+};
+exports.termWorth = termWorth;
+/** What `player` would gain and lose by `deal`, in gold. */
+const worthOf = (game, deal, player) => {
+    const worths = deal.terms().map((term) => (0, exports.termWorth)(game, term, player)), total = (some) => some.reduce((sum, worth) => sum + worth, 0);
+    return {
+        gains: total(worths.filter((worth) => worth > 0)),
+        // Not `-0`, where there are none.
+        losses: 0 - total(worths.filter((worth) => worth < 0)),
+    };
+};
+exports.worthOf = worthOf;
+//# sourceMappingURL=worth.js.map

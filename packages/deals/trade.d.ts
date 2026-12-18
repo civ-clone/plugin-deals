@@ -1,0 +1,24 @@
+import Deal from '@civ-clone/core-deal/Deal';
+import Game from '@civ-clone/core-game/Game';
+import Player from '@civ-clone/core-player/Player';
+/** How many turns go by between one computer player's looks at what another has. */
+export declare const EVERY = 10;
+/** How many of the things it would most like a player asks another the price of. */
+export declare const ASKED_FOR = 3;
+/** What part of its gold a player keeps back from a deal it went looking for. */
+export declare const KEPT = 0.5;
+/** Whether a computer player may look for a deal with another. */
+export declare const mayTrade: (game: Game, player: Player, other: Player) => boolean;
+/**
+ * The deal `player` finds with `other`, or `null`: it asks for what it would like most, `other` names its price
+ *  (`counterTo`), and `player` takes the first it thinks worth it and can spare the gold for. Both come out ahead by what
+ *  each thinks things worth, as with any deal a computer player agrees to.
+ */
+export declare const dealBetween: (game: Game, player: Player, other: Player) => Deal | null;
+/**
+ * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`
+ *  turns, until it has made one. Nothing is remembered and nothing drawn by chance, so a saved game goes on as it would
+ *  have.
+ */
+export declare const lookForDeals: (game: Game, player: Player) => Promise<Deal | null>;
+export default lookForDeals;
