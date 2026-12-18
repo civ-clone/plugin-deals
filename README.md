@@ -1,0 +1,48 @@
+# plugin-deals
+
+Deals for civ-clone: what two players give each other, put together on a table. Computer players judge a deal, answer with
+one of their own, and trade with each other.
+
+## Packages
+
+| Package      | What it is                                                                                        |
+| ------------ | ------------------------------------------------------------------------------------------------- |
+| `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
+| `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
+
+What a deal is, and how one is checked and carried out, are
+[`core-deal`](https://github.com/civ-clone/core-deal). What runs over time is
+[`core-agreement`](https://github.com/civ-clone/core-agreement). Each kind of term is a package of its own.
+
+## How a computer player judges a deal
+
+Every term is worth something to each side, in gold (`TermValue`, whose answers are added up):
+
+- **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see.
+- **An advance** is what it would cost to research, up to half less as more players know it. Giving one away costs 0.6 of
+  that.
+- **Maps** are a quarter of a gold for each tile the other hasn't seen, and half that to give.
+- **A unit** is its cost, and half as much again to give.
+
+It agrees if it gets more than it gives by its margin, which is 10% and whatever the rule set adds (`DealMargin`). The
+margin is never below nothing, so no run of deals leaves it worse off by its own count. It won't agree at any price to what
+a rule refuses (`DealRefused`), or to what nothing puts a value on.
+
+Short of that, it puts back the deal it would take (`counterTo`): less gold of its own, more of the other player's, gold
+each turn, or an advance.
+
+## Under Civilization II
+
+- A person can put a deal on the table wherever the talks' menu is, and in place of a yes or a no to most of what the
+  computer player raises. That stands until a deal settles it or they answer it.
+- A treaty, a war or a withdrawal costs what the talks would ask for it put on its own, and what they would refuse is
+  refused, so the table is no way round them. A deal that is just one of the menu's own proposals is that proposal.
+- Each deal put costs patience, as a proposal does.
+- A worse attitude or reputation means a wider margin, and promises that count for less. Being given more than it wanted
+  warms a computer player, as a gift does.
+
+## Trading between computer players
+
+Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
+its price, and the first takes it if it's worth it and leaves it half of its gold. A rule set has to say who trades
+(`MayTrade`).

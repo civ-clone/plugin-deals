@@ -1,0 +1,7 @@
+node_modules/
+pnpm-lock.yaml
+package-lock.json
+*.tsbuildinfo
+pnpm-workspace.yaml
+node_modules
+tsconfig.local.json
