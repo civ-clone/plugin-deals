@@ -68,7 +68,10 @@ exports.backingOf = backingOf;
 /** Whether `term` is gold each turn, which only its giver's gold stands behind. */
 const isGoldPromised = (term) => (0, owed_1.eachTurn)([term]) > 0;
 exports.isGoldPromised = isGoldPromised;
-/** Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed. */
+/**
+ * Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed: so one
+ *  that owes gold each turn isn't bought out of it. A deal on which it pays no gold changes nothing.
+ */
 const couldKeep = (game, deal, player) => {
     const promised = (0, owed_1.eachTurn)(deal.terms(player)), paid = paidOn(deal, player);
     if (promised + paid === 0) {

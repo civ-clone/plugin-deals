@@ -34,7 +34,10 @@ const COST = 100;
 const setUp = (
   gold: number[],
   known: (typeof Advance)[][],
-  { trading = true }: { trading?: boolean } = {}
+  {
+    cost = () => COST,
+    trading = true,
+  }: { cost?: (AdvanceType: typeof Advance) => number; trading?: boolean } = {}
 ) => {
   const game = new Game();
 
@@ -44,7 +47,7 @@ const setUp = (
   registerAdvance(game);
   register(game);
   game.rules.register(
-    new Cost(new Effect((): number => COST) as any),
+    new Cost(new Effect(cost) as any),
     ...[AdvanceTerm, GoldTerm].map(
       (kind) => new TermInRules(kindIs(kind), new Effect((): boolean => true))
     )
@@ -102,6 +105,18 @@ describe('computer players', (): void => {
     // At once, with nothing awaited.
     expect(purse()).eql([430, 70]);
     await looking;
+  });
+
+  it('pay first where they swap advances with gold on top', async (): Promise<void> => {
+    const { game, players, purse } = setUp([200, 0], [[Pottery], [Bronze]], {
+        cost: (AdvanceType) => (AdvanceType === Bronze ? 400 : 200),
+      }),
+      looking = lookForDeals(game, players[0]),
+      paid = purse();
+
+    expect((await looking)!.terms()).length(3);
+    expect(paid).eql(purse());
+    expect(paid[0]).lessThan(200);
   });
 
   it('don’t ask only for what nobody would sell', async (): Promise<void> => {

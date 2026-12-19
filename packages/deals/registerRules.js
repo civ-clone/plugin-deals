@@ -11,6 +11,7 @@ const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
+const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const Low_1 = __importDefault(require("@civ-clone/core-rule/Priorities/Low"));
 const TableDeal_1 = __importDefault(require("./TableDeal"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
@@ -34,18 +35,15 @@ const register = (game) => {
     game.classes.register(TableDeal_1.default);
     game.rules.register(...(0, values_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
         exports.TRUST_LEFT ** game.extension(BrokenAgreement_1.brokenAgreements).brokenBy(other).length)), new DealMargin_1.default('deals:margin/default', new Effect_1.default(() => exports.MARGIN)), 
-    // Neither what it couldn't keep itself, nor what it can see the other couldn't.
+    // Neither what it couldn't keep itself, on this deal or an earlier one, nor what it can see the other couldn't.
     new DealRefused_1.default('deals:refused/could-not-keep', new Effect_1.default((deal, player) => {
-        const giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => deal.terms(one).some((term) => term instanceof GoldEachTurnTerm_1.default) &&
-            !(0, promises_1.couldKeep)(game, deal, one));
+        const pays = (one) => [...deal.terms(one)]
+            .reverse()
+            .find((term) => term instanceof GoldEachTurnTerm_1.default ||
+            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined && !(0, promises_1.couldKeep)(game, deal, one));
         return giver === undefined
             ? null
-            : {
-                reason: 'could-not-keep',
-                term: deal
-                    .terms(giver)
-                    .find((term) => term instanceof GoldEachTurnTerm_1.default),
-            };
+            : { reason: 'could-not-keep', term: pays(giver) };
     })), 
     // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.
     new TurnStart_1.default('deals:player/turn-start/look-for-deals', new Low_1.default(), new Effect_1.default((player) => {

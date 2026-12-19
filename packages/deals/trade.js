@@ -88,16 +88,13 @@ const dealBetween = (game, player, other) => {
     return null;
 };
 exports.dealBetween = dealBetween;
-// The same deal put by whoever pays gold on it. What that player gives is handed over first, before anything waits, so it
-//  is paid before the turn goes on and they spend it.
+// The same deal put by whoever pays gold on it, gold first. What that player gives is handed over first, and only the
+//  first of it before anything waits, so it is paid before the turn goes on and they spend it.
 const paidFirst = (deal) => {
-    var _a;
-    const payer = (_a = deal
-        .terms()
-        .find((term) => term instanceof GoldTerm_1.default)) === null || _a === void 0 ? void 0 : _a.from();
-    return payer === undefined || payer === deal.by()
+    const gold = deal.terms().find((term) => term instanceof GoldTerm_1.default);
+    return gold === undefined
         ? deal
-        : new Deal_1.default(payer, deal.by(), ...deal.terms());
+        : new Deal_1.default(gold.from(), gold.to(), gold, ...deal.terms().filter((term) => term !== gold));
 };
 /**
  * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`

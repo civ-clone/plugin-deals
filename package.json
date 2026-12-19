@@ -18,6 +18,7 @@
     "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-alliance": "^0.1.0",
     "@civ-clone/base-deal-term-ceasefire": "^0.1.0",
+    "@civ-clone/base-deal-term-end-treaty": "^0.1.0",
     "@civ-clone/base-deal-term-gold": "^0.1.0",
     "@civ-clone/base-deal-term-gold-each-turn": "^0.1.0",
     "@civ-clone/base-deal-term-maps": "^0.1.0",

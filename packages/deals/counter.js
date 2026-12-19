@@ -54,6 +54,10 @@ const counterTo = (game, deal, player, least = 0) => {
         return make(...terms);
     }
     const made = (0, judge_1.judge)(game, make(...terms), player, least);
+    // There was more they won't agree to, each of which comes off in turn.
+    if (made.answer === 'refused' && terms.length < deal.terms().length) {
+        return (0, exports.counterTo)(game, make(...terms), player, least);
+    }
     if (made.answer !== 'short') {
         return null;
     }
@@ -90,6 +94,26 @@ const counterTo = (game, deal, player, least = 0) => {
             limit = Math.floor((most(GoldEachTurnTerm_1.default) - ((_b = (_a = goldFrom(other)) === null || _a === void 0 ? void 0 : _a.amount()) !== null && _b !== void 0 ? _b : 0)) / 2);
             return amount <= limit
                 ? [...without(put), new GoldEachTurnTerm_1.default(other, player, amount)]
+                : null;
+        },
+        // Gold now in place of gold each turn, which can't pay for what they would hand over now.
+        () => {
+            var _a;
+            const promised = terms.filter((term) => term instanceof GoldEachTurnTerm_1.default && term.from() === other), left = without(...promised);
+            if (promised.length === 0 ||
+                left.some((term) => term.from() === player && term.runs())) {
+                return null;
+            }
+            const unpaid = (0, judge_1.judge)(game, make(...left), player, least), put = goldFrom(other), limit = most(GoldTerm_1.default);
+            if (unpaid.answer !== 'short') {
+                return left;
+            }
+            const exact = Math.ceil(((_a = put === null || put === void 0 ? void 0 : put.amount()) !== null && _a !== void 0 ? _a : 0) + unpaid.by);
+            return exact <= limit
+                ? [
+                    ...left.filter((term) => term !== put),
+                    new GoldTerm_1.default(other, player, Math.min(roundedUp(exact), limit)),
+                ]
                 : null;
         },
         () => {

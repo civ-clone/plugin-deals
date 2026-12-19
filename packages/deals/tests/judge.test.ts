@@ -131,25 +131,54 @@ describe('judge', (): void => {
 
   it('counts a promise over time for less than its face, and less again from a player who broke one', (): void => {
     const { game, person, computer } = setUp([5000, 5000]),
-      asks = (amount: number) =>
+      asks = (each: number) =>
         judge(
           game,
           new Deal(
             person,
             computer,
             new GoldEachTurnTerm(person, computer, 10),
-            new GoldTerm(computer, person, amount)
+            new GoldEachTurnTerm(computer, person, each)
           ),
           computer
         ).answer;
 
-    // 300 over 30 turns, at 0.8 and with a tenth over: 218.
-    expect([asks(218), asks(219)]).eql(['agreed', 'short']);
+    // 300 over 30 turns, at 0.8, against what it gives with a tenth over.
+    expect([asks(7), asks(8)]).eql(['agreed', 'short']);
 
     game
       .extension(brokenAgreements)
       .register(new BrokenAgreement(person, computer, 'not-given', 1));
-    expect([asks(109), asks(110)]).eql(['agreed', 'short']);
+    expect([asks(3), asks(4)]).eql(['agreed', 'short']);
+  });
+
+  it('gives nothing now for a promise, however much is promised', (): void => {
+    const { game, person, computer } = setUp([5000, 5000], [[], [Bronze]]),
+      answer = (...terms: Term[]) =>
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new GoldEachTurnTerm(person, computer, 100),
+            ...terms
+          ),
+          computer
+        ).answer,
+      bronze = new AdvanceTerm(computer, person, Bronze);
+
+    expect(answer(new GoldTerm(computer, person, 5))).equal('short');
+    expect(answer(bronze)).equal('short');
+    expect(answer(bronze, new GoldTerm(person, computer, 65))).equal('short');
+    expect(answer(bronze, new GoldTerm(person, computer, 66))).equal('agreed');
+    // Nor does what it is handed pay twice.
+    expect(
+      answer(
+        bronze,
+        new GoldTerm(person, computer, 66),
+        new GoldEachTurnTerm(computer, person, 73)
+      )
+    ).equal('short');
   });
 
   it('counts a promise for no more than its giver has behind it, all they promised before taken off', async (): Promise<void> => {
@@ -157,25 +186,26 @@ describe('judge', (): void => {
         [210, 1000, 1000],
         [[], [], []]
       ),
-      put = (other: Player, each: number, gold: number): Deal =>
+      put = (other: Player, each: number, given: number): Deal =>
         new Deal(
           person,
           other,
           new GoldEachTurnTerm(person, other, each),
-          new GoldTerm(other, person, gold)
+          new GoldEachTurnTerm(other, person, given)
         ),
       answer = (deal: Deal) => judge(game, deal, deal.other()).answer;
 
-    // 30 turns of 40 would be 960, at 0.8: 210 is all there is.
-    expect(answer(put(computer, 40, 190))).equal('agreed');
-    expect(answer(put(computer, 40, 200))).equal('short');
+    // 30 turns of 30 would be 900, at 0.8: 210 is all there is.
+    expect(answer(put(computer, 30, 6))).equal('agreed');
+    expect(answer(put(computer, 30, 7))).equal('short');
     // Not for long enough to be a promise at all.
-    expect(answer(put(computer, 200, 190))).equal('refused');
+    expect(answer(put(computer, 200, 6))).equal('refused');
+    expect(answer(put(players[2], 5, 3))).equal('agreed');
 
-    await carryOut(put(computer, 40, 190), game.rules);
+    await carryOut(put(computer, 30, 6), game.rules);
 
     // The same gold isn't behind a second promise, whatever is in hand.
-    expect(answer(put(players[2], 5, 100))).equal('short');
+    expect(answer(put(players[2], 5, 3))).equal('short');
   });
 
   it('trusts less whoever broke their word to anyone', (): void => {
@@ -187,7 +217,7 @@ describe('judge', (): void => {
         person,
         computer,
         new GoldEachTurnTerm(person, computer, 10),
-        new GoldTerm(computer, person, 200)
+        new GoldEachTurnTerm(computer, person, 7)
       );
 
     expect(judge(game, deal, computer).answer).equal('agreed');
@@ -195,6 +225,36 @@ describe('judge', (): void => {
       .extension(brokenAgreements)
       .register(new BrokenAgreement(person, players[2], 'not-given', 1));
     expect(judge(game, deal, computer).answer).equal('short');
+  });
+
+  it('isn’t bought out of what it owes', async (): Promise<void> => {
+    const { game, players, person, computer } = setUp(
+        [5000, 100, 0],
+        [[Bronze], [], []]
+      ),
+      pays = (amount: number) =>
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new AdvanceTerm(person, computer, Bronze),
+            new GoldTerm(computer, person, amount)
+          ),
+          computer
+        ).answer;
+
+    expect(pays(51)).equal('agreed');
+    await carryOut(
+      new Deal(
+        computer,
+        players[2],
+        new GoldEachTurnTerm(computer, players[2], 10)
+      ),
+      game.rules
+    );
+    // Five turns of it are kept.
+    expect([pays(50), pays(51)]).eql(['agreed', 'refused']);
   });
 
   it('isn’t met by a promise where it asked for something', (): void => {
@@ -387,14 +447,34 @@ describe('counterTo', (): void => {
       'computer: Writing',
       'person: Pottery',
     ]);
-    // More of what it was offered, where it was offered gold each turn.
-    expect(counter(500, [], 1)).eql([
+    // In place of gold each turn, not besides it.
+    expect(counter(500, [], 1)).eql(['computer: Writing', 'person: 70']);
+    expect(counter(0, [Pottery], 1)).eql([
       'computer: Writing',
-      'person: 3 each turn',
+      'person: Pottery',
     ]);
     expect(counter(40, [])).equal(null);
     expect(counter(0, [Pottery])).eql(['computer: Writing', 'person: Pottery']);
     expect(counter(0, [])).equal(null);
+  });
+
+  it('asks for more gold each turn for what it gives each turn', (): void => {
+    const { game, person, computer } = setUp([500, 500]);
+
+    expect(
+      say(
+        counterTo(
+          game,
+          new Deal(
+            person,
+            computer,
+            new GoldEachTurnTerm(computer, person, 2),
+            new GoldEachTurnTerm(person, computer, 1)
+          ),
+          computer
+        )
+      )
+    ).eql(['computer: 2 each turn', 'person: 3 each turn']);
   });
 
   it('takes off what it won’t agree to, and has nothing to say once nothing of its own is left', (): void => {

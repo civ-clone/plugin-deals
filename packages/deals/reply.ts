@@ -28,7 +28,9 @@ export const blankIn = (steps: IAction[]): TableDeal | null =>
  *
  * Only what is wrong on the person's own side is said. What the other player can't give, or hasn't got, is put to them
  *  like any other deal, and they refuse it as they would one they didn't like: an answer here would tell the person
- *  what they have.
+ *  what they have. The person is told which of their own advances the other already knows, as the choices themselves do.
+ *
+ * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
  */
 export const replyWith = (
   deal: Deal,
@@ -38,7 +40,11 @@ export const replyWith = (
   const same = steps.find((step) => {
     const other = dealOf(step);
 
-    return other !== null && sameDeal(deal, other);
+    return (
+      other !== null &&
+      (step as ProposeDeal).manner?.() !== 'demand' &&
+      sameDeal(deal, other)
+    );
   });
 
   if (same !== undefined) {
@@ -52,7 +58,8 @@ export const replyWith = (
   }
 
   const failure = checkDeal(deal, ruleRegistry, blank),
-    // Anything wrong with the deal as a whole is theirs if it is wrong with their side alone.
+    // Anything wrong with the deal as a whole is theirs if it is wrong without what the other gives. The treaty stays, as
+    //  what they give may need it.
     own =
       failure === null || failure.term !== null
         ? failure
@@ -60,7 +67,9 @@ export const replyWith = (
             new Deal(
               deal.by(),
               deal.other(),
-              ...deal.terms(deal.by()).filter((term) => !term.isTreaty())
+              ...deal
+                .terms()
+                .filter((term) => term.isTreaty() || term.from() === deal.by())
             ),
             ruleRegistry,
             blank

@@ -23,6 +23,7 @@ const CeasefireTerm_1 = __importDefault(require("@civ-clone/base-deal-term-cease
 const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const DealMargin_1 = __importDefault(require("@civ-clone/deals/Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
+const EndTreatyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-end-treaty/EndTreatyTerm"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
@@ -114,6 +115,8 @@ const register = (game) => {
         return !isComputer(term.from(), putAs) &&
             ((_a = raisedOn(putAs)) === null || _a === void 0 ? void 0 : _a.deal().terms().some((one) => one instanceof WithdrawalTerm_1.default)) === true;
     }), 
+    // Ending their own alliance is a notice, which costs what its talks have it cost.
+    available('end-treaty', EndTreatyTerm_1.default, () => false), 
     // It never gives its units away.
     available('unit', UnitTerm_1.default, (term, putAs) => !isComputer(term.from(), putAs)), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
         .entries()
@@ -206,8 +209,8 @@ const register = (game) => {
         }
         during(proposal.negotiation(), () => {
             const { losses, now } = (0, worth_1.worthOf)(game, deal, computer);
-            // A promise is thanked for as it is kept, not as it is made.
-            goodwill.set(proposal, now - losses);
+            // A promise is thanked for as it is kept, not as it is made, and its own price not at all.
+            goodwill.set(proposal, now - losses * (1 + (0, worth_1.marginWith)(game, computer, person)));
         });
     })), new Accepted_1.default(`${PREFIX}:proposal/accepted/table`, tableDeal, new Effect_1.default((proposal) => {
         var _a, _b, _c, _d;
@@ -219,6 +222,7 @@ const register = (game) => {
             // It costs the same patience as in its talks (`ShareMaps`).
             if (term instanceof MapsTerm_1.default && term.from() === computer) {
                 (0, patience_1.patience)(dependencies, computer, person).spend(exports.MAPS_PATIENCE);
+                game.engine.emit('civ2-diplomacy:maps-shared', person, computer);
             }
             if (term instanceof WarTerm_1.default && term.from() === person) {
                 (0, flags_1.setFlag)(dependencies, computer, term.against(), flags_1.AGGRESSOR | flags_1.AGGRESSOR_LONG);

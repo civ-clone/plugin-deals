@@ -28,12 +28,17 @@ exports.blankIn = blankIn;
  *
  * Only what is wrong on the person's own side is said. What the other player can't give, or hasn't got, is put to them
  *  like any other deal, and they refuse it as they would one they didn't like: an answer here would tell the person
- *  what they have.
+ *  what they have. The person is told which of their own advances the other already knows, as the choices themselves do.
+ *
+ * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
  */
 const replyWith = (deal, steps, ruleRegistry) => {
     const same = steps.find((step) => {
+        var _a, _b;
         const other = dealOf(step);
-        return other !== null && (0, same_1.sameDeal)(deal, other);
+        return (other !== null &&
+            ((_b = (_a = step).manner) === null || _b === void 0 ? void 0 : _b.call(_a)) !== 'demand' &&
+            (0, same_1.sameDeal)(deal, other));
     });
     if (same !== undefined) {
         return same;
@@ -43,10 +48,13 @@ const replyWith = (deal, steps, ruleRegistry) => {
         throw new TypeError('There is no deal to put at this point.');
     }
     const failure = (0, settle_1.checkDeal)(deal, ruleRegistry, blank), 
-    // Anything wrong with the deal as a whole is theirs if it is wrong with their side alone.
+    // Anything wrong with the deal as a whole is theirs if it is wrong without what the other gives. The treaty stays, as
+    //  what they give may need it.
     own = failure === null || failure.term !== null
         ? failure
-        : (0, settle_1.checkDeal)(new Deal_1.default(deal.by(), deal.other(), ...deal.terms(deal.by()).filter((term) => !term.isTreaty())), ruleRegistry, blank);
+        : (0, settle_1.checkDeal)(new Deal_1.default(deal.by(), deal.other(), ...deal
+            .terms()
+            .filter((term) => term.isTreaty() || term.from() === deal.by())), ruleRegistry, blank);
     if (own !== null &&
         (own.term === null ||
             own.term.from() === deal.by() ||
