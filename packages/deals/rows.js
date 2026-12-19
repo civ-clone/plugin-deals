@@ -163,10 +163,15 @@ const tableOf = (game, player, choices) => {
             },
         leave: idOf((step) => step instanceof Terminate_1.default),
         others: choices
-            .filter(({ step }) => step !== blank &&
-            !(step instanceof Resolution_1.default) &&
-            !(step instanceof Terminate_1.default) &&
-            !isOnTable(dealOf(step)))
+            .filter(({ step }) => {
+            var _a, _b;
+            return step !== blank &&
+                !(step instanceof Resolution_1.default) &&
+                !(step instanceof Terminate_1.default) &&
+                // A demand is a threat, which asking for the same on the table isn't.
+                (((_b = (_a = step).manner) === null || _b === void 0 ? void 0 : _b.call(_a)) === 'demand' ||
+                    !isOnTable(dealOf(step)));
+        })
             .map(({ id }) => id),
     };
 };

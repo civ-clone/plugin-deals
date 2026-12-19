@@ -53,6 +53,7 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from '@civ-clone/deals/Rules/DealMargin';
 import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
+import EndTreatyTerm from '@civ-clone/base-deal-term-end-treaty/EndTreatyTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
@@ -80,7 +81,7 @@ import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import priced from './price';
 import { senateBlocks } from '@civ-clone/civ2-diplomacy/lib/senate';
-import { worthOf } from '@civ-clone/deals/worth';
+import { marginWith, worthOf } from '@civ-clone/deals/worth';
 
 const PREFIX = 'deals-civ2',
   TALKS = 'civ2-diplomacy:negotiation/step';
@@ -238,6 +239,8 @@ export const register = (game: Game): void => {
           .terms()
           .some((one) => one instanceof WithdrawalTerm) === true
     ),
+    // Ending their own alliance is a notice, which costs what its talks have it cost.
+    available('end-treaty', EndTreatyTerm, () => false),
     // It never gives its units away.
     available(
       'unit',
@@ -450,8 +453,11 @@ export const register = (game: Game): void => {
         during(proposal.negotiation(), (): void => {
           const { losses, now } = worthOf(game, deal, computer);
 
-          // A promise is thanked for as it is kept, not as it is made.
-          goodwill.set(proposal, now - losses);
+          // A promise is thanked for as it is kept, not as it is made, and its own price not at all.
+          goodwill.set(
+            proposal,
+            now - losses * (1 + marginWith(game, computer, person))
+          );
         });
       })
     ),
@@ -473,6 +479,7 @@ export const register = (game: Game): void => {
           // It costs the same patience as in its talks (`ShareMaps`).
           if (term instanceof MapsTerm && term.from() === computer) {
             patience(dependencies, computer, person).spend(MAPS_PATIENCE);
+            game.engine.emit('civ2-diplomacy:maps-shared', person, computer);
           }
 
           if (term instanceof WarTerm && term.from() === person) {

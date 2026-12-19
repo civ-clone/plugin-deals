@@ -7,9 +7,11 @@ import DealRefused, { Refusal } from './Rules/DealRefused';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import Low from '@civ-clone/core-rule/Priorities/Low';
 import Player from '@civ-clone/core-player/Player';
 import TableDeal from './TableDeal';
+import Term from '@civ-clone/core-deal/Term';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import TrustIn from './Rules/TrustIn';
@@ -52,24 +54,25 @@ export const register = (game: Game): void => {
       )
     ),
     new DealMargin('deals:margin/default', new Effect((): number => MARGIN)),
-    // Neither what it couldn't keep itself, nor what it can see the other couldn't.
+    // Neither what it couldn't keep itself, on this deal or an earlier one, nor what it can see the other couldn't.
     new DealRefused(
       'deals:refused/could-not-keep',
       new Effect((deal: Deal, player: Player): Refusal | null => {
-        const giver = [player, otherOn(deal, player)].find(
-          (one) =>
-            deal.terms(one).some((term) => term instanceof GoldEachTurnTerm) &&
-            !couldKeep(game, deal, one)
-        );
+        const pays = (one: Player): Term | undefined =>
+            [...deal.terms(one)]
+              .reverse()
+              .find(
+                (term) =>
+                  term instanceof GoldEachTurnTerm ||
+                  (one === player && term instanceof GoldTerm)
+              ),
+          giver = [player, otherOn(deal, player)].find(
+            (one) => pays(one) !== undefined && !couldKeep(game, deal, one)
+          );
 
         return giver === undefined
           ? null
-          : {
-              reason: 'could-not-keep',
-              term: deal
-                .terms(giver)
-                .find((term) => term instanceof GoldEachTurnTerm)!,
-            };
+          : { reason: 'could-not-keep', term: pays(giver)! };
       })
     ),
     // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.

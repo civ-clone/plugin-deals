@@ -1,3 +1,6 @@
+import registerEndsAtWar from '@civ-clone/base-agreement-ends-at-war/registerRules';
+import Alliance from '@civ-clone/base-diplomacy-declaration-alliance/Alliance';
+import EndTreatyTerm from '@civ-clone/base-deal-term-end-treaty/EndTreatyTerm';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import {
   breakOff,
@@ -5,7 +8,6 @@ import {
   makeAgreement,
 } from '@civ-clone/core-agreement/agreeing';
 import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
-import registerEndsAtWar from '@civ-clone/base-agreement-ends-at-war/registerRules';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import { putOn, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
@@ -84,6 +86,7 @@ import { replyWith } from '@civ-clone/deals/reply';
 import {
   signCeasefire,
   signPeace,
+  formAlliance,
 } from '@civ-clone/civ2-diplomacy/lib/effects';
 
 class Bronze extends Advance {}
@@ -564,6 +567,38 @@ describe('the table in Civilization II’s talks', (): void => {
     expect(feelings[1]).lessThan(-10);
   });
 
+  it('isn’t warmed by its own price, however much that is', async (): Promise<void> => {
+    const set = setUp({
+        feeling: 30,
+        gold: [9000, 500, 0],
+        known: [[], [Bronze], []],
+      }),
+      { game, person, computer, dependencies } = set;
+
+    game.rules.get(Cost).forEach((rule) => game.rules.unregister(rule));
+    game.rules.register(new Cost(new Effect((): number => 2000) as any));
+
+    const negotiation = await open(set, person, computer),
+      before = attitude(dependencies).get(computer, person)!;
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 5),
+      new AdvanceTerm(computer, person, Bronze)
+    );
+    await say(negotiation, only(negotiation));
+    await say(negotiation, only(negotiation));
+    expect(terms(negotiation.lastInteraction()!)[1]).match(/^GoldTerm \d{4} /);
+    await say(
+      negotiation,
+      negotiation.nextSteps().find((step) => step instanceof Accept)!
+    );
+    expect(attitude(dependencies).get(computer, person)).equal(before);
+  });
+
   it('trusts promises less from someone with a bad name', async (): Promise<void> => {
     const answers = [];
 
@@ -580,8 +615,8 @@ describe('the table in Civilization II’s talks', (): void => {
         game,
         person,
         computer,
-        new GoldEachTurnTerm(person, computer, 3),
-        new AdvanceTerm(computer, person, Bronze)
+        new GoldEachTurnTerm(person, computer, 10),
+        new GoldEachTurnTerm(computer, person, 6)
       );
       answers.push(names([only(negotiation)])[0]);
     }
@@ -693,6 +728,65 @@ describe('what the table is no way round', (): void => {
         ) as any
       ).constructor.name
     ).equal('TableDeal');
+  });
+
+  it('is how much the other has, which putting peace on the deal doesn’t tell either', async (): Promise<void> => {
+    const set = setUp({ feeling: 10, gold: [1000, 737, 0], peace: false }),
+      { game, person, computer, dependencies } = set;
+
+    registerEndsAtWar(game);
+
+    const negotiation = await open(set, person, computer);
+
+    declareWarQuietly(dependencies, computer, person);
+    [300, 368, 369, 500, 737, 738].forEach((amount) =>
+      expect(
+        replyTo(
+          set,
+          negotiation,
+          new PeaceTerm(person, computer),
+          new PeaceTerm(computer, person),
+          new GoldEachTurnTerm(person, computer, 1),
+          new GoldTerm(computer, person, amount),
+          new GoldEachTurnTerm(computer, person, amount)
+        )
+      ).instanceOf(TableDeal)
+    );
+    // What is wrong with their own side still is.
+    expect(
+      replyTo(set, negotiation, new GoldEachTurnTerm(person, computer, 1))
+    ).deep.include({ reason: 'together' });
+  });
+
+  it('is a cheaper end to an alliance, or a demand by asking', async (): Promise<void> => {
+    const set = setUp({ gold: [1000, 1000, 0] }),
+      { game, person, computer, dependencies } = set;
+
+    formAlliance(dependencies, computer, person);
+
+    const negotiation = await open(set, person, computer),
+      ending = new EndTreatyTerm(person, computer, computer, Alliance as any);
+
+    expect(
+      replyTo(set, negotiation, ending, new GoldTerm(person, computer, 1))
+    ).deep.include({ reason: 'unavailable' });
+
+    const demand = proposals(game.rules).tribute(
+        new Gold(100),
+        person,
+        negotiation,
+        null as any
+      ),
+      asked = new GoldTerm(computer, person, 100);
+
+    expect(demand.deal()!.terms()[0].isSameAs(asked)).equal(true);
+    expect(
+      replyWith(
+        new Deal(person, computer, asked),
+        [demand, ...negotiation.nextSteps()],
+        game.rules
+      )
+    ).instanceOf(TableDeal);
   });
 
   it('is its talks’ refusal to trade advances with someone', async (): Promise<void> => {
@@ -1154,8 +1248,12 @@ describe('what a deal on the table does besides', (): void => {
 
       const negotiation = await open(set, person, computer),
         spent = () => patience(dependencies, computer, person).spent(),
-        before = spent();
+        before = spent(),
+        said: Player[][] = [];
 
+      game.engine.on('civ2-diplomacy:maps-shared', (...to: Player[]) => {
+        said.push(to);
+      });
       meetingOf(negotiation)!.live.value = feeling;
       await put(
         negotiation,
@@ -1169,6 +1267,8 @@ describe('what a deal on the table does besides', (): void => {
         names([await say(negotiation, only(negotiation))])[0],
         spent() - before,
       ]);
+      // Said as its talks say it, so that the person is told.
+      expect(said).eql(feeling < 0 ? [[person, computer]] : []);
     }
 
     expect(results).eql([

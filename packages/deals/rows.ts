@@ -302,7 +302,9 @@ export const tableOf = (
           step !== blank &&
           !(step instanceof Resolution) &&
           !(step instanceof Terminate) &&
-          !isOnTable(dealOf(step))
+          // A demand is a threat, which asking for the same on the table isn't.
+          ((step as ProposeDeal).manner?.() === 'demand' ||
+            !isOnTable(dealOf(step)))
       )
       .map(({ id }) => id),
   };

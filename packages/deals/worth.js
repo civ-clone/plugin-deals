@@ -37,13 +37,13 @@ const termWorth = (game, term, player) => {
 };
 exports.termWorth = termWorth;
 /**
- * What `player` would gain and lose by `deal`, in gold, and how much of the gain is handed over as it is made. Gold
- *  promised to them counts for no more than its giver has to back it (`backingOf`).
+ * What `player` would gain and lose by `deal`, in gold, and how much of each is handed over as it is made. Gold promised
+ *  to them counts for no more than its giver has to back it (`backingOf`).
  */
 const worthOf = (game, deal, player) => {
     const worths = deal
         .terms()
-        .map((term) => [term, (0, exports.termWorth)(game, term, player)]), total = (some) => some.reduce((sum, [, worth]) => sum + worth, 0), got = worths.filter(([, worth]) => worth > 0), gold = got.filter(([term]) => (0, promises_1.isGoldPromised)(term)), now = total(got.filter(([term]) => !term.runs()));
+        .map((term) => [term, (0, exports.termWorth)(game, term, player)]), total = (some) => some.reduce((sum, [, worth]) => sum + worth, 0), got = worths.filter(([, worth]) => worth > 0), lost = worths.filter(([, worth]) => worth < 0), gold = got.filter(([term]) => (0, promises_1.isGoldPromised)(term)), now = total(got.filter(([term]) => !term.runs()));
     return {
         gains: now +
             total(got.filter(([term]) => term.runs() && !(0, promises_1.isGoldPromised)(term))) +
@@ -52,7 +52,8 @@ const worthOf = (game, deal, player) => {
                 : Math.min(total(gold), (0, promises_1.backingOf)(game, deal, (0, exports.otherOn)(deal, player)))),
         now,
         // Not `-0`, where there are none.
-        losses: 0 - total(worths.filter(([, worth]) => worth < 0)),
+        losses: 0 - total(lost),
+        lostNow: 0 - total(lost.filter(([term]) => !term.runs())),
     };
 };
 exports.worthOf = worthOf;
