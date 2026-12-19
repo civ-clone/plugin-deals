@@ -8,6 +8,8 @@ i18next.addResources('en', 'addon', {
 
 i18next.addResources('en', 'diplomacy', {
   'Dialogue.deals.agreed': 'Then we have a deal.',
+  // Civilization's leaders carry on after this one.
+  'Dialogue.exchange-knowledge.deal': 'Then we have a deal.',
   'Resolution.TableDeal.Accept': 'We agree to your deal.',
   'Resolution.TableDeal.Decline': 'We do not agree to your deal.',
   'Resolution.TableDeal.Lapsed': 'This deal can no longer be made.',

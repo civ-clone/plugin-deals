@@ -261,11 +261,18 @@ export const tableOf = (
           action instanceof TableDeal && action.by() === player
       ),
     said = negotiation.interactions(),
+    // Unless one has been agreed to since, which is an end of it.
     wasRefused =
       refused !== undefined &&
       said.some(
         (action) => action instanceof Decline && action.proposal() === refused
-      ),
+      ) &&
+      !said
+        .slice(said.indexOf(refused))
+        .some(
+          (action) =>
+            action instanceof Accept && action.proposal() instanceof TableDeal
+        ),
     // Whichever was put last, so that a deal refused is there to be changed.
     start =
       wasRefused &&

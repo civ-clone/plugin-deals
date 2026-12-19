@@ -10,7 +10,6 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
 const Dialogue_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Dialogue"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
-const Lapsed_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Lapsed"));
 const Proposal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Proposal"));
 const ProposeDeal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/ProposeDeal"));
 const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
@@ -28,7 +27,7 @@ const STEPS = 3;
 // The deal a computer player would take in place of the one it refused.
 const counters = new WeakMap(), 
 // What the computer player raised that a deal has settled, and the answer that agreed the deal.
-settled = new WeakSet(), settledBy = new WeakSet();
+settled = new WeakSet(), settledBy = new WeakMap();
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
  *  but the table's own deals can come after it.
@@ -99,6 +98,7 @@ const registerTable = (game, prefix, own, talks) => {
     }), ownSteps = (negotiation) => ownRules
         .filter((rule) => rule.enabled() && rule.validate(negotiation))
         .map((rule) => rule.process(negotiation)), work = (negotiation) => {
+        var _a, _b, _c, _d;
         const sides = talks.sides(negotiation), last = negotiation.lastInteraction();
         if (sides === null || last === null || negotiation.terminated()) {
             return NONE;
@@ -112,9 +112,7 @@ const registerTable = (game, prefix, own, talks) => {
                     : answers(negotiation, person, last),
             };
         }
-        if (last instanceof Resolution_1.default &&
-            !(last instanceof Lapsed_1.default) &&
-            last.proposal() instanceof TableDeal_1.default) {
+        if (last instanceof Resolution_1.default && last.proposal() instanceof TableDeal_1.default) {
             const counter = counters.get(last);
             if (counter !== undefined) {
                 return {
@@ -124,10 +122,13 @@ const registerTable = (game, prefix, own, talks) => {
                     ],
                 };
             }
-            if (settledBy.has(last)) {
+            const done = settledBy.get(last);
+            if (done !== undefined) {
                 return {
                     alone: true,
-                    steps: [new Dialogue_1.default(computer, exports.AGREED, negotiation, rules)],
+                    steps: [
+                        new Dialogue_1.default(computer, (_b = (_a = talks.agreed) === null || _a === void 0 ? void 0 : _a.call(talks, done)) !== null && _b !== void 0 ? _b : exports.AGREED, negotiation, rules),
+                    ],
                 };
             }
             const raised = (0, exports.raisedIn)(negotiation, computer);
@@ -135,7 +136,8 @@ const registerTable = (game, prefix, own, talks) => {
                 return { alone: true, steps: answers(negotiation, person, raised) };
             }
         }
-        const offered = ownSteps(negotiation).filter((step) => step.by() === person), mayPropose = offered.some((step) => step instanceof Terminate_1.default), mayNegotiate = last instanceof ProposeDeal_1.default &&
+        const offered = ownSteps(negotiation).filter((step) => step.by() === person), mayPropose = offered.some((step) => step instanceof Terminate_1.default) &&
+            ((_d = (_c = talks.mayPropose) === null || _c === void 0 ? void 0 : _c.call(talks, negotiation)) !== null && _d !== void 0 ? _d : true), mayNegotiate = last instanceof ProposeDeal_1.default &&
             last.deal() !== null &&
             last.by() === computer &&
             // What a Senate makes them accept can't be bargained over.
@@ -176,7 +178,11 @@ const registerTable = (game, prefix, own, talks) => {
     rules.register(...Array.from({ length: STEPS }, (_, index) => new Step_1.default(`${prefix}:negotiation/step/table/${index}`, new Criterion_1.default((negotiation) => stepsOf(negotiation).steps[index] !== undefined), new Effect_1.default((negotiation) => stepsOf(negotiation).steps[index]))), new Resolved_1.default(`${prefix}:proposal/resolved/settles-raised`, new Criterion_1.default((resolution, proposal) => raisedWith(resolution, proposal) !== null), new Effect_1.default(async (resolution, proposal) => {
         const raised = raisedWith(resolution, proposal);
         settled.add(raised);
-        settledBy.add(resolution);
+        settledBy.set(resolution, raised);
+        if (talks.onSettled !== undefined) {
+            await talks.onSettled(raised.negotiation(), raised, proposal.settled());
+            return;
+        }
         const { person } = talks.sides(raised.negotiation()), accept = new Accept_1.default(person, raised, rules);
         await Promise.all(rules.process(Resolved_1.default, accept, raised));
         await Promise.all(rules.process(Accepted_1.default, raised));

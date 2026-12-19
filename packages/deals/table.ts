@@ -7,7 +7,6 @@ import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
-import Lapsed from '@civ-clone/core-diplomacy/Proposal/Lapsed';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
@@ -34,12 +33,25 @@ export interface TableTalks {
   sides(negotiation: Negotiation): { computer: Player; person: Player } | null;
   /** Whether the computer player will hear another deal. */
   isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may put a deal of their own where they could leave: not given, they always may. */
+  mayPropose?(negotiation: Negotiation): boolean;
   /** Whether the person may answer what the computer player raised with a deal of their own. */
   isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
   /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */
   leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
   /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
   settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /**
+   * What settling it leads to, where the rule set can't simply hear it as accepted: one whose rules give what a
+   *  proposal asked for when no deal of its own was carried out would give it besides.
+   */
+  onSettled?(
+    negotiation: Negotiation,
+    raised: ProposeDeal,
+    deal: Deal
+  ): Promise<void> | void;
+  /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
+  agreed?(raised: ProposeDeal): string;
   /** Judges something with this meeting's circumstances in force, for the rules that need them. */
   during<T>(negotiation: Negotiation, run: () => T): T;
 }
@@ -48,7 +60,7 @@ export interface TableTalks {
 const counters = new WeakMap<Decline, Deal>(),
   // What the computer player raised that a deal has settled, and the answer that agreed the deal.
   settled = new WeakSet<ProposeDeal>(),
-  settledBy = new WeakSet<Resolution>();
+  settledBy = new WeakMap<Resolution, ProposeDeal>();
 
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
@@ -190,11 +202,7 @@ export const registerTable = (
         };
       }
 
-      if (
-        last instanceof Resolution &&
-        !(last instanceof Lapsed) &&
-        last.proposal() instanceof TableDeal
-      ) {
+      if (last instanceof Resolution && last.proposal() instanceof TableDeal) {
         const counter = counters.get(last as Decline);
 
         if (counter !== undefined) {
@@ -206,10 +214,19 @@ export const registerTable = (
           };
         }
 
-        if (settledBy.has(last)) {
+        const done = settledBy.get(last);
+
+        if (done !== undefined) {
           return {
             alone: true,
-            steps: [new Dialogue(computer, AGREED, negotiation, rules)],
+            steps: [
+              new Dialogue(
+                computer,
+                talks.agreed?.(done) ?? AGREED,
+                negotiation,
+                rules
+              ),
+            ],
           };
         }
 
@@ -223,7 +240,9 @@ export const registerTable = (
       const offered = ownSteps(negotiation).filter(
           (step) => step.by() === person
         ),
-        mayPropose = offered.some((step) => step instanceof Terminate),
+        mayPropose =
+          offered.some((step) => step instanceof Terminate) &&
+          (talks.mayPropose?.(negotiation) ?? true),
         mayNegotiate =
           last instanceof ProposeDeal &&
           last.deal() !== null &&
@@ -330,7 +349,17 @@ export const registerTable = (
         )!;
 
         settled.add(raised);
-        settledBy.add(resolution as Resolution);
+        settledBy.set(resolution as Resolution, raised);
+
+        if (talks.onSettled !== undefined) {
+          await talks.onSettled(
+            raised.negotiation() as Negotiation,
+            raised,
+            (proposal as TableDeal).settled()!
+          );
+
+          return;
+        }
 
         const { person } = talks.sides(raised.negotiation() as Negotiation)!,
           accept = new Accept(person, raised, rules);

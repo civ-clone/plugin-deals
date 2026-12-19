@@ -9,6 +9,7 @@ one of their own, and trade with each other.
 | ------------ | ------------------------------------------------------------------------------------------------- |
 | `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
+| `deals-civ1` | Civilization: the audience a person with an embassy may ask a leader for, with the table in it.   |
 | `ui-deals`   | The table on the page: its window, its words, and what the page asks of the game for it.          |
 
 What a deal is, and how one is checked and carried out, are
@@ -45,6 +46,20 @@ each turn, or an advance.
 - Each deal put costs patience, as a proposal does.
 - A worse attitude or reputation means a wider margin, and promises that count for less. Being given more than it wanted
   warms a computer player, as a gift does.
+
+## Under Civilization
+
+- A person with an embassy may ask a leader for an audience, from the Intelligence Report. The table is all there is in it.
+  Leaders still come to them as they always have.
+- What a leader asks for or offers in a meeting of its own can be answered with a deal: its tribute, a swap of knowledge
+  or its peace. It takes anything worth three quarters of a tribute in its place, then goes on as if it had been
+  paid. Calls to war, or to end a treaty, are only for a yes or a no.
+- A leader hears 4 deals before it has had enough, and gets over one each turn.
+- Two who have met are at war until they make peace. One that means to fight wants the tribute it would have demanded for
+  that. Any other makes peace for nothing, but not again for 16 turns, and not with one it holds a grudge against.
+- A leader hands nothing to someone it is fighting, or means to fight though they're at peace, unless peace comes with it,
+  and nothing at all to one it holds a grudge against. Late in a game every leader may mean to fight the one who leads it. An aggressive one has a wider margin.
+- Promises over time are only made at peace, and end with it.
 
 ## Trading between computer players
 

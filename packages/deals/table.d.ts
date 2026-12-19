@@ -14,12 +14,25 @@ export interface TableTalks {
   } | null;
   /** Whether the computer player will hear another deal. */
   isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may put a deal of their own where they could leave: not given, they always may. */
+  mayPropose?(negotiation: Negotiation): boolean;
   /** Whether the person may answer what the computer player raised with a deal of their own. */
   isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
   /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */
   leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
   /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
   settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /**
+   * What settling it leads to, where the rule set can't simply hear it as accepted: one whose rules give what a
+   *  proposal asked for when no deal of its own was carried out would give it besides.
+   */
+  onSettled?(
+    negotiation: Negotiation,
+    raised: ProposeDeal,
+    deal: Deal
+  ): Promise<void> | void;
+  /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
+  agreed?(raised: ProposeDeal): string;
   /** Judges something with this meeting's circumstances in force, for the rules that need them. */
   during<T>(negotiation: Negotiation, run: () => T): T;
 }
