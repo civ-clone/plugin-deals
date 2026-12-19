@@ -46,7 +46,9 @@ export type PutFailure = {
 };
 /** `term` as `player` is told of it. */
 export declare const rowOf: (term: Term, player: Player) => Row;
-/** What is on `deal` as `player` is told of it: a treaty once, and nothing for what's still to be picked. */
+/** `terms` as `player` is told of them: a treaty once, and nothing for what's still to be picked. */
+export declare const rowsOfTerms: (terms: Term[], player: Player) => Row[];
+/** What is on `deal` as `player` is told of it. */
 export declare const rowsOf: (deal: Deal, player: Player) => Row[];
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says

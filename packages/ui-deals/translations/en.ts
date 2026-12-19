@@ -46,6 +46,22 @@ i18next.addResources('en', 'default', {
   'Deals.failure.treaty': 'Only one treaty can be agreed to at a time.',
   'Deals.failure.unavailable': 'You can’t offer that at the moment.',
 
+  'Deals.agreements.title': 'Agreements',
+  'Deals.agreements.none':
+    'We have no agreements running. One is made when a deal has something on it that goes on over time, such as gold each turn.',
+  'Deals.agreements.with': 'With the {{nation}}',
+  'Deals.agreements.own': 'We give',
+  'Deals.agreements.other': 'They give',
+  'Deals.agreements.both': 'We each give',
+  'Deals.agreements.row_one': '{{what}}, for 1 more turn',
+  'Deals.agreements.row_other': '{{what}}, for {{count, number}} more turns',
+  'Deals.agreements.break-off': 'Break off this agreement',
+  'Deals.agreements.sure':
+    'Everything in our agreement with the {{nation}} ends at once, on both sides. Other leaders will hear that we broke our word, and will count on our promises less. Break it off?',
+  'Deals.agreements.gave-own': 'We gave {{what}}.',
+  'Deals.agreements.gave-other': 'They gave {{what}}.',
+  'Deals.agreements.gave-both': 'We each gave {{what}}.',
+
   'Deals.kind.AdvanceTerm': 'Advances',
   'Deals.kind.CityTerm': 'Cities',
   'Deals.kind.UnitTerm': 'Units',
@@ -92,4 +108,27 @@ i18next.addResources('en', 'default', {
   'Deals.say.asked-both': 'We ask you for {{asked}}, and {{both}} between us.',
   'Deals.say.given-asked-both':
     'We offer you {{given}}, for {{asked}}, and {{both}} between us.',
+});
+
+const them = 'the $t({{civilization}}.plural, { "ns": "civilization" })',
+  given = '{{rows, dealRows}}';
+
+i18next.addResources('en', 'notification', {
+  'Deals.ended.title': 'An agreement is over',
+  'Deals.ended.title_done': 'An agreement is complete',
+  'Deals.ended.title_broken-off-by-them': 'An agreement is broken',
+  'Deals.ended.title_not-given-by-them': 'An agreement is broken',
+  'Deals.ended.title_not-given-by-us': 'We broke an agreement',
+  'Deals.ended.title_broken-off-by-us': 'We broke an agreement',
+  'Deals.ended.body': `Our agreement with ${them} is over. ${given}`,
+  'Deals.ended.body_done': `Our agreement with ${them} has run its course. ${given}`,
+  'Deals.ended.body_defeated': `Our agreement with ${them} ended as they were defeated. ${given}`,
+  'Deals.ended.body_uncovered': `Our agreement with ${them} is over, as what was lent is no longer there to lend. ${given}`,
+  'Deals.ended.body_war': `Our agreement with ${them} ended as we went to war. ${given}`,
+  'Deals.ended.body_war-by-us': `Our agreement with ${them} ended as we went to war with them, and we are held to have broken it. ${given}`,
+  'Deals.ended.body_war-by-them': `Our agreement with ${them} ended as they went to war with us. ${given}`,
+  'Deals.ended.body_not-given-by-us': `We couldn’t give what we had promised, so our agreement with ${them} is broken. ${given}`,
+  'Deals.ended.body_not-given-by-them': `The $t({{civilization}}.plural, { "ns": "civilization" }) didn’t give what they had promised, so our agreement is broken. ${given}`,
+  'Deals.ended.body_broken-off-by-us': `We broke off our agreement with ${them}. ${given}`,
+  'Deals.ended.body_broken-off-by-them': `The $t({{civilization}}.plural, { "ns": "civilization" }) broke off our agreement. ${given}`,
 });

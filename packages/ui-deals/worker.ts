@@ -1,7 +1,19 @@
+import {
+  Agreed,
+  BreakOffAgreement,
+  agreedBy,
+  agreedFor,
+  breakOffById,
+} from '@civ-clone/deals/agreed';
 import { Choice, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import type Agreement from '@civ-clone/core-agreement/Agreement';
+import type { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
+import Notification from '@civ-clone/ui-protocol/Notification';
+import Player from '@civ-clone/core-player/Player';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import { contribute } from '@civ-clone/ui-worker-client/contributions';
+import { endingOf } from './ending';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 
 type Asking = (
@@ -17,6 +29,39 @@ const choicesOf = (asking: Asking, choiceId: unknown): Choice[] =>
 // Deals' worker part: what the table's window is told, and what it puts. Both go by the steps the player is being
 //  offered, so there's nothing to ask outside their own talks.
 contribute('@civ-clone/ui-deals', {
+  // A player's agreements go as they change, to them alone.
+  playerKeys: ['agreements'],
+  actionHandlers: [
+    [
+      BreakOffAgreement,
+      async (ctx, action): Promise<boolean> => {
+        breakOffById(defaultGame, ctx.player(), action.agreement);
+
+        return false;
+      },
+    ],
+  ],
+  notifications: [
+    [
+      'agreement:ended',
+      (ctx, agreement: Agreement, ending: AgreementEnding) => {
+        const player = agreement.players().find((one) => one === ctx.player());
+
+        // Not for whoever watches them, nor once they're out of the game.
+        return player === undefined || ctx.watching
+          ? null
+          : new Notification(
+              'Deals.ended',
+              endingOf(
+                agreedFor(agreement, player, agreement.terms()),
+                ending,
+                player
+              ),
+              true
+            );
+      },
+    ],
+  ],
   requests: {
     'deals:table': (asked, { player, asking }) =>
       tableOf(defaultGame, player, choicesOf(asking, asked?.choiceId)) as any,
@@ -37,4 +82,11 @@ defaultGame.additionalData.register(
 
     return deal === null ? null : rowsOf(deal, proposal.by());
   })
+);
+
+// Every agreement a player has running, for the Agreements report.
+defaultGame.additionalData.register(
+  new AdditionalData(Player, 'agreements', (player: Player): Agreed[] =>
+    agreedBy(defaultGame, player)
+  )
 );

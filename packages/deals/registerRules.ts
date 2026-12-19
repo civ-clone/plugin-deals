@@ -26,6 +26,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { lookForDeals } from './trade';
 import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { otherOn } from './worth';
+import { agreedRules } from './agreed';
 import askedRules from './asked';
 import valueRules from './values';
 
@@ -45,6 +46,7 @@ export const register = (game: Game): void => {
   game.rules.register(
     ...valueRules(game),
     ...askedRules(game),
+    ...agreedRules(game),
     new TermInRules(
       'deals:term/in-rules/gold-each-turn',
       kindIs(GoldEachTurnTerm),

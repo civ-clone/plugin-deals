@@ -1,11 +1,14 @@
 import type { Interactions } from '@civ-clone/ui-protocol/types';
 import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import type { Agreed } from '@civ-clone/deals/agreed';
 import type { Row } from '@civ-clone/deals/rows';
 import TableWindow, { Kept } from './TableWindow';
+import { agreementLines, noticeFormat } from './agreements';
 import { dealWords } from './words';
+import { registerReport, reports } from '@civ-clone/ui-client/lib/reports';
 import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
-import { t } from 'i18next';
+import i18next, { t } from 'i18next';
 
 // What a step is, which may be one of a plugin's own that the renderer's types don't have.
 const nameOf = (interaction?: { _: string }): string | null =>
@@ -41,5 +44,32 @@ export default (scope: GameScope): void => {
     return rows === null || rows === undefined
       ? t(own ? 'Deals.negotiate' : 'Deals.title-plain')
       : dealWords(rows);
+  });
+
+  // What an agreement was for, in the notice that it's over: `{{rows, dealRows}}`.
+  i18next.services.formatter?.add('dealRows', noticeFormat);
+  registerReport(scope, 'agreementsReport', {
+    label: 'Deals.agreements.title',
+    group: 'reports',
+    open: ({ player, transport }) => {
+      const opened = reports.current().lines({
+        id: 'agreementsReport',
+        title: t('Deals.agreements.title'),
+        lines: agreementLines(
+          (player as unknown as { agreements?: Agreed[] }).agreements ?? [],
+          // What it says has changed, so it makes way for the notice that it's done.
+          (agreement) => {
+            transport.send('action', {
+              name: 'BreakOffAgreement',
+              agreement,
+            } as never);
+            opened.close();
+          }
+        ),
+        transport,
+      });
+
+      return opened;
+    },
   });
 };

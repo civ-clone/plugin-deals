@@ -112,16 +112,19 @@ export const rowOf = (term: Term, player: Player): Row => {
   };
 };
 
-/** What is on `deal` as `player` is told of it: a treaty once, and nothing for what's still to be picked. */
-export const rowsOf = (deal: Deal, player: Player): Row[] =>
-  deal
-    .terms()
+/** `terms` as `player` is told of them: a treaty once, and nothing for what's still to be picked. */
+export const rowsOfTerms = (terms: Term[], player: Player): Row[] =>
+  terms
     .filter(
       (term) =>
         !(term instanceof OpenTerm) &&
         (!term.isTreaty() || term.from() === player)
     )
     .map((term) => rowOf(term, player));
+
+/** What is on `deal` as `player` is told of it. */
+export const rowsOf = (deal: Deal, player: Player): Row[] =>
+  rowsOfTerms(deal.terms(), player);
 
 type Offer = { row: RowOffered; terms: Term[] };
 
