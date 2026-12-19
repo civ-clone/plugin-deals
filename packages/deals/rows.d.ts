@@ -42,7 +42,7 @@ export type TableData = {
   others: string[];
 };
 export type PutFailure = {
-  failure: DealFailureReason | 'empty' | 'gone';
+  failure: DealFailureReason | 'empty' | 'gone' | 'lapsed';
   id: string | null;
 };
 /** `term` as `player` is told of it. */

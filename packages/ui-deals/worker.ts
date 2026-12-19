@@ -83,7 +83,13 @@ contribute('@civ-clone/ui-deals', {
       ) as any,
     'deals:sendable': (asked, { player, isOnTurn }) =>
       isOnTurn()
-        ? failureOf(defaultGame, player, asked?.civilization, asked?.put)
+        ? failureOf(
+            defaultGame,
+            player,
+            asked?.civilization,
+            asked?.put,
+            asked?.accepting ?? null
+          )
         : { failure: 'turn', id: null },
     // Whether an order of theirs would be heard now. A watcher isn't answered at all.
     'deals:heard': (_, { isOnTurn }) => isOnTurn(),

@@ -14,6 +14,9 @@ export declare const ACCEPT = 'accept',
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
  *  otherwise with what the player has sent them.
+ *
+ * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
+ *  there is one they know, as in talks, and a city that isn't is one they haven't seen.
  */
 export declare const tableBetween: (
   game: Game,
@@ -30,13 +33,14 @@ export declare const dealPut: (
 ) => Deal | null;
 /**
  * Why `player` couldn't send or accept `put`, or `null` if they could, as far as they may know: that the other player can't
- *  give something isn't said.
+ *  give something isn't said. `accepting` is the id of the offer of theirs that it is, unchanged, which may have lapsed.
  */
 export declare const failureOf: (
   game: Game,
   player: Player,
   civilization: unknown,
-  put: unknown
+  put: unknown,
+  accepting?: unknown
 ) => PutFailure | null;
 /** What `player` is told is on `offer`, or `null` for a treaty alone, which needs no table. */
 export declare const toldOf: (

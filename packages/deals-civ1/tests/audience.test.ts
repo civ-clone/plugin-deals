@@ -1582,4 +1582,44 @@ describe('deals between two people', (): void => {
 
     expect(toldOf(peace, bob)).equal(null);
   });
+
+  it('only offers joint research with an embassy, but has it accepted without one', async (): Promise<void> => {
+    const research = (set: ReturnType<typeof setUp>): string[] => {
+        const table = tableBetween(set.game, set.person, 'English')!;
+
+        return [...table.own, ...table.other]
+          .map(({ kind }) => kind)
+          .filter((kind) => kind === 'JointResearchTerm');
+      },
+      without = setUp({ people: [0, 1], embassy: false }),
+      set = setUp({ people: [0, 1] }),
+      { ann, bob, dependencies } = others(set);
+
+    without.game.advances.register(Bronze, Writing);
+    set.game.advances.register(Bronze, Writing);
+    expect(research(without)).eql([]);
+    expect(research(set).length).equal(2);
+
+    const offer = makeOffer(
+        dependencies,
+        new Deal(
+          ann,
+          bob,
+          new JointResearchTerm(ann, bob, 2),
+          new JointResearchTerm(bob, ann, 2)
+        )
+      ) as Offer,
+      accepting = () => failureOf(set.game, bob, 'Greek', [], offer.id());
+
+    endTurn(dependencies, ann);
+    await startTurn(dependencies, bob);
+    expect(accepting()).equal(null);
+    // Their window is still open a turn later, when it's over.
+    endTurn(dependencies, bob);
+    expect(accepting()).eql({ failure: 'lapsed', id: null });
+    expect(failureOf(set.game, bob, 'Greek', [], 'another')).eql({
+      failure: 'lapsed',
+      id: null,
+    });
+  });
 });

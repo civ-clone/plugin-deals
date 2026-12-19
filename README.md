@@ -84,10 +84,13 @@ more of it than they have a use for.
   The same table opens, outside any talks. What's put on it is sent as an offer (`base-diplomacy`'s `lib/offers`), and the
   other answers on their own turn: they agree to it, decline it, or change it and send that back, which declines the
   first. It lapses if they haven't answered by the end of that turn.
-- Anything but a war, a withdrawal, a treaty's end or an advance still to be picked can be on one. Each kind of term has a
+- Gold, gold each turn, advances, maps, units, cities and joint research can be on one, and the rule set's peace. A war, a
+  withdrawal, an alliance, a ceasefire, a treaty's end and an advance still to be picked can't. Each kind of term has a
   `TermOffered` rule that says so, so another plugin's kind needs one of its own (`packages/deals/offered.ts`).
+- Joint research can only be offered with an embassy, as how much can go into it tells what the other's next advance costs.
 - The sender is told why they can't give something, but never that the other can't: that would say what they have. Without
-  an embassy the table doesn't say how much gold they have either.
+  an embassy the table doesn't say how much gold they have either. What it can't hide is what they can't be given: an
+  advance they know, or a city they haven't seen.
 - When it's accepted, all of it has to still be possible, or none of it happens.
 
 ## Trading between computer players

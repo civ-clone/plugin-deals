@@ -19,7 +19,10 @@ const asText = { interpolation: { escapeValue: false } };
  * What was on the last table closed without an answer, for the same step's to start with when it's opened again. Each
  *  game has its own (`page.ts`), as another's steps may have the same ids.
  */
-export type Kept = { last: { key: string; put: Put[] } | null };
+// `start`: what the table had on it when it was opened, as what was kept is of no use once that has changed.
+export type Kept = {
+  last: { key: string; put: Put[]; start: string } | null;
+};
 
 const element = <T extends HTMLElement = HTMLElement>(
   html: string,
@@ -99,7 +102,10 @@ export class TableWindow extends Window {
         this.#data = data;
         this.#model = new TableModel(
           data,
-          kept.last?.key === session.key ? kept.last.put : data.start
+          kept.last?.key === session.key &&
+          kept.last.start === JSON.stringify(data.start)
+            ? kept.last.put
+            : data.start
         );
         kept.last = null;
         this.#changed(
@@ -126,6 +132,7 @@ export class TableWindow extends Window {
       this.#kept.last = {
         key: this.#session.key,
         put: this.#model.put(),
+        start: JSON.stringify(this.#data!.start),
       };
     }
 

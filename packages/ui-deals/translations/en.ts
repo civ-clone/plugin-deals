@@ -50,6 +50,7 @@ i18next.addResources('en', 'default', {
   'Deals.failure.gone':
     'That can’t be put any more. Take it off the table and try again.',
   'Deals.failure.invalid': 'You can’t give that.',
+  'Deals.failure.lapsed': 'Their offer has lapsed.',
   'Deals.failure.repeated': 'The same thing is on the table twice.',
   'Deals.failure.together':
     'That can’t be agreed to as it stands. Change what is on the table and try again.',

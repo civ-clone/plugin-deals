@@ -48,7 +48,7 @@ export const register = (game: Game): void => {
     ...valueRules(game),
     ...askedRules(game),
     ...agreedRules(game),
-    ...offeredRules(),
+    ...offeredRules(game),
     new TermInRules(
       'deals:term/in-rules/gold-each-turn',
       kindIs(GoldEachTurnTerm),

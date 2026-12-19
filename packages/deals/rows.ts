@@ -60,7 +60,7 @@ export type TableData = {
 };
 
 export type PutFailure = {
-  failure: DealFailureReason | 'empty' | 'gone';
+  failure: DealFailureReason | 'empty' | 'gone' | 'lapsed';
   // The row it's about.
   id: string | null;
 };

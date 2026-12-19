@@ -131,6 +131,7 @@ export const offerSession = ({
         new PluginRequest<PutFailure | null>('deals:sendable', {
           civilization,
           put,
+          accepting: standing ? offer?.id ?? null : null,
         })
       );
 

@@ -48,6 +48,9 @@ theirsTo = (game, player, other) => {
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
  *  otherwise with what the player has sent them.
+ *
+ * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
+ *  there is one they know, as in talks, and a city that isn't is one they haven't seen.
  */
 const tableBetween = (game, player, civilization, answering = null) => {
     const other = otherNamed(game, player, civilization);
@@ -82,18 +85,23 @@ const dealPut = (game, player, other, put) => {
 exports.dealPut = dealPut;
 /**
  * Why `player` couldn't send or accept `put`, or `null` if they could, as far as they may know: that the other player can't
- *  give something isn't said.
+ *  give something isn't said. `accepting` is the id of the offer of theirs that it is, unchanged, which may have lapsed.
  */
-const failureOf = (game, player, civilization, put) => {
+const failureOf = (game, player, civilization, put, accepting = null) => {
+    var _a;
     const other = otherNamed(game, player, civilization);
     if (other === null) {
         return { failure: 'gone', id: null };
     }
-    const deal = dealFrom(game, player, other, put);
+    const theirs = accepting === null ? null : theirsTo(game, player, other);
+    if (accepting !== null && (theirs === null || theirs === void 0 ? void 0 : theirs.id()) !== accepting) {
+        return { failure: 'lapsed', id: null };
+    }
+    const deal = (_a = theirs === null || theirs === void 0 ? void 0 : theirs.deal()) !== null && _a !== void 0 ? _a : dealFrom(game, player, other, put);
     if (!(deal instanceof Deal_1.default)) {
         return deal;
     }
-    const failure = (0, settle_1.checkSide)(deal, player, game.rules, asOffer(game, deal));
+    const failure = (0, settle_1.checkSide)(deal, player, game.rules, theirs !== null && theirs !== void 0 ? theirs : asOffer(game, deal));
     return failure === null
         ? null
         : {

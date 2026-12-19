@@ -744,7 +744,11 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       [
         {
           name: 'deals:sendable',
-          data: { civilization: 'Greek', put: [{ id: 'MapsTerm:own' }] },
+          data: {
+            civilization: 'Greek',
+            put: [{ id: 'MapsTerm:own' }],
+            accepting: null,
+          },
         },
         [[{ id: 'MapsTerm:own' }]],
         true,
@@ -769,6 +773,18 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     );
     again.shown.close();
 
+    const since = between({ id: 'Offer-0' }, [], {
+      last: { ...(kept.last as any), key: 'Greek:Offer-0' },
+    });
+
+    await settled();
+    expect(
+      'but not where the table starts otherwise than it did',
+      since.shown.element().querySelectorAll('.deals-own li').length,
+      0
+    );
+    since.shown.close();
+
     const theirs = between({ id: 'Offer-1' }, [null]);
 
     await settled();
@@ -787,10 +803,28 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     theirs.press('Accept this deal');
     await settled();
     expect(
-      'accepted as it stands',
-      [theirs.did, theirs.isClosed()],
-      [[true], true]
+      'accepted as it stands, once it is known still to be there',
+      [theirs.asked.at(-1).data.accepting, theirs.did, theirs.isClosed()],
+      ['Offer-1', [true], true]
     );
+
+    const lapsed = between({ id: 'Offer-1' }, [
+      { failure: 'lapsed', id: null },
+    ]);
+
+    await settled();
+    lapsed.press('Accept this deal');
+    await settled();
+    expect(
+      'one that has lapsed isn’t accepted, and it says so',
+      [
+        lapsed.did,
+        lapsed.isClosed(),
+        lapsed.text().includes('Their offer has lapsed.'),
+      ],
+      [[], false, true]
+    );
+    lapsed.shown.close();
 
     const changed = between({ id: 'Offer-1' }, [null]);
 
