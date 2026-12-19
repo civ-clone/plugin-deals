@@ -2,6 +2,7 @@
 //  process of its own, as plugins can't be unloaded.
 //
 //   plain|ticked <file>  play with the add-on unticked or ticked, and save to <file>
+//   silent <file>        as ticked, with no trading: the game must go as it does unticked
 //   load <file>          load <file> and play on
 //
 // DEALS_SET, DEALS_ADDONS (besides this one, comma separated), DEALS_TURNS, DEALS_SEED and DEALS_SEATS say what is
@@ -12,10 +13,12 @@ import Game from '@civ-clone/ui-worker-client/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
+import Effect from '@civ-clone/core-rule/Effect';
+import MayTrade from '@civ-clone/deals/Rules/MayTrade';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { instance as engine } from '@civ-clone/core-engine/Engine';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
-import { lookForDeals } from '@civ-clone/deals/trade';
+import { dealBetween, mayTrade } from '@civ-clone/deals/trade';
 import pluginSets from 'web-renderer/src/js/pluginSets';
 import { pluginsFrom } from '@civ-clone/ui-worker-client/Plugins';
 import { typeNameOf } from '@civ-clone/core-data-object/DataObject';
@@ -188,6 +191,13 @@ new Game(transport, pluginsFrom(pluginSets as never));
       ],
     }).forEach(([name, value]) => receivers.get('setOption')!({ name, value }));
     defaultGame.rng.restore(Number(env.DEALS_SEED ?? 1), 0);
+
+    if (scenario === 'silent') {
+      defaultGame.rules.register(
+        new MayTrade(new Effect((): boolean => false))
+      );
+    }
+
     receivers.get('start')!(null);
   }
 
@@ -195,13 +205,18 @@ new Game(transport, pluginsFrom(pluginSets as never));
 
   const seconds = (Date.now() - began) / 1000;
 
-  // What a whole round of looking costs, with the game as it ended.
-  if (ticked && !over) {
+  // What it costs for each two to look at each other once, which is spread over `EVERY` turns, with the game as it
+  //  ended.
+  if (scenario === 'ticked' && !over) {
     const since = process.hrtime.bigint();
 
-    for (const player of players()) {
-      await lookForDeals(defaultGame, player);
-    }
+    players().forEach((player) =>
+      players()
+        .filter(
+          (other) => other !== player && mayTrade(defaultGame, player, other)
+        )
+        .forEach((other) => dealBetween(defaultGame, player, other))
+    );
 
     looked = Number(process.hrtime.bigint() - since) / 1e6;
   }
@@ -239,6 +254,6 @@ new Game(transport, pluginsFrom(pluginSets as never));
       )
       .map(({ data }) => data)
       .slice(0, 3),
-    errors: errors.slice(0, 3).map((error) => error.slice(0, 600)),
+    errors: errors.slice(0, 3).map((error) => error.slice(0, 3000)),
   });
 })().catch((error) => report({ error: String(error?.stack ?? error) }));

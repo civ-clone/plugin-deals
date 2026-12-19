@@ -65,7 +65,7 @@ const check = (what, holds, detail = '') => {
     const seeds = Array.from({ length: SEEDS }, (_, index) => index + 1),
       games = await all(
         seeds.flatMap((seed) =>
-          ['plain', 'ticked'].map((scenario) => async () => {
+          ['plain', 'ticked', 'silent'].map((scenario) => async () => {
             const file = path.join(
                 directory,
                 `${set}-${scenario}-${seed}.json`
@@ -84,10 +84,13 @@ const check = (what, holds, detail = '') => {
         )
       ),
       plain = games.filter(({ scenario }) => scenario === 'plain'),
-      ticked = games.filter(({ scenario }) => scenario === 'ticked');
+      ticked = games.filter(({ scenario }) => scenario === 'ticked'),
+      silent = games.filter(({ scenario }) => scenario === 'silent');
 
     games.forEach((game, index) => {
-      const name = `${set} seed ${game.seed} ${index % 2 ? 'ticked' : 'plain'}`;
+      const name = `${set} seed ${game.seed} ${
+        ['plain', 'ticked', 'silent'][index % 3]
+      }`;
 
       check(
         `${name}: plays to the end with nothing going wrong`,
@@ -111,6 +114,18 @@ const check = (what, holds, detail = '') => {
         mentionsInSave
       )
     );
+    // With it ticked and nobody trading, nothing may be different: its rules are all in the talks, unasked for.
+    silent.forEach((game, index) => {
+      const played = ({ end, history, over, turn }) =>
+        JSON.stringify({ end, history, over, turn }, (key, value) =>
+          ['agreements', 'broken'].includes(key) ? undefined : value
+        );
+
+      check(
+        `${set} seed ${game.seed}: goes the same with it ticked and nothing traded`,
+        game.end !== undefined && played(game) === played(plain[index] ?? {})
+      );
+    });
     ticked.forEach(({ atSave, loaded, seed }) => {
       check(
         `${set} seed ${seed}: loads as it was saved`,
@@ -127,7 +142,7 @@ const check = (what, holds, detail = '') => {
       );
     });
 
-    ticked.forEach(({ ended, seed, seconds, trades, turn }, index) =>
+    ticked.forEach(({ ended, looked, seed, seconds, trades, turn }, index) =>
       console.log(
         `     seed ${seed}, ${turn} turns: ${JSON.stringify(
           trades
