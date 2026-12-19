@@ -63,6 +63,19 @@ import { marginWith } from '@civ-clone/deals/worth';
 import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
 import { mayTrade } from '@civ-clone/deals/trade';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import {
+  OfferRefused,
+  answerOffer,
+  endTurn,
+  makeOffer,
+  startTurn,
+} from '@civ-clone/base-diplomacy/lib/offers';
+import { agreedBy, breakOffById } from '@civ-clone/deals/agreed';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import PlayerGovernment from '@civ-clone/core-government/PlayerGovernment';
+import { Republic } from '@civ-clone/library-government/Governments';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 import registerAgreements from '@civ-clone/core-agreement/registerRules';
 import registerCiv1 from '@civ-clone/civ1-diplomacy/registerRules';
@@ -1264,5 +1277,189 @@ describe('a leader’s own meeting under Civilization', (): void => {
       `${said}`
     ).false;
     expect(said.at(-1)).to.equal('Terminate');
+  });
+});
+
+const others = (set: ReturnType<typeof setUp>) => {
+  const dependencies = {
+      interactionRegistry: set.game.interactions,
+      ruleRegistry: set.game.rules,
+      turn: set.game.turn,
+    } as any,
+    { person: ann, computer: bob } = set,
+    offerDeal = (...terms: Term[]) =>
+      makeOffer(dependencies, new Deal(ann, bob, ...terms)),
+    // Sent on one's turn, and accepted on the other's.
+    trade = async (...terms: Term[]): Promise<string> => {
+      const offer = offerDeal(...terms);
+
+      if (offer instanceof OfferRefused) {
+        return `${offer.reason} ${offer.failure?.reason}`;
+      }
+
+      endTurn(dependencies, ann);
+      await startTurn(dependencies, bob);
+
+      return answerOffer(dependencies, offer, true);
+    };
+
+  return { ann, bob, dependencies, trade };
+};
+
+describe('deals between two people', (): void => {
+  it('carries out what is given at once', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1], known: [[Bronze], [Writing], []] }),
+      { ann, bob, trade } = others(set);
+
+    expect(
+      await trade(
+        new GoldTerm(ann, bob, 100),
+        new AdvanceTerm(bob, ann, Writing)
+      )
+    ).equal('accepted');
+    expect(set.purse().slice(0, 2)).eql([900, 1100]);
+    expect(set.knows(ann, Writing)).equal(true);
+  });
+
+  it('runs what goes on over time, until it is broken off', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1] }),
+      { ann, bob, trade } = others(set);
+
+    // What they can put into research is a part of what their next advance costs.
+    set.game.advances.register(Bronze, Writing);
+    expect(await trade(new GoldEachTurnTerm(ann, bob, 5))).equal('accepted');
+    expect(agreedBy(set.game, bob).map(({ gold }) => gold)).eql([5]);
+    expect(
+      await trade(
+        new JointResearchTerm(ann, bob, 2),
+        new JointResearchTerm(bob, ann, 2)
+      )
+    ).equal('accepted');
+    expect(agreedBy(set.game, ann).length).equal(2);
+    set.game.rules.process(TurnStart, ann);
+    expect(set.purse().slice(0, 2)).eql([993, 1005]);
+    expect(breakOffById(set.game, bob, agreedBy(set.game, bob)[0].id)).equal(
+      true
+    );
+    expect(agreedBy(set.game, ann).length).equal(1);
+  });
+
+  it('makes peace for a price, and shares maps', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1], peace: false }),
+      { ann, bob, trade } = others(set);
+
+    expect(
+      await trade(
+        new PeaceTerm(ann, bob),
+        new PeaceTerm(bob, ann),
+        new GoldTerm(ann, bob, 50)
+      )
+    ).equal('accepted');
+    expect(atPeace(set.dependencies, ann, bob)).equal(true);
+    set.game.playerWorlds.register(
+      ...[ann, bob].map((one) => new PlayerWorld(one))
+    );
+    expect(await trade(new MapsTerm(ann, bob))).equal('accepted');
+  });
+
+  it('refuses what only talks have', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1] }),
+      { ann, bob, trade } = others(set);
+
+    expect(await trade(new EndTreatyTerm(ann, bob, set.third, Peace))).equal(
+      'deal unavailable'
+    );
+  });
+
+  it('says nothing of what the other has as one is sent', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1], gold: [100, 100, 100] }),
+      { ann, bob, trade } = others(set);
+
+    // More gold than they have, at once or each turn, and an advance they don't know.
+    for (const asked of [
+      new GoldTerm(bob, ann, 5000),
+      new GoldEachTurnTerm(bob, ann, 5000),
+      new AdvanceTerm(bob, ann, Writing),
+    ]) {
+      expect(await trade(asked)).equal('lapsed');
+    }
+
+    // What they can't give themselves is said.
+    expect(await trade(new GoldTerm(ann, bob, 5000))).equal('deal invalid');
+    expect(set.purse().slice(0, 2)).eql([100, 100]);
+  });
+
+  it('gives nothing at all once any of it can no longer be given', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1], known: [[Bronze], [], []] }),
+      { ann, bob, dependencies } = others(set),
+      offer = makeOffer(
+        dependencies,
+        new Deal(
+          ann,
+          bob,
+          new AdvanceTerm(ann, bob, Bronze),
+          new GoldEachTurnTerm(ann, bob, 5),
+          new GoldTerm(ann, bob, 800)
+        )
+      ) as Offer;
+
+    endTurn(dependencies, ann);
+    set.game.playerTreasuries.getByPlayerAndType(ann, Gold).set(300);
+    await startTurn(dependencies, bob);
+
+    expect(await answerOffer(dependencies, offer, true)).equal('lapsed');
+    expect(set.purse().slice(0, 2)).eql([300, 1000]);
+    expect(set.knows(bob, Bronze)).equal(false);
+    expect(agreedBy(set.game, ann)).eql([]);
+  });
+
+  it('leaves a Senate’s player to answer anything but peace alone', async (): Promise<void> => {
+    for (const [alone, bound] of [
+      [true, 1],
+      [false, 0],
+    ] as [boolean, number][]) {
+      const set = setUp({ people: [0, 1], peace: false }),
+        { ann, bob, dependencies } = others(set),
+        government = new PlayerGovernment(
+          bob,
+          set.game.governments,
+          set.game.rules
+        );
+
+      set.game.playerGovernments.register(government);
+      government.set(new Republic());
+      makeOffer(
+        dependencies,
+        new Deal(
+          ann,
+          bob,
+          new PeaceTerm(ann, bob),
+          new PeaceTerm(bob, ann),
+          ...(alone ? [] : [new GoldTerm(bob, ann, 900)])
+        )
+      );
+      endTurn(dependencies, ann);
+
+      expect((await startTurn(dependencies, bob)).length).equal(bound);
+      expect(set.purse()[1]).equal(1000);
+    }
+  });
+
+  it('ends what goes on over time when one of them breaks the peace', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1] }),
+      { ann, bob, trade } = others(set);
+
+    expect(await trade(new GoldEachTurnTerm(ann, bob, 5))).equal('accepted');
+    breakPeace(set);
+    expect(agreedBy(set.game, ann)).eql([]);
+  });
+
+  it('has no units to give, as the rules have none', async (): Promise<void> => {
+    const set = setUp({ people: [0, 1] }),
+      { ann, bob, trade } = others(set);
+
+    expect(await trade(new UnitTerm(ann, bob, standIn(ann)))).equal(
+      'deal not-in-rules'
+    );
   });
 });

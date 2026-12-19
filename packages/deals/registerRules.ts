@@ -28,6 +28,7 @@ import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { otherOn } from './worth';
 import { agreedRules } from './agreed';
 import askedRules from './asked';
+import offeredRules from './offered';
 import valueRules from './values';
 
 /** What part of a promise over time a player expects to be kept by one who has broken none. */
@@ -47,6 +48,7 @@ export const register = (game: Game): void => {
     ...valueRules(game),
     ...askedRules(game),
     ...agreedRules(game),
+    ...offeredRules(),
     new TermInRules(
       'deals:term/in-rules/gold-each-turn',
       kindIs(GoldEachTurnTerm),

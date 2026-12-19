@@ -81,6 +81,21 @@ import { dependenciesOf } from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import { registerVendetta } from '@civ-clone/civ2-diplomacy/lib/registerVendetta';
 import { expect } from 'chai';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
+import {
+  OfferRefused,
+  answerOffer,
+  endTurn,
+  makeOffer,
+  startTurn,
+} from '@civ-clone/base-diplomacy/lib/offers';
+import {
+  generateGenerator,
+  generateWorld,
+} from '@civ-clone/core-world/tests/lib/buildWorld';
+import City from '@civ-clone/core-city/City';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import { register as registerCity } from '@civ-clone/base-deal-term-city/registerRules';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 import register from '../registerRules';
 import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
@@ -2067,5 +2082,92 @@ describe('what a computer player raises', (): void => {
         .filter((step): step is Accept => step instanceof Resolution)
         .map((step) => step.proposal() === raised)
     ).eql([true, true]);
+  });
+});
+
+describe('deals between two people under Civilization II', (): void => {
+  // Sent on one's turn, and accepted on the other's.
+  const trade = async (
+    { dependencies, person, computer }: ReturnType<typeof setUp>,
+    ...terms: Term[]
+  ): Promise<string> => {
+    const offer = makeOffer(dependencies, new Deal(person, computer, ...terms));
+
+    if (offer instanceof OfferRefused) {
+      return `${offer.reason} ${offer.failure?.reason}`;
+    }
+
+    endTurn(dependencies, person);
+    await startTurn(dependencies, computer);
+
+    return answerOffer(dependencies, offer, true);
+  };
+
+  it('hands over a unit, but not a ship with others aboard', async (): Promise<void> => {
+    class Trireme {}
+
+    const ship = (player: Player, hasCargo: boolean): any =>
+        Object.assign(new Trireme(), {
+          id: () => 'ship',
+          player: () => player,
+          destroyed: () => false,
+          hasCargo: () => hasCargo,
+          sourceClass: () => Trireme,
+          tile: () => null,
+        }),
+      set = setUp(),
+      { person, computer } = set;
+
+    expect(
+      await trade(set, new UnitTerm(person, computer, ship(person, true)))
+    ).equal('deal unavailable');
+    // Asked for, that isn't said until it's answered.
+    expect(
+      await trade(set, new UnitTerm(computer, person, ship(computer, true)))
+    ).equal('lapsed');
+  });
+
+  it('hands over a city for gold, at once and each turn', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer, purse } = set;
+
+    registerCity(game);
+
+    const world = await generateWorld(
+        generateGenerator(20, 20),
+        game.rules,
+        game.landMasses
+      ),
+      [kept, sold] = [1, 9].map((at) => {
+        const city = new City(
+          person,
+          world.get(at, at),
+          `City ${at}`,
+          game.rules,
+          game.workedTiles
+        );
+
+        game.cities.register(city);
+        game.cityGrowth.register(new CityGrowth(city, game.rules));
+
+        return city;
+      });
+
+    expect(
+      await trade(
+        set,
+        new CityTerm(person, computer, sold),
+        new GoldTerm(computer, person, 300),
+        new GoldEachTurnTerm(computer, person, 5)
+      )
+    ).equal('accepted');
+    expect([kept, sold].map((city) => city.player() === computer)).eql([
+      false,
+      true,
+    ]);
+    expect(purse().slice(0, 2)).eql([1300, 700]);
+    expect(
+      game.extension(agreements).getByPlayers(person, computer).length
+    ).equal(1);
   });
 });
