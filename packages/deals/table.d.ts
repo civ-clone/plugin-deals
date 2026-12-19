@@ -20,6 +20,17 @@ export interface TableTalks {
   leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
   /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
   settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /**
+   * What settling it leads to, where the rule set can't simply hear it as accepted: one whose rules give what a
+   *  proposal asked for when no deal of its own was carried out would give it besides.
+   */
+  onSettled?(
+    negotiation: Negotiation,
+    raised: ProposeDeal,
+    deal: Deal
+  ): Promise<void> | void;
+  /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
+  agreed?(raised: ProposeDeal): string;
   /** Judges something with this meeting's circumstances in force, for the rules that need them. */
   during<T>(negotiation: Negotiation, run: () => T): T;
 }

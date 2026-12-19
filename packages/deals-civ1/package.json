@@ -20,6 +20,7 @@
   "peerDependencies": {
     "@civ-clone/base-agreement-ends-at-war": "^0.1.0",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
+    "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-end-treaty": "^0.1.0",
     "@civ-clone/base-deal-term-maps": "^0.1.0",
     "@civ-clone/base-deal-term-peace": "^0.1.0",

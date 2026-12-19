@@ -40,6 +40,17 @@ export interface TableTalks {
   leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
   /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
   settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /**
+   * What settling it leads to, where the rule set can't simply hear it as accepted: one whose rules give what a
+   *  proposal asked for when no deal of its own was carried out would give it besides.
+   */
+  onSettled?(
+    negotiation: Negotiation,
+    raised: ProposeDeal,
+    deal: Deal
+  ): Promise<void> | void;
+  /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
+  agreed?(raised: ProposeDeal): string;
   /** Judges something with this meeting's circumstances in force, for the rules that need them. */
   during<T>(negotiation: Negotiation, run: () => T): T;
 }
@@ -48,7 +59,7 @@ export interface TableTalks {
 const counters = new WeakMap<Decline, Deal>(),
   // What the computer player raised that a deal has settled, and the answer that agreed the deal.
   settled = new WeakSet<ProposeDeal>(),
-  settledBy = new WeakSet<Resolution>();
+  settledBy = new WeakMap<Resolution, ProposeDeal>();
 
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
@@ -206,10 +217,19 @@ export const registerTable = (
           };
         }
 
-        if (settledBy.has(last)) {
+        const done = settledBy.get(last);
+
+        if (done !== undefined) {
           return {
             alone: true,
-            steps: [new Dialogue(computer, AGREED, negotiation, rules)],
+            steps: [
+              new Dialogue(
+                computer,
+                talks.agreed?.(done) ?? AGREED,
+                negotiation,
+                rules
+              ),
+            ],
           };
         }
 
@@ -330,7 +350,17 @@ export const registerTable = (
         )!;
 
         settled.add(raised);
-        settledBy.add(resolution as Resolution);
+        settledBy.set(resolution as Resolution, raised);
+
+        if (talks.onSettled !== undefined) {
+          await talks.onSettled(
+            raised.negotiation() as Negotiation,
+            raised,
+            (proposal as TableDeal).settled()!
+          );
+
+          return;
+        }
 
         const { person } = talks.sides(raised.negotiation() as Negotiation)!,
           accept = new Accept(person, raised, rules);

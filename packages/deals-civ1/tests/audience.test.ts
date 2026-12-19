@@ -1,5 +1,11 @@
 import { Aggressive, Friendly } from '@civ-clone/civ1-civilization/Traits';
-import { PATIENCE, register } from '../registerRules';
+import {
+  CARRIES_ON,
+  PATIENCE,
+  SETTLES_FOR,
+  WELCOMES_PEACE,
+  register,
+} from '../registerRules';
 import { putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
@@ -12,18 +18,23 @@ import Client from '@civ-clone/core-client/Client';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import Deal from '@civ-clone/core-deal/Deal';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
+import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
+import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
+import ExchangeKnowledge from '@civ-clone/library-diplomacy/Proposals/ExchangeKnowledge';
 import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
+import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
 import Leader from '@civ-clone/core-civilization/Leader';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
 import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
@@ -31,6 +42,7 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
 import Rank from '@civ-clone/core-power/Rules/Rank';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import TableDeal from '@civ-clone/deals/TableDeal';
@@ -532,9 +544,9 @@ describe('an audience under Civilization', (): void => {
 });
 
 describe('everything else under Civilization', (): void => {
-  it('keeps the leader’s own meeting as it was, with no table in it', async (): Promise<void> => {
-    const said = async (deals: boolean, personFirst: boolean) => {
-      const { game, person, computer } = setUp({ deals, peace: false }),
+  it('keeps the leader’s own meeting as it was, with the table besides', async (): Promise<void> => {
+    const said = async (deals: boolean, personFirst: boolean, set: object) => {
+      const { game, person, computer } = setUp({ deals, ...set }),
         negotiation = new Negotiation(
           ...((personFirst ? [person, computer] : [computer, person]) as [
             Player,
@@ -554,12 +566,25 @@ describe('everything else under Civilization', (): void => {
       return log;
     };
 
-    for (const personFirst of [false, true]) {
-      const log = await said(true, personFirst);
+    for (const set of [
+      { peace: false },
+      { hostile: true },
+      { known: [[Writing], [Bronze], []] },
+    ]) {
+      for (const personFirst of [false, true]) {
+        const log = await said(true, personFirst, set),
+          others = log.map((steps) =>
+            steps.filter((step) => step !== 'TableDeal')
+          );
 
-      expect(log).length.greaterThan(2);
-      expect(log).eql(await said(false, personFirst));
-      expect(log.flat()).not.include('TableDeal');
+        expect(log).length.greaterThan(2);
+        expect(others).eql(await said(false, personFirst, set));
+        // Last, so it's never taken for the safe answer. One a person's own unit starts has none.
+        expect(
+          log.some((steps) => steps.length > 1 && steps.at(-1) === 'TableDeal')
+        ).equal(!personFirst);
+        expect(log.some(([first]) => first === 'TableDeal')).false;
+      }
     }
   });
 
@@ -597,5 +622,247 @@ describe('everything else under Civilization', (): void => {
     ).equal('Decline TableDeal');
     expect(negotiation.nextSteps().some((step) => step instanceof Decline))
       .false;
+  });
+});
+
+describe('a leader’s own meeting under Civilization', (): void => {
+  /** The leader comes to the person, who turns down all it raises before `Raised`. */
+  const raise = async (
+      { game, person, computer }: Set,
+      Raised: Function
+    ): Promise<{ negotiation: Negotiation; raised: ProposeDeal }> => {
+      const negotiation = new Negotiation(computer, person, game.rules);
+
+      for (let i = 0; i < 20; i++) {
+        const last = negotiation.lastInteraction();
+
+        if (last instanceof Raised) {
+          return { negotiation, raised: last as ProposeDeal };
+        }
+
+        await say(
+          negotiation,
+          negotiation
+            .nextSteps()
+            .find((step) =>
+              last instanceof Initiate
+                ? step instanceof Accept
+                : !(step instanceof Accept)
+            ) ?? negotiation.nextSteps()[0]
+        );
+      }
+
+      throw new Error(`It never raised ${Raised.name}`);
+    },
+    /** What is said from here on, with the first answer each time, as far as anything the person may choose. */
+    next = async (negotiation: Negotiation): Promise<string[]> => {
+      const log: string[] = [];
+
+      for (
+        let steps = negotiation.nextSteps();
+        steps.length === 1;
+        steps = negotiation.nextSteps()
+      ) {
+        const step = await say(negotiation, steps[0]);
+
+        log.push(step instanceof Dialogue ? step.key() : nameOf(step));
+
+        if (negotiation.terminated()) {
+          break;
+        }
+      }
+
+      return log;
+    };
+
+  it('may be answered with something else than what it demands', async (): Promise<void> => {
+    const set = setUp({
+        hostile: true,
+        peace: false,
+        known: [[Writing], [], []],
+      }),
+      { person, computer, purse, knows } = set,
+      { negotiation, raised } = await raise(set, DemandTribute),
+      wants = ((raised as DemandTribute).tribute() as Gold).value();
+
+    expect(wants).greaterThan(0);
+    expect(names(negotiation.nextSteps())).eql([
+      'Decline DemandTribute',
+      'Accept DemandTribute',
+      'TableDeal',
+    ]);
+
+    const least = Math.ceil(wants * SETTLES_FOR);
+
+    // Too little: the demand still stands, unanswered.
+    expect(
+      await put(negotiation, set, new GoldTerm(person, computer, least - 1))
+    ).equal('Decline TableDeal');
+
+    if (negotiation.nextSteps().length === 1) {
+      // It says what it would take.
+      await say(negotiation, only(negotiation));
+      await say(
+        negotiation,
+        negotiation.nextSteps().find((step) => step instanceof Decline)!
+      );
+    }
+
+    expect(names(negotiation.nextSteps()).sort()).eql([
+      'Accept DemandTribute',
+      'Decline DemandTribute',
+      'TableDeal',
+    ]);
+    expect(purse()).eql([1000, 1000, 1000]);
+
+    const gold = least - COST;
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new AdvanceTerm(person, computer, Writing),
+        new GoldTerm(person, computer, gold)
+      )
+    ).equal('Accept TableDeal');
+    // Only what was agreed, not the tribute besides.
+    expect(purse()).eql([1000 - gold, 1000 + gold, 1000]);
+    expect(knows(computer, Writing)).true;
+
+    // Calmed, as by its tribute, it goes on to offer peace.
+    expect(await next(negotiation)).eql([
+      CARRIES_ON,
+      'Acknowledge Dialogue',
+      'OfferPeace',
+    ]);
+  });
+
+  it('may have its demand met and peace made in one', async (): Promise<void> => {
+    const set = setUp({ hostile: true, peace: false }),
+      { person, computer, purse, dependencies } = set,
+      { negotiation, raised } = await raise(set, DemandTribute),
+      wants = ((raised as DemandTribute).tribute() as Gold).value();
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person),
+        new GoldTerm(person, computer, wants)
+      )
+    ).equal('Accept TableDeal');
+    expect(purse()).eql([1000 - wants, 1000 + wants, 1000]);
+    expect(atPeace(dependencies, person, computer)).true;
+    // With nothing left to offer, it hands over.
+    expect(await next(negotiation)).eql([
+      CARRIES_ON,
+      'Acknowledge Dialogue',
+      'handover',
+    ]);
+  });
+
+  it('still goes to war where it gets nothing', async (): Promise<void> => {
+    const set = setUp({ hostile: true, peace: false }),
+      { person, computer } = set,
+      { negotiation } = await raise(set, DemandTribute);
+
+    expect(
+      await put(negotiation, set, new GoldTerm(person, computer, 1))
+    ).equal('Decline TableDeal');
+
+    if (negotiation.nextSteps().length === 1) {
+      await say(negotiation, only(negotiation));
+      await say(
+        negotiation,
+        negotiation.nextSteps().find((step) => step instanceof Decline)!
+      );
+    }
+
+    await say(
+      negotiation,
+      negotiation
+        .nextSteps()
+        .find((step) => nameOf(step) === 'Decline DemandTribute')!
+    );
+    expect(await next(negotiation)).eql([
+      'declare-war.rejected',
+      'Acknowledge Dialogue',
+      'Terminate',
+    ]);
+  });
+
+  it('may have the knowledge it offers to swap bought instead, and swaps none besides', async (): Promise<void> => {
+    const set = setUp({ known: [[Writing], [Bronze], []] }),
+      { person, computer, purse, knows } = set,
+      { negotiation } = await raise(set, ExchangeKnowledge);
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new AdvanceTerm(computer, person, Bronze),
+        new GoldTerm(person, computer, 150)
+      )
+    ).equal('Accept TableDeal');
+    expect(knows(person, Bronze)).true;
+    expect(knows(computer, Writing)).false;
+    expect(purse()).eql([850, 1150, 1000]);
+
+    const [agreed, heard, ...rest] = await next(negotiation);
+
+    expect([agreed, heard]).eql([CARRIES_ON, 'Acknowledge Dialogue']);
+    expect(rest).length.greaterThan(0);
+  });
+
+  it('may have its peace haggled over, and keeps its word', async (): Promise<void> => {
+    const set = setUp({ peace: false, known: [[Writing], [], []] }),
+      { person, computer, purse, dependencies } = set,
+      { negotiation } = await raise(set, OfferPeace);
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person),
+        new AdvanceTerm(person, computer, Writing),
+        new GoldTerm(computer, person, 50)
+      )
+    ).equal('Accept TableDeal');
+    expect(atPeace(dependencies, person, computer)).true;
+    expect(purse()).eql([1050, 950, 1000]);
+    expect(await next(negotiation)).eql([
+      WELCOMES_PEACE,
+      'Acknowledge Dialogue',
+      'handover',
+    ]);
+
+    // Handed over, the person may go on, or leave.
+    expect(names(negotiation.nextSteps())).include('TableDeal');
+    expect(
+      await put(negotiation, set, new GoldTerm(person, computer, 10))
+    ).equal('Accept TableDeal');
+    expect(names(negotiation.nextSteps()).sort()).eql([
+      'TableDeal',
+      'Terminate',
+    ]);
+  });
+
+  it('hears only so many deals, in its meetings and the person’s together', async (): Promise<void> => {
+    const set = setUp({ peace: false }),
+      { dependencies, person, computer } = set,
+      { negotiation } = await raise(set, OfferPeace);
+
+    await put(negotiation, set, new GoldTerm(computer, person, 900));
+    expect(patience(dependencies, computer, person).spent()).equal(1);
+    patience(dependencies, computer, person).spend(PATIENCE - 1);
+
+    const other = await raise(set, OfferPeace);
+
+    expect(names(other.negotiation.nextSteps())).eql([
+      'Accept OfferPeace',
+      'Decline OfferPeace',
+    ]);
   });
 });

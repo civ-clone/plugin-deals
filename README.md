@@ -50,6 +50,9 @@ each turn, or an advance.
 
 - A person with an embassy may ask a leader for an audience, from the Intelligence Report. The table is all there is in it.
   Leaders still come to them as they always have.
+- What a leader asks for or offers in a meeting of its own can be answered with a deal: its tribute, a swap of knowledge
+  or its peace. It takes anything worth three quarters of a tribute in its place, then goes on as if it had been
+  paid. Calls to war, or to end a treaty, are only for a yes or a no.
 - A leader hears 4 deals before it has had enough, and gets over one each turn.
 - Two who have met are at war until they make peace. One that means to fight wants the tribute it would have demanded for
   that, and any other makes peace for nothing.
