@@ -57,4 +57,4 @@ jobs:
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: web-renderer
       - run: node integration/window.js web-renderer
-      - run: node integration/run.js web-renderer
+      - run: node integration/run.js web-renderer civ2 civ1
