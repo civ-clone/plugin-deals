@@ -23,6 +23,11 @@ import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { counterTo } from '../counter';
 import { expect } from 'chai';
+import { termWorth } from '../worth';
+import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
+import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import { judge } from '../judge';
 import register from '../registerRules';
 import { register as registerAdvance } from '@civ-clone/base-deal-term-advance/registerRules';
@@ -275,6 +280,61 @@ describe('judge', (): void => {
       )
     ).eql(['short', 'agreed']);
     expect(say(counterTo(game, instead(10), computer, 30))).eql(['person: 30']);
+  });
+});
+
+describe('what things are worth', (): void => {
+  it('is less for an advance the more know it, its giver aside', (): void => {
+    const worth = (...known: (typeof Advance)[][]): number => {
+      const { game, person, computer } = setUp(
+        known.map(() => 0),
+        known
+      );
+
+      return termWorth(
+        game,
+        new AdvanceTerm(computer, person, Writing),
+        person
+      );
+    };
+
+    expect(worth([], [Writing])).equal(100);
+    expect(worth([], [Writing], [], [Writing])).equal(75);
+    expect(worth([], [Writing], [Writing], [Writing])).equal(50);
+  });
+
+  it('is more for a unit to whoever loses it, and a little for each tile a map shows', (): void => {
+    const { game, person, computer } = setUp([0, 0]),
+      tiles = Array.from({ length: 100 }, () => ({})),
+      world = (player: Player, seen: object[]) =>
+        Object.assign(Object.create(PlayerWorld.prototype), {
+          player: () => player,
+          tiles: () => seen.map((tile) => ({ tile: () => tile })),
+          includes: (tile: object) => seen.includes(tile),
+        }),
+      worths = (term: Term) => [
+        termWorth(game, term, term.from()),
+        termWorth(game, term, term.to()),
+      ];
+
+    class Trireme {}
+
+    game.rules.register(
+      new BuildCost(new Effect(() => ({ value: () => 40 })) as any)
+    );
+    game.playerWorlds.register(
+      world(computer, tiles),
+      world(person, tiles.slice(0, 20))
+    );
+
+    expect(
+      worths(
+        new UnitTerm(computer, person, { sourceClass: () => Trireme } as any)
+      )
+    ).eql([-60, 40]);
+    // 80 tiles they haven't seen.
+    expect(worths(new MapsTerm(computer, person))).eql([-10, 20]);
+    expect(worths(new MapsTerm(person, computer))).eql([0, 0]);
   });
 });
 

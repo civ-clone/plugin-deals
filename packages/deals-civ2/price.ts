@@ -5,7 +5,6 @@ import {
   Talks,
 } from '@civ-clone/civ2-diplomacy/lib/talks';
 import {
-  DemandWithdrawal,
   JoinWar,
   OfferPeace,
   ProposeAlliance,
@@ -24,7 +23,6 @@ import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
-import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
 import { proposals } from '@civ-clone/civ2-diplomacy/lib/proposals';
 import { raisedIn } from '@civ-clone/deals/table';
 import { worthOf } from '@civ-clone/deals/worth';
@@ -165,12 +163,6 @@ export const priced = (game: Game, talks: Talks) => {
     if (term instanceof WarTerm) {
       return ask(negotiation, meeting, term.against(), (person) =>
         put.war(term.against(), person, negotiation)
-      );
-    }
-
-    if (term instanceof WithdrawalTerm) {
-      return ask(negotiation, meeting, DemandWithdrawal.name, (person) =>
-        put.withdrawal(person, negotiation)
       );
     }
 

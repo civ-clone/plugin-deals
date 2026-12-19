@@ -14,7 +14,6 @@ const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsT
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
 const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
 const WarTerm_1 = __importDefault(require("@civ-clone/base-deal-term-war/WarTerm"));
-const WithdrawalTerm_1 = __importDefault(require("@civ-clone/base-deal-term-withdrawal/WithdrawalTerm"));
 const proposals_1 = require("@civ-clone/civ2-diplomacy/lib/proposals");
 const table_1 = require("@civ-clone/deals/table");
 const worth_1 = require("@civ-clone/deals/worth");
@@ -93,9 +92,6 @@ const priced = (game, talks) => {
         }
         if (term instanceof WarTerm_1.default) {
             return ask(negotiation, meeting, term.against(), (person) => put.war(term.against(), person, negotiation));
-        }
-        if (term instanceof WithdrawalTerm_1.default) {
-            return ask(negotiation, meeting, Proposals_1.DemandWithdrawal.name, (person) => put.withdrawal(person, negotiation));
         }
         if (term instanceof MapsTerm_1.default) {
             return ask(negotiation, meeting, Proposals_1.ShareMaps.name, (person) => put.shareMaps(person, negotiation));
