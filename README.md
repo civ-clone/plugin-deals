@@ -33,6 +33,9 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
   less than 0.3 of what the giver's own next advance would cost.
 - **Maps** are a quarter of a gold for each tile the other hasn't seen, and half that to give.
 - **A unit** is its cost, and half as much again to give.
+- **A city** is 20 gold for each of its people and half what its buildings cost, less what the computer player doubts of
+  whoever gives it, as they could come back for it. That is less than Settlers cost for a new one, so founding cities to
+  sell doesn't pay. A computer player never gives one of its own, and can't be asked to.
 
 It agrees if it gets more than it gives by its margin, which is 10% and whatever the rule set adds (`DealMargin`). The
 margin is never below nothing, so no run of deals leaves it worse off by its own count. It won't agree at any price to what

@@ -3,10 +3,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
+const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const agreeing_1 = require("@civ-clone/core-agreement/agreeing");
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -38,6 +39,15 @@ exports.TILE_SEEN = 0.25;
 exports.MAPS_GIVEN = 0.5;
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 exports.UNIT_GIVEN = 1.5;
+/**
+ * What each of a city's people is worth to whoever is given it, in gold: less than the Settlers that would found one cost,
+ *  so that nobody founds cities to sell.
+ */
+exports.CITIZEN_WORTH = 20;
+/** What each of its buildings is worth to them, as a part of what it cost: they didn't choose it, and have to keep it up. */
+exports.BUILDING_WORTH = 0.5;
+/** What a city is worth to whoever loses it, as a part of what it is to whoever gets it. Computer players give none. */
+exports.CITY_GIVEN = 5;
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (research, more) => more.length === 0
     ? research
@@ -80,13 +90,25 @@ const mapsWorth = (game, from, to) => {
             exports.TILE_SEEN);
 };
 exports.mapsWorth = mapsWorth;
-/** What `term`'s unit cost to build. */
-const unitWorth = (game, term) => {
-    var _a;
-    const UnitType = term.unit().sourceClass(), [cost] = game.rules.process(BuildCost_1.default, { item: () => UnitType }, null);
-    return (_a = cost === null || cost === void 0 ? void 0 : cost.value()) !== null && _a !== void 0 ? _a : 0;
+// What one of `Item` costs to build.
+const costOf = (game, Item) => {
+    var _a, _b;
+    return (_b = (_a = game.rules
+        .process(BuildCost_1.default, { item: () => Item }, null)[0]) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
 };
+/** What `term`'s unit cost to build. */
+const unitWorth = (game, term) => costOf(game, term.unit().sourceClass());
 exports.unitWorth = unitWorth;
+/** What `city` is worth to whoever is given it: its people and what is built in it, whatever units come with it. */
+const cityWorth = (game, city) => {
+    var _a, _b;
+    return Math.round(exports.CITIZEN_WORTH * ((_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 1) +
+        exports.BUILDING_WORTH *
+            game.cityImprovements
+                .getByCity(city)
+                .reduce((total, improvement) => total + costOf(game, improvement.sourceClass()), 0));
+};
+exports.cityWorth = cityWorth;
 const rule = (name, kind, worth) => new TermValue_1.default(`deals:term/value/${name}`, (0, criteria_1.termIs)(kind), new Effect_1.default((term, player, deal) => {
     const { given, got } = worth(term, deal);
     return player === term.to()
@@ -149,6 +171,14 @@ const valueRules = (game) => [
     rule('unit', UnitTerm_1.default, (term) => {
         const worth = (0, exports.unitWorth)(game, term);
         return { given: Math.round(worth * exports.UNIT_GIVEN), got: worth };
+    }),
+    // As far as its giver can be counted on not to come back for it.
+    rule('city', CityTerm_1.default, (term) => {
+        const worth = (0, exports.cityWorth)(game, term.city());
+        return {
+            given: worth * exports.CITY_GIVEN,
+            got: Math.round(worth * (0, worth_1.trustIn)(game, term.to(), term.from())),
+        };
     }),
 ];
 exports.valueRules = valueRules;

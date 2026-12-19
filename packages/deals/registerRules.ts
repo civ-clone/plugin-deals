@@ -1,6 +1,7 @@
 // What they owe is paid before they look for another deal: its rule has to be there first.
 import '@civ-clone/core-agreement/registerRules';
 import '@civ-clone/base-agreement-ends-at-war/registerRules';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from './Rules/DealMargin';
 import DealRefused, { Refusal } from './Rules/DealRefused';
@@ -51,6 +52,24 @@ export const register = (game: Game): void => {
       'deals:term/in-rules/joint-research',
       kindIs(JointResearchTerm),
       new Effect((): boolean => true)
+    ),
+    new TermInRules(
+      'deals:term/in-rules/city',
+      kindIs(CityTerm),
+      new Effect((): boolean => true)
+    ),
+    // It can't say what a city is for to it, such as holding a pass or a harbour, so it never parts with one.
+    new DealRefused(
+      'deals:refused/keeps-its-cities',
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const city = deal
+          .terms(player)
+          .find((term) => term instanceof CityTerm);
+
+        return city === undefined
+          ? null
+          : { reason: 'keeps-its-cities', term: city };
+      })
     ),
     new TrustIn(
       'deals:trust/broken-agreements',

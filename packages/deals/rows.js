@@ -7,6 +7,7 @@ exports.putOn = exports.tableOf = exports.rowsOf = exports.rowOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const City_1 = __importDefault(require("@civ-clone/core-city/City"));
 const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
 const OpenTerm_1 = __importDefault(require("@civ-clone/core-deal/OpenTerm"));
 const Player_1 = __importDefault(require("@civ-clone/core-player/Player"));
@@ -27,7 +28,9 @@ const nameOf = (value) => typeof value === 'function'
         ? value.civilization().constructor.name
         : value instanceof Unit_1.default
             ? value.sourceClass().name
-            : String(value), 
+            : value instanceof City_1.default
+                ? value.name()
+                : String(value), 
 // Which one of its kind it is, where there's more than one that reads the same.
 keyOf = (value) => {
     var _a, _b;

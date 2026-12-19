@@ -12,6 +12,8 @@ const named: { [key: string]: (name: string) => string } = {
     t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
   with: (name) =>
     t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
+  // As its name is said in the player's language.
+  city: (name) => t('Generic.city-name', { name, ...asText }),
   resource: (name) => t(`Civilopedia.name.${name}`, { defaultValue: name }),
   unit: (name) => t(`${name}.name`, { defaultValue: name, ns: 'unit' }),
 };

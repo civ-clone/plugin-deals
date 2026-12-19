@@ -7,6 +7,7 @@ exports.register = exports.MARGIN = exports.TRUST_LEFT = exports.TRUSTED = void 
 // What they owe is paid before they look for another deal: its rule has to be there first.
 require("@civ-clone/core-agreement/registerRules");
 require("@civ-clone/base-agreement-ends-at-war/registerRules");
+const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -36,7 +37,16 @@ exports.MARGIN = 0.1;
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 const register = (game) => {
     game.classes.register(TableDeal_1.default);
-    game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/joint-research', (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
+    game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/joint-research', (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/city', (0, criteria_1.kindIs)(CityTerm_1.default), new Effect_1.default(() => true)), 
+    // It can't say what a city is for to it, such as holding a pass or a harbour, so it never parts with one.
+    new DealRefused_1.default('deals:refused/keeps-its-cities', new Effect_1.default((deal, player) => {
+        const city = deal
+            .terms(player)
+            .find((term) => term instanceof CityTerm_1.default);
+        return city === undefined
+            ? null
+            : { reason: 'keeps-its-cities', term: city };
+    })), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
         exports.TRUST_LEFT ** game.extension(BrokenAgreement_1.brokenAgreements).brokenBy(other).length)), new DealMargin_1.default('deals:margin/default', new Effect_1.default(() => exports.MARGIN)), 
     // Neither what it couldn't keep itself, on this deal or an earlier one, nor what it can see the other couldn't.
     new DealRefused_1.default('deals:refused/could-not-keep', new Effect_1.default((deal, player) => {
