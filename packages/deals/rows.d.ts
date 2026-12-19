@@ -45,6 +45,25 @@ export type PutFailure = {
   failure: DealFailureReason | 'empty' | 'gone' | 'lapsed';
   id: string | null;
 };
+/**
+ * What the other player says when asked what would make a deal work: it would do as it is, what to put in its place, that
+ *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way.
+ */
+export type WouldReply =
+  | {
+      would: 'agreed';
+    }
+  | {
+      would: 'instead';
+      put: Put[];
+    }
+  | {
+      would: 'never';
+      ids: string[];
+    }
+  | {
+      would: 'short';
+    };
 /** `term` as `player` is told of it. */
 export declare const rowOf: (term: Term, player: Player) => Row;
 /** `terms` as `player` is told of them: a treaty once, and nothing for what's still to be picked. */
@@ -113,3 +132,14 @@ export declare const putOn: (
   | {
       answer: string;
     };
+/**
+ * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
+ *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
+ *  agreed to.
+ */
+export declare const askedOn: (
+  game: Game,
+  player: Player,
+  choices: Choice[],
+  put: unknown
+) => PutFailure | WouldReply;

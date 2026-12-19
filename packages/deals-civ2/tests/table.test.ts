@@ -10,7 +10,7 @@ import {
 import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import OpenTerm from '@civ-clone/core-deal/OpenTerm';
-import { putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import { askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
@@ -1590,6 +1590,112 @@ describe('what a deal on the table does besides', (): void => {
 
     expect(price(100, 40)).eql({ answer: 'yes', gold: 40, against: null });
     expect(price()).eql({ answer: 'yes', gold: 0, against: null });
+  });
+
+  it('holds to the price it gave when asked, for the deal put next alone', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer, third } = set,
+      negotiation = await open(set, person, computer),
+      make = proposals(game.rules);
+    let gold = 0;
+
+    const ask = priced(game, {
+        answerTo: () => {
+          const amount = (gold += 10);
+
+          return {
+            accept: true,
+            asks: [
+              () =>
+                make.tribute(
+                  new Gold(amount),
+                  computer,
+                  negotiation,
+                  null as any
+                ),
+            ],
+            off: () => null,
+            onAccept: {},
+            onDecline: {},
+          };
+        },
+      } as any),
+      price = () =>
+        (ask(negotiation, new WarTerm(computer, person, third)) as any).gold;
+
+    expect([price(), price()]).eql([10, 10]);
+    negotiation.proceed(blankIn(negotiation.nextSteps())!);
+    expect([price(), price()]).eql([10, 10]);
+    negotiation.proceed(negotiation.nextSteps()[0]);
+    expect(price()).equal(20);
+  });
+
+  it('says what would make a deal work, and keeps to it', async (): Promise<void> => {
+    const ask = async (
+      options: Parameters<typeof setUp>[0],
+      ...put: { id: string; amount?: number }[]
+    ) => {
+      const set = setUp(options),
+        { dependencies, game, person, computer } = set;
+
+      game.advances.register(Bronze, Writing);
+      [Greek, English, Zulu].forEach((Type, index) =>
+        game.players.entries()[index].setCivilization(new Type())
+      );
+
+      const negotiation = await open(set, person, computer),
+        choices = () =>
+          negotiation
+            .nextSteps()
+            .map((step, index) => ({ id: String(index), step })),
+        said = negotiation.interactions().length,
+        spent = () => patience(dependencies, computer, person).spent(),
+        before = spent(),
+        reply = askedOn(game, person, choices(), put);
+
+      expect([negotiation.interactions().length, spent()]).eql([said, before]);
+
+      if ('would' in reply && reply.would === 'instead') {
+        const answer = putOn(game, person, choices(), reply.put) as any;
+
+        await say(
+          negotiation,
+          choices().find(({ id }) => id === answer.answer)!.step
+        );
+        expect(names([only(negotiation)])).eql(['Accept TableDeal']);
+      }
+
+      return reply;
+    };
+
+    expect(
+      await ask(
+        { known: [[], [Bronze], []] },
+        { id: 'AdvanceTerm:other:Bronze' },
+        { id: 'GoldTerm:own', amount: 10 }
+      )
+    ).eql({
+      would: 'instead',
+      put: [
+        { id: 'AdvanceTerm:other:Bronze' },
+        { id: 'GoldTerm:own', amount: 75 },
+      ],
+    });
+    // With no embassy, that it hasn't the gold is said no differently from any other no.
+    expect(
+      await ask(
+        { gold: [1000, 20, 0] },
+        { id: 'GoldTerm:other', amount: 500 },
+        { id: 'GoldTerm:own', amount: 600 }
+      )
+    ).eql({ would: 'never', ids: [] });
+    expect(
+      await ask(
+        { gold: [1000, 20, 0] },
+        { id: 'GoldEachTurnTerm:other', amount: 9 },
+        { id: 'GoldTerm:own', amount: 600 }
+      )
+    ).eql({ would: 'never', ids: [] });
   });
 });
 

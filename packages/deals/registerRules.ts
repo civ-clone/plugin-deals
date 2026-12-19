@@ -21,8 +21,10 @@ import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import TrustIn from './Rules/TrustIn';
 import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
+import { amountOf, withAmount } from './amounts';
 import { couldKeep } from './promises';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
+import { knowsOf } from './knows';
 import { lookForDeals } from './trade';
 import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { otherOn } from './worth';
@@ -39,6 +41,37 @@ export const TRUST_LEFT = 0.5;
 
 /** How much more than it gives a player wants, whoever it is dealing with. */
 export const MARGIN = 0.1;
+
+// `deal` with the most of `term` that `keeps` holds for, or `undefined` if that's none of it.
+const mostOf = (
+  deal: Deal,
+  term: Term,
+  keeps: (deal: Deal) => boolean
+): Term | undefined => {
+  let most = 0;
+
+  // The more there is of it, the harder it is to keep.
+  for (let over = amountOf(term)!; over - most > 1; ) {
+    const half = Math.floor((most + over) / 2),
+      less = withAmount(term, half);
+
+    if (
+      keeps(
+        new Deal(
+          deal.by(),
+          deal.other(),
+          ...deal.terms().map((one) => (one === term ? less : one))
+        )
+      )
+    ) {
+      most = half;
+    } else {
+      over = half;
+    }
+  }
+
+  return most > 0 ? withAmount(term, most) : undefined;
+};
 
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 export const register = (game: Game): void => {
@@ -117,9 +150,23 @@ export const register = (game: Game): void => {
               !couldKeep(game, deal, one, one === player)
           );
 
-        return giver === undefined
-          ? null
-          : { reason: 'could-not-keep', term: pays(giver)! };
+        if (giver === undefined) {
+          return null;
+        }
+
+        const term = pays(giver)!;
+
+        return {
+          // How much it has the gold for is only for someone with an embassy to hear.
+          atMost:
+            giver === player && !knowsOf(game, otherOn(deal, player), player)
+              ? undefined
+              : mostOf(deal, term, (less) =>
+                  couldKeep(game, less, giver, giver === player)
+                ),
+          reason: 'could-not-keep',
+          term,
+        };
       })
     ),
     // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.

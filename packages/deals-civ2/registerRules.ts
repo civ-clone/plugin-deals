@@ -354,21 +354,28 @@ export const register = (game: Game): void => {
       ),
       new Effect((deal: Deal, player: Player): Refusal | null => {
         const { declareWar, hostile, sides } = heldWith(player)!,
-          gives = deal.terms(player).filter((term) => !term.isTreaty());
+          gives = deal.terms(player).some((term) => !term.isTreaty());
 
-        return gives.length > 0 &&
-          (declareWar ||
-            hostile ||
-            hasFlag(
-              dependencies,
-              player,
-              sides.person,
-              HOSTILE_INTENT | BROKEN
-            ) ||
-            // Nothing goes to someone it is fighting, unless the fighting stops with it.
-            (atWar(dependencies, player, sides.person) &&
-              !deal.terms().some((term) => term.isTreaty())))
-          ? { reason: 'hostile', term: null }
+        if (!gives) {
+          return null;
+        }
+
+        if (
+          declareWar ||
+          hostile ||
+          hasFlag(dependencies, player, sides.person, HOSTILE_INTENT | BROKEN)
+        ) {
+          return { reason: 'hostile', term: null };
+        }
+
+        // Nothing goes to someone it is fighting, unless the fighting stops with it.
+        return atWar(dependencies, player, sides.person) &&
+          !deal.terms().some((term) => term.isTreaty())
+          ? {
+              reason: 'hostile',
+              term: null,
+              wants: new PeaceTerm(player, sides.person),
+            }
           : null;
       })
     ),

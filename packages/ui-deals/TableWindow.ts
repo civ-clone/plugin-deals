@@ -3,6 +3,7 @@ import type {
   PutFailure,
   RowOffered,
   TableData,
+  WouldReply,
 } from '@civ-clone/deals/rows';
 import TableModel from './model';
 import type { TableSession } from './session';
@@ -67,6 +68,8 @@ export class TableWindow extends Window {
   // Why a deal couldn't be put, or that there's no table to put one on.
   #failure: PutFailure | { failure: 'closed' | 'failed'; id: null } | null =
     null;
+  // What the other player said would make it work, and the rows that are new or changed for it.
+  #told: { text: string; changed: string[]; wrong: string[] } | null = null;
   // A second press while the first is being answered does nothing. The button isn't disabled, which would lose the focus.
   #putting = false;
 
@@ -204,7 +207,12 @@ export class TableWindow extends Window {
             const name = rowName(row),
               item = s(
                 `<li${
-                  this.#failure?.id === row.id ? ' class="deals-wrong"' : ''
+                  this.#failure?.id === row.id ||
+                  this.#told?.wrong.includes(row.id)
+                    ? ' class="deals-wrong"'
+                    : this.#told?.changed.includes(row.id)
+                    ? ' class="deals-changed"'
+                    : ''
                 }></li>`
               );
 
@@ -240,7 +248,12 @@ export class TableWindow extends Window {
                 input: () => {
                   model.amount(row.id, input.valueAsNumber);
                   this.#failure = null;
-                  item.classList.remove('deals-wrong');
+                  this.#told = null;
+                  this.#body
+                    .querySelectorAll('.deals-wrong, .deals-changed')
+                    .forEach((marked) =>
+                      marked.classList.remove('deals-wrong', 'deals-changed')
+                    );
                   this.#markAmount(input, row.id);
                   this.#drawActions();
                 },
@@ -342,6 +355,7 @@ export class TableWindow extends Window {
 
   #changed(...focus: string[]): void {
     this.#failure = null;
+    this.#told = null;
     this.#draw();
     this.#focus(...focus, 'put');
   }
@@ -375,7 +389,7 @@ export class TableWindow extends Window {
   #drawActions(): void {
     const model = this.#model,
       data = this.#data,
-      { answers, checked, leave } = this.#session,
+      { answers, checked, leave, would } = this.#session,
       standing = model?.isStanding() === true,
       said = (id: string): HTMLButtonElement[] =>
         answers
@@ -402,6 +416,18 @@ export class TableWindow extends Window {
         }
       );
 
+    const asking =
+      would === undefined || model === null || standing
+        ? []
+        : [
+            named(t('Deals.would'), () => void this.#ask(), {
+              disabled: model.isEmpty() || !model.isWhole(),
+            }),
+          ];
+
+    asking.forEach((button) => {
+      button.dataset.key = 'would';
+    });
     putting.dataset.key = 'put';
     leaving.forEach((button) => {
       button.dataset.key = 'leave';
@@ -426,7 +452,16 @@ export class TableWindow extends Window {
               t('Deals.failure.amount')
             ),
           ]),
+      ...(this.#told === null
+        ? []
+        : [
+            element(
+              '<p class="deals-told" role="status"></p>',
+              this.#told.text
+            ),
+          ]),
       ...(model === null ? [] : [putting]),
+      ...asking,
       // What they put is still there to be answered as it was.
       ...[standing ? null : data?.standing?.accept, data?.standing?.decline]
         .filter((id): id is string => typeof id === 'string')
@@ -458,26 +493,32 @@ export class TableWindow extends Window {
     return [details];
   }
 
-  async #put(put: Put[], standing: boolean): Promise<void> {
+  // Passes on what `ask` is answered, unless the window has been closed meanwhile, and says why where it can't be. One at a
+  //  time, and what's being answered is what was on the table.
+  async #answerTo<Reply extends object>(
+    ask: () => Promise<PutFailure | Reply>,
+    answered: (reply: Reply) => void
+  ): Promise<void> {
     if (this.#putting) {
       return;
     }
 
     this.#putting = true;
-    // What's being answered is what was on it.
+    this.#told = null;
     this.#body
       .querySelectorAll('.deals-side')
       .forEach((side) => side.setAttribute('inert', ''));
 
     try {
-      const reply = await this.#session.putOn(put, standing);
+      const reply = await ask();
 
       if (this.#closed) {
         return;
       }
 
-      if ('answer' in reply) {
-        this.#say(reply.answer);
+      if (!('failure' in reply)) {
+        this.#putting = false;
+        answered(reply);
 
         return;
       }
@@ -500,6 +541,64 @@ export class TableWindow extends Window {
     this.#putting = false;
     this.#draw();
     this.#focus(`row:${this.#failure.id}`, 'put');
+  }
+
+  #put(put: Put[], standing: boolean): Promise<void> {
+    return this.#answerTo(
+      () => this.#session.putOn(put, standing),
+      ({ answer }: { answer: string }) => this.#say(answer)
+    );
+  }
+
+  // Asks what would make it work. What would is put on the table in its place, to be proposed or changed again.
+  #ask(): Promise<void> {
+    const { ask, speaker } = this.#session.would!,
+      data = this.#data!,
+      put = this.#model!.put(),
+      namesOf = (ids: string[]): string =>
+        [...data.own, ...data.other, ...data.both]
+          .filter(({ id }) => ids.includes(id))
+          .map(rowName)
+          .join(', ');
+
+    return this.#answerTo(
+      () => ask(put),
+      (reply: WouldReply) => {
+        const instead = reply.would === 'instead' ? reply.put : put,
+          wrong = reply.would === 'never' ? reply.ids : [],
+          gone = put
+            .filter(({ id }) => !instead.some((one) => one.id === id))
+            .map(({ id }) => id),
+          text =
+            reply.would === 'instead' && gone.length > 0
+              ? t('Deals.would.instead-without', {
+                  names: namesOf(gone),
+                  ...asText,
+                })
+              : wrong.length > 0
+              ? t('Deals.would.never-to', { names: namesOf(wrong), ...asText })
+              : t(`Deals.would.${reply.would}`);
+
+        this.#failure = null;
+        this.#model = new TableModel(data, instead);
+        this.#told = {
+          text: speaker === '' ? text : `${speaker}: ${text}`,
+          changed: instead
+            .filter(
+              ({ id, amount }) =>
+                !put.some((one) => one.id === id && one.amount === amount)
+            )
+            .map(({ id }) => id),
+          wrong,
+        };
+        this.#draw();
+        this.#focus(
+          ...(reply.would === 'agreed' || reply.would === 'instead'
+            ? ['put']
+            : ['would'])
+        );
+      }
+    );
   }
 }
 

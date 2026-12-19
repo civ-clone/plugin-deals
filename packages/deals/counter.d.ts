@@ -9,11 +9,15 @@ import Player from '@civ-clone/core-player/Player';
  *
  * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
  *  `least` is as for `judge`, and then it may give them nothing: what it stands in for didn't either.
+ *
+ * `further` is for one that a person is waiting on: where none of that is enough it puts several things together, and then
+ *  gives less of what they asked for. Computer players looking for deals with each other don't go so far.
  */
 export declare const counterTo: (
   game: Game,
   deal: Deal,
   player: Player,
-  least?: number
+  least?: number,
+  further?: boolean
 ) => Deal | null;
 export default counterTo;

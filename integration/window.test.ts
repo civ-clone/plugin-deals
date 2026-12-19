@@ -327,6 +327,105 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   await settled();
   expect('and can be tried again', dropped.answered, ['deal']);
 
+  const asks = open({
+      choiceId: 'asks',
+      replies: [
+        {
+          would: 'instead',
+          put: [{ id: 'GoldTerm:other', amount: 20 }, { id: 'PeaceTerm:both' }],
+        },
+        { would: 'agreed' },
+        { would: 'never', ids: ['PeaceTerm:both'] },
+        { would: 'never', ids: [] },
+        { would: 'short' },
+        { failure: 'together', id: null },
+        { answer: 'deal' },
+      ],
+    }),
+    told = () => asks.element.querySelector('.deals-told')?.textContent ?? null,
+    markedAs = (how: string) =>
+      asks.element.querySelectorAll(`.deals-${how}`).length,
+    work = 'What would make this work';
+
+  await settled();
+  expect(
+    'nobody is asked what would make nothing work',
+    asks.find(work).hasAttribute('disabled'),
+    true
+  );
+  asks.press('World map');
+  asks.press(work);
+  asks.press(work);
+  asks.press('Propose');
+  await settled();
+  expect(
+    'asked what would make it work, it is put on the table, marked, and said with what came off',
+    [
+      asks.asked.slice(1),
+      told(),
+      markedAs('changed'),
+      asks.input().value,
+      focused?.textContent,
+      asks.answered,
+    ],
+    [
+      [
+        {
+          name: 'deals:would',
+          data: { choiceId: 'asks', put: [{ id: 'MapsTerm:own' }] },
+        },
+      ],
+      'Frederick: We would agree to what is on the table now, without World map.',
+      2,
+      '20',
+      'Propose this deal',
+      [],
+    ]
+  );
+  asks.type('21');
+  expect(
+    'changed since, it is no longer what they said',
+    [told(), markedAs('changed')],
+    [null, 0]
+  );
+
+  const saying = [];
+
+  for (let i = 0; i < 4; i++) {
+    asks.press(work);
+    await settled();
+    saying.push([told(), markedAs('wrong'), focused?.textContent]);
+  }
+
+  expect('each other answer is said', saying, [
+    ['Frederick: We would agree to this as it is.', 0, 'Propose this deal'],
+    [
+      'Frederick: We would not agree to Peace, whatever you gave us.',
+      1,
+      'What would make this work?',
+    ],
+    [
+      'Frederick: Nothing you could add would make us agree to this.',
+      0,
+      'What would make this work?',
+    ],
+    [
+      'Frederick: You have nothing more to offer that would make this worth our while.',
+      0,
+      'What would make this work?',
+    ],
+  ]);
+  asks.press(work);
+  await settled();
+  expect(
+    'and why it can’t be put at all, in place of what they said last',
+    [told(), asks.element.querySelectorAll('.deals-failure').length],
+    [null, 1]
+  );
+  asks.press('Propose');
+  await settled();
+  expect('then it can be proposed', asks.answered, ['deal']);
+
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
 
   await settled();
@@ -429,7 +528,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   expect(
     'changed, it is proposed, and the one that stood can still be accepted',
     [texts(stands)[0], texts(stands).length, texts(stands).includes(leave)],
-    ['Propose this deal', 5, true]
+    ['Propose this deal', 6, true]
   );
   stands.type('88');
   stands.press('Accept this deal');

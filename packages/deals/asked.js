@@ -13,15 +13,14 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
 const terms_1 = require("@civ-clone/core-deal/terms");
-const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
+const knows_1 = require("./knows");
 const asking = (...kinds) => new Criterion_1.default((from, to, kind) => kinds.includes(kind));
 /** What a player may ask another for, of the kinds of term that any rule set may have. */
 const askedRules = (game) => {
-    const knowsOf = (to, from) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, to, from);
     return [
         // Any amount of gold, for them or for research together, and with an embassy how much they have.
         new TermAsked_1.default('deals:term/asked/gold', asking(GoldTerm_1.default, GoldEachTurnTerm_1.default, JointResearchTerm_1.default), new Effect_1.default((from, to, kind) => {
-            if (!knowsOf(to, from)) {
+            if (!(0, knows_1.knowsOf)(game, to, from)) {
                 return [{ term: new kind(from, to, 1), most: null }];
             }
             return (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
@@ -33,7 +32,7 @@ const askedRules = (game) => {
         //  know without being told.
         new TermAsked_1.default('deals:term/asked/advance', asking(AdvanceTerm_1.default), new Effect_1.default((from, to, kind) => {
             var _a;
-            if (knowsOf(to, from)) {
+            if ((0, knows_1.knowsOf)(game, to, from)) {
                 return (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
                     term,
                     most: null,

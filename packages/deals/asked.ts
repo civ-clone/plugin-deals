@@ -10,7 +10,7 @@ import Player from '@civ-clone/core-player/Player';
 import { TermType } from '@civ-clone/core-deal/Term';
 import TermAsked, { Asked } from './Rules/TermAsked';
 import { choicesOf } from '@civ-clone/core-deal/terms';
-import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
+import { knowsOf } from './knows';
 
 const asking = (...kinds: unknown[]): Criterion =>
   new Criterion((from: Player, to: Player, kind: TermType): boolean =>
@@ -19,20 +19,13 @@ const asking = (...kinds: unknown[]): Criterion =>
 
 /** What a player may ask another for, of the kinds of term that any rule set may have. */
 export const askedRules = (game: Game): TermAsked[] => {
-  const knowsOf = (to: Player, from: Player): boolean =>
-    hasEmbassy(
-      { interactionRegistry: game.interactions, ruleRegistry: game.rules },
-      to,
-      from
-    );
-
   return [
     // Any amount of gold, for them or for research together, and with an embassy how much they have.
     new TermAsked(
       'deals:term/asked/gold',
       asking(GoldTerm, GoldEachTurnTerm, JointResearchTerm) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] => {
-        if (!knowsOf(to, from)) {
+        if (!knowsOf(game, to, from)) {
           return [{ term: new (kind as any)(from, to, 1), most: null }];
         }
 
@@ -48,7 +41,7 @@ export const askedRules = (game: Game): TermAsked[] => {
       'deals:term/asked/advance',
       asking(AdvanceTerm) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] => {
-        if (knowsOf(to, from)) {
+        if (knowsOf(game, to, from)) {
           return choicesOf(from, to, kind, game.rules).map((term) => ({
             term,
             most: null,

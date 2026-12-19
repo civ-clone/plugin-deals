@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.blankIn = exports.registerTable = exports.AGREED = exports.breakOffById = exports.agreedFor = exports.agreedBy = exports.BreakOffAgreement = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.withAmount = exports.amountOf = exports.aboutOf = exports.TableDeal = void 0;
+exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.ownFailure = exports.blankIn = exports.wouldTake = exports.registerTable = exports.AGREED = exports.breakOffById = exports.agreedFor = exports.agreedBy = exports.BreakOffAgreement = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.withAmount = exports.amountOf = exports.aboutOf = exports.TableDeal = void 0;
 require("./registerRules");
 __exportStar(require("./Rules"), exports);
 var TableDeal_1 = require("./TableDeal");
@@ -38,8 +38,10 @@ Object.defineProperty(exports, "breakOffById", { enumerable: true, get: function
 var table_1 = require("./table");
 Object.defineProperty(exports, "AGREED", { enumerable: true, get: function () { return table_1.AGREED; } });
 Object.defineProperty(exports, "registerTable", { enumerable: true, get: function () { return table_1.registerTable; } });
+Object.defineProperty(exports, "wouldTake", { enumerable: true, get: function () { return table_1.wouldTake; } });
 var reply_1 = require("./reply");
 Object.defineProperty(exports, "blankIn", { enumerable: true, get: function () { return reply_1.blankIn; } });
+Object.defineProperty(exports, "ownFailure", { enumerable: true, get: function () { return reply_1.ownFailure; } });
 Object.defineProperty(exports, "replyWith", { enumerable: true, get: function () { return reply_1.replyWith; } });
 var same_1 = require("./same");
 Object.defineProperty(exports, "sameDeal", { enumerable: true, get: function () { return same_1.sameDeal; } });

@@ -22,13 +22,44 @@ export const blankIn = (steps: IAction[]): TableDeal | null =>
   ) ?? null;
 
 /**
+ * Why a person couldn't put `deal` on `blank`, or `null` if they could. Only what is wrong on their own side is said. What
+ *  the other player can't give, or hasn't got, is put to them like any other deal, and they refuse it as they would one
+ *  they didn't like: an answer here would tell the person what they have. The person is told which of their own advances
+ *  the other already knows, as the choices themselves do.
+ */
+export const ownFailure = (
+  deal: Deal,
+  blank: TableDeal,
+  ruleRegistry: RuleRegistry
+): DealFailure | null => {
+  const failure = checkDeal(deal, ruleRegistry, blank),
+    isOwn = ({ reason, term }: DealFailure): boolean =>
+      term?.from() === deal.by() || ['repeated', 'treaty'].includes(reason),
+    // What is wrong with the other's side could hide something wrong with theirs, and whether it did would tell them of
+    //  it. So anything else is looked for on their own side alone, where it's the same whatever the other has. The treaty
+    //  stays, as what they give may need it.
+    own =
+      failure === null || isOwn(failure)
+        ? failure
+        : checkDeal(
+            new Deal(
+              deal.by(),
+              deal.other(),
+              ...deal
+                .terms()
+                .filter((term) => term.isTreaty() || term.from() === deal.by())
+            ),
+            ruleRegistry,
+            blank
+          );
+
+  return own !== null && (own.term === null || isOwn(own)) ? own : null;
+};
+
+/**
  * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
  *  proposal from its menu. Any other goes on the blank one.
- *
- * Only what is wrong on the person's own side is said. What the other player can't give, or hasn't got, is put to them
- *  like any other deal, and they refuse it as they would one they didn't like: an answer here would tell the person
- *  what they have. The person is told which of their own advances the other already knows, as the choices themselves do.
  *
  * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
  */
@@ -57,29 +88,10 @@ export const replyWith = (
     throw new TypeError('There is no deal to put at this point.');
   }
 
-  const failure = checkDeal(deal, ruleRegistry, blank),
-    isOwn = ({ reason, term }: DealFailure): boolean =>
-      term?.from() === deal.by() || ['repeated', 'treaty'].includes(reason),
-    // What is wrong with the other's side could hide something wrong with theirs, and whether it did would tell them of
-    //  it. So anything else is looked for on their own side alone, where it's the same whatever the other has. The treaty
-    //  stays, as what they give may need it.
-    own =
-      failure === null || isOwn(failure)
-        ? failure
-        : checkDeal(
-            new Deal(
-              deal.by(),
-              deal.other(),
-              ...deal
-                .terms()
-                .filter((term) => term.isTreaty() || term.from() === deal.by())
-            ),
-            ruleRegistry,
-            blank
-          );
+  const failure = ownFailure(deal, blank, ruleRegistry);
 
-  if (own !== null && (own.term === null || isOwn(own))) {
-    return own;
+  if (failure !== null) {
+    return failure;
   }
 
   // With nothing given for it, it's a request.

@@ -175,15 +175,23 @@ const register = (game) => {
     })), 
     // What it won't do at any price.
     new DealRefused_1.default(`${PREFIX}:refused/hostile`, new Criterion_1.default((deal, player) => heldWith(player) !== null), new Effect_1.default((deal, player) => {
-        const { declareWar, hostile, sides } = heldWith(player), gives = deal.terms(player).filter((term) => !term.isTreaty());
-        return gives.length > 0 &&
-            (declareWar ||
-                hostile ||
-                (0, flags_1.hasFlag)(dependencies, player, sides.person, flags_1.HOSTILE_INTENT | flags_1.BROKEN) ||
-                // Nothing goes to someone it is fighting, unless the fighting stops with it.
-                ((0, standing_1.atWar)(dependencies, player, sides.person) &&
-                    !deal.terms().some((term) => term.isTreaty())))
-            ? { reason: 'hostile', term: null }
+        const { declareWar, hostile, sides } = heldWith(player), gives = deal.terms(player).some((term) => !term.isTreaty());
+        if (!gives) {
+            return null;
+        }
+        if (declareWar ||
+            hostile ||
+            (0, flags_1.hasFlag)(dependencies, player, sides.person, flags_1.HOSTILE_INTENT | flags_1.BROKEN)) {
+            return { reason: 'hostile', term: null };
+        }
+        // Nothing goes to someone it is fighting, unless the fighting stops with it.
+        return (0, standing_1.atWar)(dependencies, player, sides.person) &&
+            !deal.terms().some((term) => term.isTreaty())
+            ? {
+                reason: 'hostile',
+                term: null,
+                wants: new PeaceTerm_1.default(player, sides.person),
+            }
             : null;
     })), new DealRefused_1.default(`${PREFIX}:refused/unwilling`, new Criterion_1.default((deal, player) => heldWith(player) !== null), new Effect_1.default((deal, player) => {
         var _a;

@@ -7,8 +7,10 @@ import Term from '@civ-clone/core-deal/Term';
 export type Refusal = {
   reason: string;
   term: Term | null;
-  /** What the other player would have to add for them to agree after all, if that's all it is. */
+  /** What the other player would have to add for them to agree after all, if that's all it is. A treaty is asked of both. */
   wants?: Term;
+  /** As much of `term` as they would agree to, where it's only that there is too much of it. */
+  atMost?: Term;
 };
 
 /** What a player won't agree to on a deal at any price, if anything. */

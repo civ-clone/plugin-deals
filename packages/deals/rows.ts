@@ -17,9 +17,10 @@ import Term from '@civ-clone/core-deal/Term';
 import TermAsked from './Rules/TermAsked';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
-import { blankIn, replyWith } from './reply';
+import { blankIn, ownFailure, replyWith } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { kindsIn } from './kinds';
+import { wouldTake } from './table';
 
 /** A step the player may take, by the id their page answers with. */
 export type Choice = { id: string; step: IAction };
@@ -64,6 +65,16 @@ export type PutFailure = {
   // The row it's about.
   id: string | null;
 };
+
+/**
+ * What the other player says when asked what would make a deal work: it would do as it is, what to put in its place, that
+ *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way.
+ */
+export type WouldReply =
+  | { would: 'agreed' }
+  | { would: 'instead'; put: Put[] }
+  | { would: 'never'; ids: string[] }
+  | { would: 'short' };
 
 // The most gold that can be put, so that no sum of it goes wrong.
 const MOST = 1e6;
@@ -426,4 +437,77 @@ export const putOn = (
   return answer === undefined
     ? { failure: 'gone', id: null }
     : { answer: answer.id };
+};
+
+/**
+ * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
+ *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
+ *  agreed to.
+ */
+export const askedOn = (
+  game: Game,
+  player: Player,
+  choices: Choice[],
+  put: unknown
+): PutFailure | WouldReply => {
+  const open = openIn(choices, player);
+
+  if (open === null || !Array.isArray(put)) {
+    return { failure: 'gone', id: null };
+  }
+
+  const { blank, negotiation, other, steps } = open,
+    offers = offersOf(game, player, other, {
+      putAs: () => blank,
+      standing: standingIn(steps)?.deal() ?? null,
+    }),
+    terms = termsPut(offers, put);
+
+  if ('failure' in terms) {
+    return terms;
+  }
+
+  const deal = new Deal(player, other, ...terms),
+    failure = ownFailure(deal, blank, game.rules);
+
+  if (failure !== null) {
+    return {
+      failure: failure.reason,
+      id: failure.term === null ? null : rowOf(failure.term, player).id,
+    };
+  }
+
+  const would = wouldTake(game, negotiation, deal, blank);
+
+  if (would === null) {
+    return { failure: 'gone', id: null };
+  }
+
+  if (would.would === 'never') {
+    return {
+      would: 'never',
+      ids: would.terms
+        .map((term) => rowOf(term, player).id)
+        .filter((id) => offers.has(id)),
+    };
+  }
+
+  if (would.would !== 'instead') {
+    return would;
+  }
+
+  const instead = putOf(would.deal, player, offers),
+    made = termsPut(offers, instead);
+
+  // Something it wants isn't the player's to put, or it wouldn't do put by them.
+  if (
+    'failure' in made ||
+    made.length !== would.deal.terms().length ||
+    wouldTake(game, negotiation, new Deal(player, other, ...made), blank)
+      ?.would !== 'agreed'
+  ) {
+    return { would: 'never', ids: [] };
+  }
+
+  return { would: 'instead', put: instead };
 };

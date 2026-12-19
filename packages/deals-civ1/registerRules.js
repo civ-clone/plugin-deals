@@ -185,11 +185,18 @@ const register = (game) => {
             return { reason: 'hostile', term: null };
         }
         // Nothing goes to someone it is fighting, or is about to, unless that stops with it. Nor to one it won't forgive.
-        return gives &&
-            (grudge(player, other) ||
-                sham ||
-                ((hostile || atWarWith(player, other)) && !ends))
-            ? { reason: 'hostile', term: null }
+        if (gives && (grudge(player, other) || sham)) {
+            return { reason: 'hostile', term: null };
+        }
+        return gives && (hostile || atWarWith(player, other)) && !ends
+            ? {
+                reason: 'hostile',
+                term: null,
+                // There is none to be had from one they're at peace with already, whatever it means to do.
+                ...(meeting !== null && atWarWith(player, other)
+                    ? { wants: new PeaceTerm_1.default(player, other) }
+                    : {}),
+            }
             : null;
     })), new DealMargin_1.default(`${PREFIX}:margin/mood`, new Effect_1.default((player) => Math.max(0, (0, standing_1.mood)(dependencies, player)) * exports.MARGIN_FOR_MOOD)), 
     // Computer players trade while they're at peace and neither holds a grudge.

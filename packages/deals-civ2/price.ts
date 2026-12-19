@@ -19,6 +19,7 @@ import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
+import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
@@ -82,7 +83,18 @@ export const priced = (game: Game, talks: Talks) => {
     ): Price => {
       const said = negotiation.interactions().length;
 
-      if (asked.get(negotiation)?.said !== said) {
+      const kept = asked.get(negotiation)?.said,
+        last = negotiation.lastInteraction();
+
+      // What it said when it was asked what would do holds for the deal put next, or it could go back on its word.
+      if (
+        kept !== said &&
+        !(
+          kept === said - 1 &&
+          last instanceof TableDeal &&
+          last.by() === meeting.sides.person
+        )
+      ) {
         asked.set(negotiation, { said, prices: new Map() });
       }
 

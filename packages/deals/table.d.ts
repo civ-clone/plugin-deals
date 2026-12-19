@@ -3,6 +3,8 @@ import Game from '@civ-clone/core-game/Game';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import TableDeal from './TableDeal';
+import Term from '@civ-clone/core-deal/Term';
 /** What the computer player says once a deal has taken the place of what it raised, before it goes on. */
 export declare const AGREED = 'deals.agreed';
 /** What a rule set says about the table in its meetings between a computer player and a person. */
@@ -36,6 +38,39 @@ export interface TableTalks {
   /** Judges something with this meeting's circumstances in force, for the rules that need them. */
   during<T>(negotiation: Negotiation, run: () => T): T;
 }
+/**
+ * What a computer player makes of a deal it is only asked about:
+ *
+ * - `agreed`: it would take it;
+ * - `instead`: it would take `deal`;
+ * - `short`: it would want more for it than the person has to give;
+ * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
+ */
+export type Would =
+  | {
+      would: 'agreed';
+    }
+  | {
+      would: 'instead';
+      deal: Deal;
+    }
+  | {
+      would: 'never';
+      terms: Term[];
+    }
+  | {
+      would: 'short';
+    };
+/**
+ * What the computer player in `negotiation` would say to `deal`, if the person put it on `blank`, or `null` where there is
+ *  nobody to say. Nothing is said in the talks, so it costs no patience.
+ */
+export declare const wouldTake: (
+  game: Game,
+  negotiation: Negotiation,
+  deal: Deal,
+  blank: TableDeal
+) => Would | null;
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
  *  but the table's own deals can come after it.
