@@ -18,7 +18,8 @@ What a deal is, and how one is checked and carried out, are
 
 Every term is worth something to each side, in gold (`TermValue`, whose answers are added up):
 
-- **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see.
+- **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see. It only
+  pays for something given over time too: what is handed over now is paid for now, as a promise can be broken.
 - **An advance** is what it would cost to research, up to half less as more players know it. Giving one away costs 0.6 of
   that.
 - **Maps** are a quarter of a gold for each tile the other hasn't seen, and half that to give.
