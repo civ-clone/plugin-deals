@@ -832,7 +832,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     changed.press('World map');
     expect('changed, it would be one of ours', changed.labels(), [
       'Send this offer',
-      'Accept this deal',
+      'Accept theirs as it was',
       'Decline',
     ]);
     changed.press('Send this offer');
@@ -840,6 +840,42 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     expect('sent back', changed.did, [
       [{ id: 'GoldTerm:other', amount: 40 }, { id: 'MapsTerm:own' }],
     ]);
+
+    const asItWas = between({ id: 'Offer-1' }, [
+      { failure: 'lapsed', id: null },
+      null,
+    ]);
+
+    await settled();
+    asItWas.press('World map');
+    asItWas.press('Accept theirs as it was');
+    await settled();
+    expect(
+      'theirs is checked too when it’s accepted with the table changed',
+      [
+        asItWas.asked.at(-1).data,
+        asItWas.did,
+        asItWas.isClosed(),
+        asItWas.text().includes('Their offer has lapsed.'),
+      ],
+      [
+        {
+          civilization: 'Greek',
+          put: [{ id: 'GoldTerm:other', amount: 40 }],
+          accepting: 'Offer-1',
+        },
+        [],
+        false,
+        true,
+      ]
+    );
+    asItWas.press('Accept theirs as it was');
+    await settled();
+    expect(
+      'and accepted where it still can be',
+      [asItWas.did, asItWas.isClosed()],
+      [[true], true]
+    );
 
     const declined = between({ id: 'Offer-1' }, []);
 

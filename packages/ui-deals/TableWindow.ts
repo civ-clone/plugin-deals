@@ -375,12 +375,18 @@ export class TableWindow extends Window {
   #drawActions(): void {
     const model = this.#model,
       data = this.#data,
-      { answers, leave } = this.#session,
+      { answers, checked, leave } = this.#session,
       standing = model?.isStanding() === true,
       said = (id: string): HTMLButtonElement[] =>
         answers
           .filter((answer) => answer.id === id)
-          .map(({ label }) => named(label, () => this.#say(id))),
+          .map(({ label }) =>
+            named(label, () =>
+              id === checked
+                ? void this.#put(data?.standing?.put ?? [], true)
+                : this.#say(id)
+            )
+          ),
       // With no table, every answer but the table itself is here.
       unplaced =
         data === null && this.#failure !== null
@@ -389,7 +395,7 @@ export class TableWindow extends Window {
       leaving = leave === null ? [] : said(leave),
       putting = named(
         standing ? t('Deals.accept') : this.#session.put,
-        () => void this.#put(),
+        () => void this.#put(model!.put(), model!.isStanding()),
         {
           variant: 'primary',
           disabled: model === null || model.isEmpty() || !model.isWhole(),
@@ -452,7 +458,7 @@ export class TableWindow extends Window {
     return [details];
   }
 
-  async #put(): Promise<void> {
+  async #put(put: Put[], standing: boolean): Promise<void> {
     if (this.#putting) {
       return;
     }
@@ -464,10 +470,7 @@ export class TableWindow extends Window {
       .forEach((side) => side.setAttribute('inert', ''));
 
     try {
-      const reply = await this.#session.putOn(
-        this.#model!.put(),
-        this.#model!.isStanding()
-      );
+      const reply = await this.#session.putOn(put, standing);
 
       if (this.#closed) {
         return;

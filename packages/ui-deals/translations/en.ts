@@ -37,6 +37,7 @@ i18next.addResources('en', 'default', {
   'Deals.offer.title': 'A deal with the {{nation}}',
   'Deals.offer.other': 'The {{nation}} give',
   'Deals.offer.put': 'Send this offer',
+  'Deals.offer.accept': 'Accept theirs as it was',
   'Deals.offer.decline': 'Decline',
   'Deals.offer.new':
     'The {{nation}} can answer on their next turn. You’ll hear what they said at the start of yours.',

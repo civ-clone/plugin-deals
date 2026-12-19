@@ -13,7 +13,7 @@ export declare const ACCEPT = 'accept',
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
- *  otherwise with what the player has sent them.
+ *  otherwise with what the player has sent them. There's none for an offer that no longer waits.
  *
  * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
  *  there is one they know, as in talks, and a city that isn't is one they haven't seen.

@@ -32,14 +32,15 @@ otherNamed = (game, player, civilization) => {
 theirsTo = (game, player, other) => {
     var _a;
     return (_a = (0, offers_1.offersPutTo)(dependenciesOf(game), player).find((offer) => offer.by() === other)) !== null && _a !== void 0 ? _a : null;
-}, asOffer = (game, deal) => new Offer_1.default(deal, game.rules, game.turn), couldPut = (game, player, other) => {
+}, asOffer = (game, deal) => new Offer_1.default(deal, game.rules, game.turn), 
+// Whether `term` can be on an offer that `player` sends, whoever gives it, which says nothing of what either has.
+mayBeOn = (game, player, other, term) => {
+    const deal = new Deal_1.default(player, other, term), answers = game.rules.process(TermOffered_1.default, term, deal, asOffer(game, deal));
+    return answers.length > 0 && answers.every((answer) => answer);
+}, couldPut = (game, player, other) => {
     var _a, _b;
     return (0, rows_1.offersOf)(game, player, other, {
-        // What can't be on one at all isn't asked for: that says nothing of what they have.
-        mayAsk: (term) => {
-            const deal = new Deal_1.default(player, other, term), answers = game.rules.process(TermOffered_1.default, term, deal, asOffer(game, deal));
-            return answers.length > 0 && answers.every((answer) => answer);
-        },
+        mayAsk: (term) => mayBeOn(game, player, other, term),
         putAs: (deal) => asOffer(game, deal),
         standing: (_b = (_a = theirsTo(game, player, other)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null,
     });
@@ -47,7 +48,7 @@ theirsTo = (game, player, other) => {
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
- *  otherwise with what the player has sent them.
+ *  otherwise with what the player has sent them. There's none for an offer that no longer waits.
  *
  * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
  *  there is one they know, as in talks, and a city that isn't is one they haven't seen.
@@ -57,7 +58,11 @@ const tableBetween = (game, player, civilization, answering = null) => {
     if (other === null) {
         return null;
     }
-    const offers = couldPut(game, player, other), rows = [...offers.values()].map(({ row }) => row), waiting = theirsTo(game, player, other), theirs = (waiting === null || waiting === void 0 ? void 0 : waiting.id()) === answering ? waiting : null, ours = (0, offers_1.standingOffer)(dependenciesOf(game), player, other), put = (offer) => offer === null ? [] : (0, rows_1.putOf)(offer.deal(), player, offers);
+    const waiting = theirsTo(game, player, other);
+    if (answering !== null && (waiting === null || waiting === void 0 ? void 0 : waiting.id()) !== answering) {
+        return null;
+    }
+    const offers = couldPut(game, player, other), rows = [...offers.values()].map(({ row }) => row), theirs = answering === null ? null : waiting, ours = (0, offers_1.standingOffer)(dependenciesOf(game), player, other), put = (offer) => offer === null ? [] : (0, rows_1.putOf)(offer.deal(), player, offers);
     return {
         own: rows.filter(({ from }) => from === 'own'),
         other: rows.filter(({ from }) => from === 'other'),
@@ -75,7 +80,14 @@ const dealFrom = (game, player, other, put) => {
         return { failure: 'gone', id: null };
     }
     const terms = (0, rows_1.termsPut)(couldPut(game, player, other), put);
-    return 'failure' in terms ? terms : new Deal_1.default(player, other, ...terms);
+    if ('failure' in terms) {
+        return terms;
+    }
+    // What was on their offer is there to keep, but may only be for them to send: it could never be agreed to on this one.
+    const unfit = terms.find((term) => term.from() === other && !mayBeOn(game, player, other, term));
+    return unfit === undefined
+        ? new Deal_1.default(player, other, ...terms)
+        : { failure: 'unavailable', id: (0, rows_1.rowOf)(unfit, player).id };
 };
 /** The deal `player` is offering `other`, or `null` if what their page sent isn't one. */
 const dealPut = (game, player, other, put) => {

@@ -1551,11 +1551,11 @@ describe('deals between two people', (): void => {
     const answered = tableBetween(game, bob, 'Greek', offer.id())!;
 
     // Only where it's the one being answered: a deal of their own can be started beside it.
-    ['another', undefined].forEach((id) => {
-      const beside = tableBetween(game, bob, 'Greek', id)!;
+    const beside = tableBetween(game, bob, 'Greek')!;
 
-      expect([beside.start, beside.standing]).eql([[], null]);
-    });
+    expect([beside.start, beside.standing]).eql([[], null]);
+    // One that no longer waits has no table, rather than another deal's.
+    expect(tableBetween(game, bob, 'Greek', 'another')).equal(null);
 
     expect(answered.start).eql([
       { id: 'GoldTerm:other', amount: 40 },
@@ -1614,6 +1614,15 @@ describe('deals between two people', (): void => {
     endTurn(dependencies, ann);
     await startTurn(dependencies, bob);
     expect(accepting()).equal(null);
+
+    // Theirs alone to send, as it's they who have the embassy: kept on one sent back, it could never be agreed to.
+    const kept = [{ id: 'JointResearchTerm:other', amount: 2 }];
+
+    expect(failureOf(set.game, bob, 'Greek', kept)).eql({
+      failure: 'unavailable',
+      id: 'JointResearchTerm:other',
+    });
+    expect(dealPut(set.game, bob, ann, kept)).equal(null);
     // Their window is still open a turn later, when it's over.
     endTurn(dependencies, bob);
     expect(accepting()).eql({ failure: 'lapsed', id: null });

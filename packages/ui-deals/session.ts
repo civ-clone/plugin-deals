@@ -35,6 +35,8 @@ export type TableSession = {
   ) => Promise<PutFailure | { answer: string }>;
   /** Every answer there is beside the deal, by its id. */
   answers: { id: string; label: string }[];
+  /** The answer that agrees to theirs, where it has to be asked first whether it still can be. */
+  checked?: string;
   /** The answer that ends it all, if there is one: then it can't be closed without. */
   leave: string | null;
   /** Gives an answer. Whether the window is then its own to close. */
@@ -143,9 +145,10 @@ export const offerSession = ({
       offer === null
         ? []
         : [
-            { id: 'accept', label: t('Deals.accept') },
+            { id: 'accept', label: t('Deals.offer.accept') },
             { id: 'decline', label: t('Deals.offer.decline') },
           ],
+    checked: 'accept',
     leave: null,
     answer: (id) => {
       if (id === 'send') {

@@ -57,20 +57,26 @@ const dependenciesOf = (game: Game) => ({
     ) ?? null,
   asOffer = (game: Game, deal: Deal): Offer =>
     new Offer(deal, game.rules, game.turn),
+  // Whether `term` can be on an offer that `player` sends, whoever gives it, which says nothing of what either has.
+  mayBeOn = (
+    game: Game,
+    player: Player,
+    other: Player,
+    term: Term
+  ): boolean => {
+    const deal = new Deal(player, other, term),
+      answers = game.rules.process(
+        TermOffered,
+        term,
+        deal,
+        asOffer(game, deal)
+      );
+
+    return answers.length > 0 && answers.every((answer) => answer);
+  },
   couldPut = (game: Game, player: Player, other: Player) =>
     offersOf(game, player, other, {
-      // What can't be on one at all isn't asked for: that says nothing of what they have.
-      mayAsk: (term: Term): boolean => {
-        const deal = new Deal(player, other, term),
-          answers = game.rules.process(
-            TermOffered,
-            term,
-            deal,
-            asOffer(game, deal)
-          );
-
-        return answers.length > 0 && answers.every((answer) => answer);
-      },
+      mayAsk: (term) => mayBeOn(game, player, other, term),
       putAs: (deal) => asOffer(game, deal),
       standing: theirsTo(game, player, other)?.deal() ?? null,
     });
@@ -78,7 +84,7 @@ const dependenciesOf = (game: Game) => ({
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
- *  otherwise with what the player has sent them.
+ *  otherwise with what the player has sent them. There's none for an offer that no longer waits.
  *
  * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
  *  there is one they know, as in talks, and a city that isn't is one they haven't seen.
@@ -95,10 +101,15 @@ export const tableBetween = (
     return null;
   }
 
+  const waiting = theirsTo(game, player, other);
+
+  if (answering !== null && waiting?.id() !== answering) {
+    return null;
+  }
+
   const offers = couldPut(game, player, other),
     rows = [...offers.values()].map(({ row }) => row),
-    waiting = theirsTo(game, player, other),
-    theirs = waiting?.id() === answering ? waiting : null,
+    theirs = answering === null ? null : waiting,
     ours = standingOffer(dependenciesOf(game), player, other),
     put = (offer: Offer | null): Put[] =>
       offer === null ? [] : putOf(offer.deal(), player, offers);
@@ -128,7 +139,18 @@ const dealFrom = (
 
   const terms = termsPut(couldPut(game, player, other), put);
 
-  return 'failure' in terms ? terms : new Deal(player, other, ...terms);
+  if ('failure' in terms) {
+    return terms;
+  }
+
+  // What was on their offer is there to keep, but may only be for them to send: it could never be agreed to on this one.
+  const unfit = terms.find(
+    (term) => term.from() === other && !mayBeOn(game, player, other, term)
+  );
+
+  return unfit === undefined
+    ? new Deal(player, other, ...terms)
+    : { failure: 'unavailable', id: rowOf(unfit, player).id };
 };
 
 /** The deal `player` is offering `other`, or `null` if what their page sent isn't one. */
