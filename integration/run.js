@@ -76,7 +76,10 @@ const check = (what, holds, detail = '') => {
             return {
               ...game,
               seed,
-              ...(scenario === 'ticked' && !game.error && !game.stalled
+              ...(scenario === 'ticked' &&
+              !game.error &&
+              !game.stalled &&
+              !game.over
                 ? { loaded: await play('load', file, env) }
                 : {}),
             };
@@ -126,7 +129,14 @@ const check = (what, holds, detail = '') => {
         game.end !== undefined && played(game) === played(plain[index] ?? {})
       );
     });
-    ticked.forEach(({ atSave, loaded, seed }) => {
+    ticked.forEach(({ atSave, loaded, over, seed }) => {
+      // Nothing carries on from a game that was won before the save.
+      if (over) {
+        console.log(`     ${set} seed ${seed}: over, so not loaded again`);
+
+        return;
+      }
+
       check(
         `${set} seed ${seed}: loads as it was saved`,
         JSON.stringify(loaded?.atLoad) === JSON.stringify(atSave),
