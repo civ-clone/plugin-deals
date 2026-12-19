@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/deals-civ2",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Deals in a civ-clone game under Civilization II’s rules: the table in its talks, and what its computer players make of treaties, wars and withdrawals. Part of any game that has both, and of no other.",
   "main": "index.js",
   "repository": "git@github.com:civ-clone/plugin-deals.git",
