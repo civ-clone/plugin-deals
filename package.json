@@ -5,13 +5,14 @@
   "license": "MIT",
   "scripts": {
     "build": "npm run ts:compile && npm run prettier:format",
-    "prettier:check": "prettier --config .prettierrc --check 'packages/**/*.ts' README.md",
-    "prettier:format": "prettier --config .prettierrc --write 'packages/**/*.ts' README.md",
+    "prettier:check": "prettier --config .prettierrc --check 'packages/**/*.ts' 'integration/*.{js,ts}' README.md",
+    "prettier:format": "prettier --config .prettierrc --write 'packages/**/*.ts' 'integration/*.{js,ts}' README.md",
     "pretest": "npm run ts:compile",
     "test": "ts-mocha -p tsconfig.json 'packages/*/tests/*.test.ts'",
     "ts:compile": "tsc --build tsconfig.build.json"
   },
   "devDependencies": {
+    "@civ-clone/base-agreement-ends-at-war": "^0.1.0",
     "@civ-clone/base-city-yield-gold": "^0.1.1",
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
     "@civ-clone/base-deal-term-advance": "^0.1.0",

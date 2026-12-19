@@ -9,18 +9,26 @@ import Player from '@civ-clone/core-player/Player';
  * - `short`: they would want `by` more gold's worth than they get;
  * - `agreed`: they would take it.
  */
-export type Judgement = {
-    answer: 'agreed';
-} | {
-    answer: 'refused';
-    refusals: Refusal[];
-} | {
-    answer: 'short';
-    by: number;
-};
+export type Judgement =
+  | {
+      answer: 'agreed';
+    }
+  | {
+      answer: 'refused';
+      refusals: Refusal[];
+    }
+  | {
+      answer: 'short';
+      by: number;
+    };
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
  *  the deal is in place of something they asked for.
  */
-export declare const judge: (game: Game, deal: Deal, player: Player, least?: number) => Judgement;
+export declare const judge: (
+  game: Game,
+  deal: Deal,
+  player: Player,
+  least?: number
+) => Judgement;

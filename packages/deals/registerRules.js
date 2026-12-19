@@ -6,6 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.MARGIN = exports.TRUST_LEFT = exports.TRUSTED = void 0;
 // What they owe is paid before they look for another deal: its rule has to be there first.
 require("@civ-clone/core-agreement/registerRules");
+require("@civ-clone/base-agreement-ends-at-war/registerRules");
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));

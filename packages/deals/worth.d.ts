@@ -5,18 +5,38 @@ import Term from '@civ-clone/core-deal/Term';
 /** The player on `deal` who isn't `player`. */
 export declare const otherOn: (deal: Deal, player: Player) => Player;
 /** What part of a promise over time `player` expects `other` to keep. */
-export declare const trustIn: (game: Game, player: Player, other: Player) => number;
+export declare const trustIn: (
+  game: Game,
+  player: Player,
+  other: Player
+) => number;
 /** How much more than it gives `player` wants from a deal with `other`, as a part of what it gives. */
-export declare const marginWith: (game: Game, player: Player, other: Player) => number;
+export declare const marginWith: (
+  game: Game,
+  player: Player,
+  other: Player
+) => number;
 /** Whether anything says what `term` is worth to `player`. */
-export declare const isValued: (game: Game, term: Term, player: Player) => boolean;
+export declare const isValued: (
+  game: Game,
+  term: Term,
+  player: Player
+) => boolean;
 /**
  * What `term` is worth to `player`. What they would get over time is worth less than its face, as it may stop. What they
  *  would give over time counts in full.
  */
-export declare const termWorth: (game: Game, term: Term, player: Player) => number;
+export declare const termWorth: (
+  game: Game,
+  term: Term,
+  player: Player
+) => number;
 /** What `player` would gain and lose by `deal`, in gold. */
-export declare const worthOf: (game: Game, deal: Deal, player: Player) => {
-    gains: number;
-    losses: number;
+export declare const worthOf: (
+  game: Game,
+  deal: Deal,
+  player: Player
+) => {
+  gains: number;
+  losses: number;
 };

@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lookForDeals = exports.dealBetween = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
+const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
@@ -44,22 +45,43 @@ wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .sort(([, worth], [, next]) => next - worth)
     .slice(0, exports.ASKED_FOR)
     .map(([term]) => term);
+/** Whether `player` would make `deal`, and can spare what gold they would give for it. */
+const suits = (game, deal, player) => deal
+    .terms(player)
+    .filter((term) => term instanceof GoldTerm_1.default)
+    .every((term) => term.amount() <= goldOf(game, player) * (1 - exports.KEPT)) &&
+    (0, judge_1.judge)(game, deal, player).answer === 'agreed' &&
+    (0, settle_1.checkDeal)(deal, game.rules) === null;
+// The advance `player` could give for `term` that `other` would find nearest to what it costs them, at least that much if
+//  there is one.
+const advanceFor = (game, player, other, term) => {
+    var _a, _b;
+    const price = 0 - (0, worth_1.termWorth)(game, term, other), worths = (0, terms_1.choicesOf)(player, other, AdvanceTerm_1.default, game.rules)
+        .map((choice) => [choice, (0, worth_1.termWorth)(game, choice, other)])
+        .sort(([, a], [, b]) => a - b), [best] = (_b = (_a = worths.find(([, worth]) => worth > price)) !== null && _a !== void 0 ? _a : worths[worths.length - 1]) !== null && _b !== void 0 ? _b : [null];
+    return best;
+};
 /**
- * The deal `player` finds with `other`, or `null`: it asks for what it would like most, `other` names its price
- *  (`counterTo`), and `player` takes the first it thinks worth it and can spare the gold for. Both come out ahead by what
- *  each thinks things worth, as with any deal a computer player agrees to.
+ * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
+ *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
+ *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  as with any deal a computer player agrees to.
  */
 const dealBetween = (game, player, other) => {
+    const answerTo = (...terms) => {
+        const put = new Deal_1.default(player, other, ...terms);
+        return (0, judge_1.judge)(game, put, other).answer === 'agreed'
+            ? put
+            : (0, counter_1.counterTo)(game, put, other);
+    };
     for (const term of wantedFrom(game, player, other)) {
-        const deal = (0, counter_1.counterTo)(game, new Deal_1.default(player, other, term), other);
-        if (deal !== null &&
-            deal
-                .terms(player)
-                .filter((one) => one instanceof GoldTerm_1.default)
-                .every((one) => one.amount() <= goldOf(game, player) * (1 - exports.KEPT)) &&
-            (0, judge_1.judge)(game, deal, player).answer === 'agreed' &&
-            (0, settle_1.checkDeal)(deal, game.rules) === null) {
-            return deal;
+        const priced = answerTo(term);
+        if (priced !== null && suits(game, priced, player)) {
+            return priced;
+        }
+        const advance = advanceFor(game, player, other, term), swapped = advance === null ? null : answerTo(term, advance);
+        if (swapped !== null && suits(game, swapped, player)) {
+            return swapped;
         }
     }
     return null;

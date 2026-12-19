@@ -29,3 +29,31 @@ jobs:
           git status --short --untracked-files=all -- '*.js' '*.d.ts' '*.js.map'
           test -z "$(git status --porcelain --untracked-files=all -- '*.js' '*.d.ts' '*.js.map')"
       - run: npm test
+
+  # The plugin installed in civ.one's renderer, played with and without, saved and loaded, from a seed.
+  web-renderer:
+    # After the build, which fails on stale committed output: this job plays what's committed.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: civ-clone/web-renderer
+          path: web-renderer
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # The plugin's own, for the engine packages `main` hasn't got yet (`integration/install.js`).
+      - run: >-
+          pnpm install --no-frozen-lockfile --ignore-scripts --ignore-workspace
+          --config.block-exotic-subdeps=false
+          --config.minimum-release-age=0
+          --config.strict-dep-builds=false
+      - run: pnpm install --frozen-lockfile --ignore-scripts
+        working-directory: web-renderer
+      - run: node integration/run.js web-renderer

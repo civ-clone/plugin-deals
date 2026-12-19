@@ -1,4 +1,5 @@
 import '@civ-clone/core-agreement/registerRules';
+import '@civ-clone/base-agreement-ends-at-war/registerRules';
 import Game from '@civ-clone/core-game/Game';
 /** What part of a promise over time a player expects to be kept by one who has broken none. */
 export declare const TRUSTED = 0.8;

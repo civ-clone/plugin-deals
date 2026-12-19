@@ -20,9 +20,18 @@ export declare const UNIT_GIVEN = 1.5;
  * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
  *  counting whoever would give it to them.
  */
-export declare const advanceWorth: (game: Game, AdvanceType: typeof Advance, player: Player, from: Player) => number;
+export declare const advanceWorth: (
+  game: Game,
+  AdvanceType: typeof Advance,
+  player: Player,
+  from: Player
+) => number;
 /** What being shown `from`'s map is worth to `to`. */
-export declare const mapsWorth: (game: Game, from: Player, to: Player) => number;
+export declare const mapsWorth: (
+  game: Game,
+  from: Player,
+  to: Player
+) => number;
 /** What `term`'s unit cost to build. */
 export declare const unitWorth: (game: Game, term: UnitTerm) => number;
 /** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */

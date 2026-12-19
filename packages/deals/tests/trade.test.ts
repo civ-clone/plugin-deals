@@ -100,6 +100,19 @@ describe('computer players', (): void => {
     expect(knows(players[1], Pottery)).equal(true);
   });
 
+  it('offer an advance where they have the gold but can’t spare it', async (): Promise<void> => {
+    // 70 is the price, as above, and more than half of 100.
+    const { game, players, purse, knows } = setUp(
+      [100, 0],
+      [[Pottery], [Bronze]]
+    );
+
+    expect(await lookForDeals(game, players[0])).not.equal(null);
+    expect(knows(players[0], Bronze)).equal(true);
+    expect(knows(players[1], Pottery)).equal(true);
+    expect(purse()).eql([100, 0]);
+  });
+
   it('keep half of their gold', async (): Promise<void> => {
     const { game, players, purse } = setUp([100, 0], [[], [Bronze]]);
 

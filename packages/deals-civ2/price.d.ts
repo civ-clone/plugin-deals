@@ -9,17 +9,22 @@ import Term from '@civ-clone/core-deal/Term';
  * - `no`: it won't at any price;
  * - `yes`: it will for `gold`'s worth, which may be nothing, if the person also fights `against`, where that's a player.
  */
-export type Price = {
-    answer: 'no';
-} | {
-    answer: 'yes';
-    gold: number;
-    against: Player | null;
-};
+export type Price =
+  | {
+      answer: 'no';
+    }
+  | {
+      answer: 'yes';
+      gold: number;
+      against: Player | null;
+    };
 /**
  * Prices a computer player's side of a deal by asking Civilization II's talks for their answer to the same thing put
  *  on its own from the menu, so that the table is never a way round them. What the talks would ask for first, as the
  *  price of saying yes, is what it costs here.
  */
-export declare const priced: (game: Game, talks: Talks) => (negotiation: Negotiation, term: Term) => Price | null;
+export declare const priced: (
+  game: Game,
+  talks: Talks
+) => (negotiation: Negotiation, term: Term) => Price | null;
 export default priced;

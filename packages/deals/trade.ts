@@ -1,3 +1,4 @@
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
@@ -51,29 +52,64 @@ const goldOf = (game: Game, player: Player): number =>
       .slice(0, ASKED_FOR)
       .map(([term]) => term);
 
+/** Whether `player` would make `deal`, and can spare what gold they would give for it. */
+const suits = (game: Game, deal: Deal, player: Player): boolean =>
+  deal
+    .terms(player)
+    .filter((term): term is GoldTerm => term instanceof GoldTerm)
+    .every((term) => term.amount() <= goldOf(game, player) * (1 - KEPT)) &&
+  judge(game, deal, player).answer === 'agreed' &&
+  checkDeal(deal, game.rules) === null;
+
+// The advance `player` could give for `term` that `other` would find nearest to what it costs them, at least that much if
+//  there is one.
+const advanceFor = (
+  game: Game,
+  player: Player,
+  other: Player,
+  term: Term
+): Term | null => {
+  const price = 0 - termWorth(game, term, other),
+    worths = choicesOf(player, other, AdvanceTerm, game.rules)
+      .map((choice): [Term, number] => [choice, termWorth(game, choice, other)])
+      .sort(([, a], [, b]) => a - b),
+    [best] = worths.find(([, worth]) => worth > price) ??
+      worths[worths.length - 1] ?? [null];
+
+  return best;
+};
+
 /**
- * The deal `player` finds with `other`, or `null`: it asks for what it would like most, `other` names its price
- *  (`counterTo`), and `player` takes the first it thinks worth it and can spare the gold for. Both come out ahead by what
- *  each thinks things worth, as with any deal a computer player agrees to.
+ * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
+ *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
+ *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  as with any deal a computer player agrees to.
  */
 export const dealBetween = (
   game: Game,
   player: Player,
   other: Player
 ): Deal | null => {
-  for (const term of wantedFrom(game, player, other)) {
-    const deal = counterTo(game, new Deal(player, other, term), other);
+  const answerTo = (...terms: Term[]): Deal | null => {
+    const put = new Deal(player, other, ...terms);
 
-    if (
-      deal !== null &&
-      deal
-        .terms(player)
-        .filter((one): one is GoldTerm => one instanceof GoldTerm)
-        .every((one) => one.amount() <= goldOf(game, player) * (1 - KEPT)) &&
-      judge(game, deal, player).answer === 'agreed' &&
-      checkDeal(deal, game.rules) === null
-    ) {
-      return deal;
+    return judge(game, put, other).answer === 'agreed'
+      ? put
+      : counterTo(game, put, other);
+  };
+
+  for (const term of wantedFrom(game, player, other)) {
+    const priced = answerTo(term);
+
+    if (priced !== null && suits(game, priced, player)) {
+      return priced;
+    }
+
+    const advance = advanceFor(game, player, other, term),
+      swapped = advance === null ? null : answerTo(term, advance);
+
+    if (swapped !== null && suits(game, swapped, player)) {
+      return swapped;
     }
   }
 

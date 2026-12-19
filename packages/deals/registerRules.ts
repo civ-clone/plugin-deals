@@ -1,5 +1,6 @@
 // What they owe is paid before they look for another deal: its rule has to be there first.
 import '@civ-clone/core-agreement/registerRules';
+import '@civ-clone/base-agreement-ends-at-war/registerRules';
 import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from './Rules/DealMargin';
 import DealRefused, { Refusal } from './Rules/DealRefused';

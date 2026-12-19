@@ -10,4 +10,8 @@ export declare const blankIn: (steps: IAction[]) => TableDeal | null;
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
  *  proposal from its menu. Any other goes on the blank one.
  */
-export declare const replyWith: (deal: Deal, steps: IAction[], ruleRegistry: RuleRegistry) => IAction | DealFailure;
+export declare const replyWith: (
+  deal: Deal,
+  steps: IAction[],
+  ruleRegistry: RuleRegistry
+) => IAction | DealFailure;

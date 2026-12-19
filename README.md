@@ -44,5 +44,11 @@ each turn, or an advance.
 ## Trading between computer players
 
 Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
-its price, and the first takes it if it's worth it and leaves it half of its gold. A rule set has to say who trades
-(`MayTrade`).
+its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold. A
+rule set has to say who trades (`MayTrade`).
+
+## Checking it in a game
+
+`node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, then plays
+games from the same seeds with and without the add-on, saves and loads them, and reports what was traded. Use a checkout
+that is only for this.

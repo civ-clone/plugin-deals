@@ -8,17 +8,29 @@ export declare const ASKED_FOR = 3;
 /** What part of its gold a player keeps back from a deal it went looking for. */
 export declare const KEPT = 0.5;
 /** Whether a computer player may look for a deal with another. */
-export declare const mayTrade: (game: Game, player: Player, other: Player) => boolean;
+export declare const mayTrade: (
+  game: Game,
+  player: Player,
+  other: Player
+) => boolean;
 /**
- * The deal `player` finds with `other`, or `null`: it asks for what it would like most, `other` names its price
- *  (`counterTo`), and `player` takes the first it thinks worth it and can spare the gold for. Both come out ahead by what
- *  each thinks things worth, as with any deal a computer player agrees to.
+ * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
+ *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
+ *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  as with any deal a computer player agrees to.
  */
-export declare const dealBetween: (game: Game, player: Player, other: Player) => Deal | null;
+export declare const dealBetween: (
+  game: Game,
+  player: Player,
+  other: Player
+) => Deal | null;
 /**
  * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`
  *  turns, until it has made one. Nothing is remembered and nothing drawn by chance, so a saved game goes on as it would
  *  have.
  */
-export declare const lookForDeals: (game: Game, player: Player) => Promise<Deal | null>;
+export declare const lookForDeals: (
+  game: Game,
+  player: Player
+) => Promise<Deal | null>;
 export default lookForDeals;
