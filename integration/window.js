@@ -23,6 +23,11 @@ try {
   fs.unlinkSync(suite);
 }
 
+// Lists the checkout makes as it's built, which its types need.
+execFileSync('npm', ['run', 'build:generate-translations-ts'], {
+  cwd: webRenderer,
+  stdio: ['ignore', 'ignore', 'inherit'],
+});
 run('buildPluginList.js');
 run('node_modules/typescript/bin/tsc', '--build', 'tsconfig.json');
 console.log('ok   types');
