@@ -112,6 +112,7 @@ import {
 
 class Bronze extends Advance {}
 class Writing extends Advance {}
+class Pottery extends Advance {}
 
 const COST = 100;
 
@@ -1985,7 +1986,7 @@ describe('what the person is told of the table', (): void => {
         .map((step, index) => ({ id: `choice-${index}`, step })),
     ids = (rows: { id: string }[]): string[] => rows.map(({ id }) => id).sort();
 
-  it('is what they could give, and only what they know they may ask for', async (): Promise<void> => {
+  it('is what they could give, and what they may ask for, but not how much gold it has', async (): Promise<void> => {
     const set = named({
         gold: [500, 737, 0],
         known: [[Writing], [Bronze], []],
@@ -2002,9 +2003,10 @@ describe('what the person is told of the table', (): void => {
       `WarTerm:own:${set.third.id()}`,
     ]);
     expect(table.own.find(({ kind }) => kind === 'GoldTerm')!.most).equal(500);
-    // Neither how much it has, nor what it knows.
-    expect(JSON.stringify(table)).not.match(/737|Bronze/);
+    // Not how much it has.
+    expect(JSON.stringify(table)).not.match(/737/);
     expect(ids(table.other)).eql([
+      'AdvanceTerm:other:Bronze',
       'GoldEachTurnTerm:other',
       'GoldTerm:other',
       'JointResearchTerm:other',
@@ -2066,18 +2068,19 @@ describe('what the person is told of the table', (): void => {
     expect(await wars(true, true)).length(0);
   });
 
-  it('is any advance they could learn next, where they don’t know what it has', async (): Promise<void> => {
-    const set = named(),
+  it('is only the advances it has and they lack, with no embassy', async (): Promise<void> => {
+    const set = named({ known: [[Writing], [Writing, Bronze], []] }),
       { game, person, computer } = set;
 
-    game.advances.register(Bronze, Writing);
+    // One either could learn next.
+    game.advances.register(Bronze, Writing, Pottery);
 
     expect(
       ids(
         tableOf(game, person, choicesIn(await open(set, person, computer)))!
           .other
       ).filter((id) => id.startsWith('Advance'))
-    ).eql(['AdvanceTerm:other:Bronze', 'AdvanceTerm:other:Writing']);
+    ).eql(['AdvanceTerm:other:Bronze']);
   });
 
   it('is what else its menu has, a demand among them', async (): Promise<void> => {
@@ -2154,9 +2157,10 @@ describe('what the person is told of the table', (): void => {
         id: 'GoldTerm:other',
       })
     );
-    expect(putting([{ id: 'AdvanceTerm:other:Bronze' }])).eql({
+    // Nor one it hasn't got.
+    expect(putting([{ id: 'AdvanceTerm:other:Writing' }])).eql({
       failure: 'gone',
-      id: 'AdvanceTerm:other:Bronze',
+      id: 'AdvanceTerm:other:Writing',
     });
     expect(
       putting([
@@ -2220,6 +2224,7 @@ describe('what the person is told of the table', (): void => {
     await say(negotiation, answerIn(negotiation, Decline));
     expect(tableOf(game, person, choicesIn(negotiation))!.start).eql([
       { id: 'GoldTerm:own', amount: 10 },
+      { id: 'AdvanceTerm:other:Bronze' },
     ]);
   });
 

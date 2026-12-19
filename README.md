@@ -55,6 +55,11 @@ much it has, as they could by putting one deal after another.
 Computer players that trade with each other pay gold each turn for what runs over time, such as a loan, and ask for no
 more of it than they have a use for.
 
+## What can be asked for
+
+- **An advance** that the other has and the player lacks, with or without an embassy, as in Civilization.
+- **Gold**, any amount. How much they have is only shown with an embassy.
+
 ## Agreements
 
 - What a player has running is in the **Agreements** report, in the Game menu: what each side gives, for how many more turns,
@@ -97,8 +102,8 @@ more of it than they have a use for.
   `TermOffered` rule that says so, so another plugin's kind needs one of its own (`packages/deals/offered.ts`).
 - Joint research can only be offered with an embassy, as how much can go into it tells what the other's next advance costs.
 - The sender is told why they can't give something, but never that the other can't: that would say what they have. Without
-  an embassy the table doesn't say how much gold they have either. What it can't hide is what they can't be given: an
-  advance they know, or a city they haven't seen.
+  an embassy the table doesn't say how much gold they have either. It does show which advances each has that the other
+  lacks, and a city that isn't there to give is one they haven't seen.
 - When it's accepted, all of it has to still be possible, or none of it happens.
 
 ## Trading between computer players

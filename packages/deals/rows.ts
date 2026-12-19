@@ -144,8 +144,8 @@ export const rowsOf = (deal: Deal, player: Player): Row[] =>
 export type CouldPut = { row: RowOffered; terms: Term[] };
 
 /**
- * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the player may ask for by what
- *  they know. `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
+ * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the rules say may be asked
+ *  for (`TermAsked`). `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
  *  which can be put back to them. `mayAsk` leaves out what could never be given to what it's put as, whoever has it.
  */
 export const offersOf = (
@@ -267,8 +267,8 @@ const dealOf = (step: IAction): Deal | null => {
 
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
- *  nothing of what the other player has without an embassy, but for advances: `player` can't offer them one they know,
- *  as in a rule set's own talks, so one that isn't there to give is one they have.
+ *  nothing of how much gold the other player has without an embassy. Which advances each has that the other lacks is there
+ *  for all to see, as in a rule set's own talks.
  */
 export const tableOf = (
   game: Game,

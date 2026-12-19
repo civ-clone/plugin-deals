@@ -86,8 +86,8 @@ const dependenciesOf = (game: Game) => ({
  *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
  *  otherwise with what the player has sent them. There's none for an offer that no longer waits.
  *
- * It says nothing of what the other has without an embassy, but for what `player` can't give them: an advance that isn't
- *  there is one they know, as in talks, and a city that isn't is one they haven't seen.
+ * It says nothing of how much gold the other has without an embassy. Which advances each has that the other lacks is there to
+ *  see, as in talks, and a city that isn't there to give is one they haven't seen.
  */
 export const tableBetween = (
   game: Game,
