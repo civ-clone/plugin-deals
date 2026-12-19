@@ -14,14 +14,23 @@ export declare const backingOf: (
   deal: Deal,
   player: Player
 ) => number;
+/**
+ * What part of all it promises on `deal` `player` has the gold for now. Research comes to nothing unless it is seen
+ *  through, so that is how likely it counts as being.
+ */
+export declare const shareBacked: (
+  game: Game,
+  deal: Deal | null,
+  player: Player
+) => number;
 /** Whether `term` is gold each turn, which only its giver's gold stands behind. */
 export declare const isGoldPromised: (term: Term) => boolean;
 /**
  * Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed: so one
  *  that owes gold each turn isn't bought out of it. A deal on which it pays no gold changes nothing.
  *
- * `itself` is for a player asking about its own promises. Joint research it must have all the gold for now, as what it has
- *  put in is lost unless it sees it through.
+ * `itself` is for a player asking about its own promises. With joint research on `deal`, or under way, it must have the
+ *  gold now for all it owes and promises, as what it has put in is lost unless it sees it through.
  */
 export declare const couldKeep: (
   game: Game,

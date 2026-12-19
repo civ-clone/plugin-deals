@@ -24,8 +24,9 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
   pays for something given over time too: what is handed over now is paid for now, as a promise can be broken.
 - **Joint research** gives both players, at the end, research worth all the gold the two put in. To whoever puts some in,
   it is worth that less what it expects back, and to the other, what it expects to see. Putting some in also helps a rival
-  catch up, which counts against it as it does with an advance, and more the further ahead the player is. A computer
-  player puts in only what it already has all the gold for, as what it has paid is lost if it stops.
+  catch up, which counts against it as it does with an advance, and more the further ahead the player is. So does the
+  rival's own part, to a player who is ahead. All of it counts for less from someone without the gold to see it through.
+  A computer player agrees only with the gold for all it would owe, and keeps that back until the research is done.
 - **An advance** is what it would cost to research, up to half less as more players know it. Each one on a deal counts
   towards what the next would cost, as if they were learnt one after another. Giving one away costs 0.6 of that, and no
   less than 0.3 of what the giver's own next advance would cost.

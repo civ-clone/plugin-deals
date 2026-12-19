@@ -455,10 +455,80 @@ describe('judge', (): void => {
 
       expect(answers).eql(['refused', 'agreed']);
 
-      // The other need only have enough for a few turns, as what they put in counts for no more than is behind it.
-      const { game, computer, deal } = together([80, 500], 3, 3);
+      // The other need not have quite all of it, but the less they have the less it's worth.
+      expect(
+        [72, 80].map((gold) => {
+          const { game, computer, deal } = together([gold, 500], 3, 3);
 
-      expect(judge(game, deal, computer).answer).equal('agreed');
+          return judge(game, deal, computer).answer;
+        })
+      ).eql(['short', 'agreed']);
+    });
+
+    it('is kept enough for, whatever else it promises or pays for', async (): Promise<void> => {
+      const answers = [119, 120].map((gold) => {
+        const { game, person, computer } = together([500, gold], 3, 3);
+
+        return judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new JointResearchTerm(person, computer, 3),
+            new GoldTerm(person, computer, 50),
+            new JointResearchTerm(computer, person, 3),
+            new GoldEachTurnTerm(computer, person, 1)
+          ),
+          computer
+        ).answer;
+      });
+
+      expect(answers).eql(['refused', 'agreed']);
+
+      const { game, person, computer, deal } = together([500, 100], 3, 3),
+        pays = (gold: number) =>
+          judge(
+            game,
+            new Deal(
+              person,
+              computer,
+              new AdvanceTerm(person, computer, Pottery),
+              new GoldTerm(computer, person, gold)
+            ),
+            computer
+          ).answer;
+
+      game.playerResearch.getByPlayer(person).addAdvance(Pottery);
+      expect(pays(11)).equal('agreed');
+      await carryOut(deal, game.rules);
+      // Of its 100, 90 is for the research.
+      expect([pays(10), pays(11)]).eql(['agreed', 'refused']);
+    });
+
+    it('is worth less from one who catches up by it, so gold each turn isn’t a way round that', (): void => {
+      const learnt = [Pottery, Bronze, Writing, Alphabet, Currency],
+        answers = [[], learnt].map((known) => {
+          const { game, person, computer } = setUp(
+            [5000, 5000],
+            [[], known],
+            true
+          );
+
+          game.advances.register(...learnt, Masonry);
+
+          return judge(
+            game,
+            new Deal(
+              person,
+              computer,
+              new JointResearchTerm(person, computer, 3),
+              new GoldEachTurnTerm(computer, person, 2)
+            ),
+            computer
+          ).answer;
+        });
+
+      expect(answers).eql(['agreed', 'short']);
     });
 
     it('costs no less than an advance would, to a player far ahead', (): void => {

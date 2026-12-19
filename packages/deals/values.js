@@ -15,6 +15,7 @@ const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldT
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
+const promises_1 = require("./promises");
 const worth_1 = require("./worth");
 const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
 const research_1 = require("@civ-clone/base-deal-term-joint-research/research");
@@ -106,16 +107,27 @@ const valueRules = (game) => [
         return { given: total, got: total };
     }),
     // Whoever puts it in gets it back as research with the rest, as far as the other can be counted on to see it through.
-    rule('joint-research', JointResearchTerm_1.default, (term) => {
-        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term)), own = (0, research_1.nextCost)(game, term.from()), theirs = (0, research_1.nextCost)(game, term.to()), back = own === null ? 0 : total * (0, worth_1.trustIn)(game, term.from(), term.to()), 
+    rule('joint-research', JointResearchTerm_1.default, (term, deal) => {
+        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term)), own = (0, research_1.nextCost)(game, term.from()), theirs = (0, research_1.nextCost)(game, term.to()), back = own === null
+            ? 0
+            : total *
+                (0, worth_1.trustIn)(game, term.from(), term.to()) *
+                (0, promises_1.shareBacked)(game, deal, term.to()), 
         // The other catches up, by the part of an advance they get. To one who is ahead, that's as bad as losing as much
         //  of an advance of their own, as it is with an advance (`ADVANCE_KEPT`).
         caughtUp = theirs === null
             ? 0
-            : total * exports.ADVANCE_KEPT * Math.max(1, (own !== null && own !== void 0 ? own : 0) / theirs);
+            : total * exports.ADVANCE_KEPT * Math.max(1, (own !== null && own !== void 0 ? own : 0) / theirs), 
+        // So does whoever puts it in, by their own part: to one who is ahead it's worth less, down to nothing, or they'd
+        //  pay for it with gold each turn and get round that.
+        behind = own === null || theirs === null ? 0 : Math.max(0, theirs / own - 1);
         return {
             given: Math.round(total - back + caughtUp),
-            got: theirs === null ? 0 : total,
+            got: theirs === null
+                ? 0
+                : total *
+                    (0, promises_1.shareBacked)(game, deal, term.from()) *
+                    Math.max(0, 1 - exports.ADVANCE_KEPT * behind),
         };
     }),
     rule('advance', AdvanceTerm_1.default, (term, deal) => {
