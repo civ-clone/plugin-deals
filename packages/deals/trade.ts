@@ -9,6 +9,7 @@ import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
+import { amountOf, withAmount } from './amounts';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo } from './counter';
@@ -44,12 +45,39 @@ export const goldOf = (game: Game, player: Player): number =>
     .find((treasury) => treasury.yield() === Gold)
     ?.value() ?? 0;
 
+// As much of `term` as is worth the most to `player` over what `other` wants for it: all there is of something can be
+//  more than they have a use for, as with a resource they are short of.
+const asMuchAsSuits = (
+  game: Game,
+  term: Term,
+  player: Player,
+  other: Player
+): Term => {
+  const most = term instanceof JointResearchTerm ? null : amountOf(term),
+    gain = (one: Term): number =>
+      termWorth(game, one, player) + termWorth(game, one, other);
+
+  return most === null
+    ? term
+    : Array.from({ length: Math.max(0, most - 1) }, (_, index) =>
+        withAmount(term, index + 1)
+      ).reduce(
+        (best, less) =>
+          gain(less) > gain(best) ||
+          (gain(less) === gain(best) && amountOf(less)! < amountOf(best)!)
+            ? less
+            : best,
+        term
+      );
+};
+
 // What it would most like, of all that `other` could give it. Gold is only ever the price.
 const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
   kindsIn(game)
     .filter((kind) => kind !== GoldTerm && kind !== GoldEachTurnTerm)
     .flatMap((kind) => choicesOf(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
+    .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term): [Term, number] => [term, termWorth(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.
     .filter(
@@ -89,7 +117,8 @@ const advanceFor = (
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
- *  instead, and `other` takes that or says what would even it up. Research together is put to them as it is, with as
+ *  instead, and `other` takes that or says what would even it up. What runs, such as a loan, it pays for each turn, and
+ *  it asks for no more of it than it has a use for. Research together is put to them as it is, with as
  *  much from each. Both come out ahead by what each thinks things worth,
  *  as with any deal a computer player agrees to.
  */
@@ -130,7 +159,10 @@ export const dealBetween = (
       continue;
     }
 
-    const priced = answerTo(term);
+    // Nobody pays at once for what the other may stop giving, so what runs is paid for as it does.
+    const priced = term.runs()
+      ? answerTo(term, new GoldEachTurnTerm(player, other, 1))
+      : answerTo(term);
 
     if (priced !== null && suits(game, priced, player)) {
       return priced;

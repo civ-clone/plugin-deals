@@ -1,4 +1,5 @@
 import { DealFailureReason, checkDeal } from '@civ-clone/core-deal/settle';
+import { aboutOf, amountOf, withAmount } from './amounts';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Deal from '@civ-clone/core-deal/Deal';
 import City from '@civ-clone/core-city/City';
@@ -79,13 +80,7 @@ const nameOf = (value: unknown): string =>
   keyOf = (value: unknown): string =>
     typeof value === 'function'
       ? value.name
-      : (value as { id?: () => string } | null)?.id?.() ?? String(value),
-  aboutOf = (term: Term): [string, unknown][] =>
-    term
-      .keys()
-      .filter((key) => !['amount', 'from', 'id', 'to'].includes(String(key)))
-      .map((key) => [String(key), (term as any)[key]()]),
-  amountOf = (term: Term): number | null => (term as any).amount?.() ?? null;
+      : (value as { id?: () => string } | null)?.id?.() ?? String(value);
 
 /** `term` as `player` is told of it. */
 export const rowOf = (term: Term, player: Player): Row => {
@@ -374,14 +369,7 @@ export const putOn = (
       return { failure: 'invalid', id };
     }
 
-    terms.push(
-      new (term.constructor as any)(
-        term.from(),
-        term.to(),
-        ...aboutOf(term).map(([, value]) => value),
-        amount
-      )
-    );
+    terms.push(withAmount(term, amount!));
   }
 
   const reply = replyWith(new Deal(player, other, ...terms), steps, game.rules);

@@ -50,7 +50,6 @@ i18next.addResources('en', 'default', {
   'Deals.kind.CityTerm': 'Cities',
   'Deals.kind.UnitTerm': 'Units',
   'Deals.kind.WarTerm': 'War',
-  'Deals.kind.ResourceLoan': 'Resources',
 
   'Deals.name.AdvanceTerm': '{{advance}}',
   'Deals.name.AllianceTerm': 'An alliance',

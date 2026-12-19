@@ -122,6 +122,62 @@ describe('computer players', (): void => {
     expect(paid[0]).lessThan(200);
   });
 
+  it('ask for as much of something as they have a use for, not all there is', async (): Promise<void> => {
+    const { game, players } = setUp([500, 0], [[], []]),
+      [buyer, seller] = players;
+
+    // Two are worth 50 each, any more only what they cost.
+    class LoanTerm extends Term {
+      private _amount: number;
+
+      constructor(from: Player, to: Player, amount: number) {
+        super(from, to);
+
+        this._amount = amount;
+        this.addKey('amount' as any);
+      }
+
+      amount(): number {
+        return this._amount;
+      }
+
+      runs(): boolean {
+        return true;
+      }
+    }
+
+    game.classes.register(LoanTerm as any);
+    game.rules.register(
+      new TermInRules(kindIs(LoanTerm), new Effect((): boolean => true)),
+      new TermChoices(
+        choosing(LoanTerm),
+        new Effect((from: Player, to: Player): Term[] =>
+          from === seller ? [new LoanTerm(from, to, 6)] : []
+        )
+      ),
+      new TermValue(
+        termIs(LoanTerm),
+        new Effect((term: Term, player: Player): number => {
+          const amount = (term as LoanTerm).amount();
+
+          return player === buyer
+            ? Math.min(amount, 2) * 50 + Math.max(0, amount - 2) * 10
+            : amount * -10;
+        })
+      )
+    );
+
+    const deal = await lookForDeals(game, buyer);
+
+    // Paid for as it runs: 22 in all, over 30 turns.
+    expect(
+      deal!.terms().map((term) => [term.constructor, (term as any).amount()])
+    ).eql([
+      [GoldEachTurnTerm, 1],
+      [LoanTerm, 2],
+    ]);
+  });
+
   it('don’t ask only for what nobody would sell', async (): Promise<void> => {
     const { game, players, knows } = setUp([500, 0], [[], [Bronze]]);
 

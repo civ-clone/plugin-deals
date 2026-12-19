@@ -2,6 +2,7 @@ import './registerRules';
 
 export * from './Rules';
 export { TableDeal } from './TableDeal';
+export { aboutOf, amountOf, withAmount } from './amounts';
 export { counterTo } from './counter';
 export { Judgement, judge } from './judge';
 export { trustIn, worthOf } from './worth';
