@@ -8,6 +8,11 @@ import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
  *  the other player catches up. It is below 1, or two players with an advance each would never swap them.
  */
 export declare const ADVANCE_GIVEN = 0.6;
+/**
+ * The least it loses them, as a part of what the next advance would cost them: whoever is far ahead doesn't give up one
+ *  after another for something that is cheap only to a player who knows little.
+ */
+export declare const ADVANCE_KEPT = 0.3;
 /** How much less an advance is worth once everyone else knows it. */
 export declare const ADVANCE_COMMON = 0.5;
 /** What a tile a player hasn't seen is worth to them, in gold. */
@@ -17,14 +22,15 @@ export declare const MAPS_GIVEN = 0.5;
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 export declare const UNIT_GIVEN = 1.5;
 /**
- * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
- *  counting whoever would give it to them.
+ * What `AdvanceType` is worth to `player`: what it would cost them to research once they know `before`, less the more
+ *  players know it, not counting whoever would give it to them.
  */
 export declare const advanceWorth: (
   game: Game,
   AdvanceType: typeof Advance,
   player: Player,
-  from: Player
+  from: Player,
+  before?: (typeof Advance)[]
 ) => number;
 /** What being shown `from`'s map is worth to `to`. */
 export declare const mapsWorth: (

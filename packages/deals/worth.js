@@ -23,14 +23,14 @@ const marginWith = (game, player, other) => Math.max(0, game.rules
     .reduce((total, margin) => total + margin, 0));
 exports.marginWith = marginWith;
 /** Whether anything says what `term` is worth to `player`. */
-const isValued = (game, term, player) => game.rules.process(TermValue_1.default, term, player).length > 0;
+const isValued = (game, term, player, deal = null) => game.rules.process(TermValue_1.default, term, player, deal).length > 0;
 exports.isValued = isValued;
 /**
- * What `term` is worth to `player`. What they would get over time is worth less than its face, as it may stop. What they
+ * What `term` is worth to `player` on `deal`, or alone. What they would get over time is worth less than its face, as it may stop. What they
  *  would give over time counts in full.
  */
-const termWorth = (game, term, player) => {
-    const value = (0, terms_1.valueOf)(term, player, game.rules);
+const termWorth = (game, term, player, deal = null) => {
+    const value = (0, terms_1.valueOf)(term, player, game.rules, deal);
     return value > 0 && term.runs() && term.from() !== player
         ? value * (0, exports.trustIn)(game, player, term.from())
         : value;
@@ -43,7 +43,10 @@ exports.termWorth = termWorth;
 const worthOf = (game, deal, player) => {
     const worths = deal
         .terms()
-        .map((term) => [term, (0, exports.termWorth)(game, term, player)]), total = (some) => some.reduce((sum, [, worth]) => sum + worth, 0), got = worths.filter(([, worth]) => worth > 0), lost = worths.filter(([, worth]) => worth < 0), gold = got.filter(([term]) => (0, promises_1.isGoldPromised)(term)), now = total(got.filter(([term]) => !term.runs()));
+        .map((term) => [
+        term,
+        (0, exports.termWorth)(game, term, player, deal),
+    ]), total = (some) => some.reduce((sum, [, worth]) => sum + worth, 0), got = worths.filter(([, worth]) => worth > 0), lost = worths.filter(([, worth]) => worth < 0), gold = got.filter(([term]) => (0, promises_1.isGoldPromised)(term)), now = total(got.filter(([term]) => !term.runs()));
     return {
         gains: now +
             total(got.filter(([term]) => term.runs() && !(0, promises_1.isGoldPromised)(term))) +

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
@@ -21,6 +21,11 @@ const criteria_1 = require("@civ-clone/core-deal/criteria");
  *  the other player catches up. It is below 1, or two players with an advance each would never swap them.
  */
 exports.ADVANCE_GIVEN = 0.6;
+/**
+ * The least it loses them, as a part of what the next advance would cost them: whoever is far ahead doesn't give up one
+ *  after another for something that is cheap only to a player who knows little.
+ */
+exports.ADVANCE_KEPT = 0.3;
 /** How much less an advance is worth once everyone else knows it. */
 exports.ADVANCE_COMMON = 0.5;
 /** What a tile a player hasn't seen is worth to them, in gold. */
@@ -29,22 +34,36 @@ exports.TILE_SEEN = 0.25;
 exports.MAPS_GIVEN = 0.5;
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 exports.UNIT_GIVEN = 1.5;
+/** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
+const knowing = (research, more) => more.length === 0
+    ? research
+    : Object.create(research, {
+        complete: {
+            value: () => [
+                ...research.complete(),
+                ...more.map((AdvanceType) => new AdvanceType()),
+            ],
+        },
+        completed: {
+            value: (AdvanceType) => more.includes(AdvanceType) || research.completed(AdvanceType),
+        },
+    });
 /**
- * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
- *  counting whoever would give it to them.
+ * What `AdvanceType` is worth to `player`: what it would cost them to research once they know `before`, less the more
+ *  players know it, not counting whoever would give it to them.
  */
-const advanceWorth = (game, AdvanceType, player, from) => {
+const advanceWorth = (game, AdvanceType, player, from, before = []) => {
     const [research] = game.playerResearch.getBy('player', player);
     if (research === undefined) {
         return 0;
     }
-    const [cost] = game.rules.process(Cost_1.default, AdvanceType, research), others = game.playerResearch
+    const [cost] = game.rules.process(Cost_1.default, AdvanceType, knowing(research, before)), others = game.playerResearch
         .entries()
         .filter((other) => other !== research &&
         other.player() !== from &&
-        game.players.includes(other.player())), knowing = others.filter((other) => other.completed(AdvanceType)).length;
+        game.players.includes(other.player())), known = others.filter((other) => other.completed(AdvanceType)).length;
     return Math.round((cost !== null && cost !== void 0 ? cost : 0) *
-        (1 - (others.length === 0 ? 0 : knowing / others.length) * exports.ADVANCE_COMMON));
+        (1 - (others.length === 0 ? 0 : known / others.length) * exports.ADVANCE_COMMON));
 };
 exports.advanceWorth = advanceWorth;
 /** What being shown `from`'s map is worth to `to`. */
@@ -63,8 +82,8 @@ const unitWorth = (game, term) => {
     return (_a = cost === null || cost === void 0 ? void 0 : cost.value()) !== null && _a !== void 0 ? _a : 0;
 };
 exports.unitWorth = unitWorth;
-const rule = (name, kind, worth) => new TermValue_1.default(`deals:term/value/${name}`, (0, criteria_1.termIs)(kind), new Effect_1.default((term, player) => {
-    const { given, got } = worth(term);
+const rule = (name, kind, worth) => new TermValue_1.default(`deals:term/value/${name}`, (0, criteria_1.termIs)(kind), new Effect_1.default((term, player, deal) => {
+    const { given, got } = worth(term, deal);
     return player === term.to()
         ? got
         : player === term.from()
@@ -82,9 +101,17 @@ const valueRules = (game) => [
         const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term));
         return { given: total, got: total };
     }),
-    rule('advance', AdvanceTerm_1.default, (term) => {
-        const worth = (0, exports.advanceWorth)(game, term.advance(), term.to(), term.from());
-        return { given: Math.round(worth * exports.ADVANCE_GIVEN), got: worth };
+    rule('advance', AdvanceTerm_1.default, (term, deal) => {
+        var _a;
+        // Each makes the next cost more to research, so one after another on a deal is worth as much as in deals of their own.
+        const terms = (_a = deal === null || deal === void 0 ? void 0 : deal.terms(term.from())) !== null && _a !== void 0 ? _a : [], at = terms.indexOf(term), before = terms
+            .slice(0, at === -1 ? terms.length : at)
+            .filter((one) => one instanceof AdvanceTerm_1.default)
+            .map((one) => one.advance()), worth = (0, exports.advanceWorth)(game, term.advance(), term.to(), term.from(), before), [own] = game.playerResearch.getBy('player', term.from()), [next] = own === undefined ? [] : game.rules.process(Cost_1.default, term.advance(), own);
+        return {
+            given: Math.round(Math.max(worth * exports.ADVANCE_GIVEN, (next !== null && next !== void 0 ? next : 0) * exports.ADVANCE_KEPT)),
+            got: worth,
+        };
     }),
     rule('maps', MapsTerm_1.default, (term) => {
         const worth = (0, exports.mapsWorth)(game, term.from(), term.to());

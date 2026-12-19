@@ -9,6 +9,7 @@ import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
@@ -20,6 +21,12 @@ import { termIs } from '@civ-clone/core-deal/criteria';
  *  the other player catches up. It is below 1, or two players with an advance each would never swap them.
  */
 export const ADVANCE_GIVEN = 0.6;
+
+/**
+ * The least it loses them, as a part of what the next advance would cost them: whoever is far ahead doesn't give up one
+ *  after another for something that is cheap only to a player who knows little.
+ */
+export const ADVANCE_KEPT = 0.3;
 
 /** How much less an advance is worth once everyone else knows it. */
 export const ADVANCE_COMMON = 0.5;
@@ -33,15 +40,36 @@ export const MAPS_GIVEN = 0.5;
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 export const UNIT_GIVEN = 1.5;
 
+/** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
+const knowing = (
+  research: PlayerResearch,
+  more: (typeof Advance)[]
+): PlayerResearch =>
+  more.length === 0
+    ? research
+    : Object.create(research, {
+        complete: {
+          value: () => [
+            ...research.complete(),
+            ...more.map((AdvanceType) => new AdvanceType()),
+          ],
+        },
+        completed: {
+          value: (AdvanceType: typeof Advance) =>
+            more.includes(AdvanceType) || research.completed(AdvanceType),
+        },
+      });
+
 /**
- * What `AdvanceType` is worth to `player`: what it would cost them to research, less the more players know it, not
- *  counting whoever would give it to them.
+ * What `AdvanceType` is worth to `player`: what it would cost them to research once they know `before`, less the more
+ *  players know it, not counting whoever would give it to them.
  */
 export const advanceWorth = (
   game: Game,
   AdvanceType: typeof Advance,
   player: Player,
-  from: Player
+  from: Player,
+  before: (typeof Advance)[] = []
 ): number => {
   const [research] = game.playerResearch.getBy('player', player);
 
@@ -49,7 +77,11 @@ export const advanceWorth = (
     return 0;
   }
 
-  const [cost] = game.rules.process(Cost, AdvanceType, research),
+  const [cost] = game.rules.process(
+      Cost,
+      AdvanceType,
+      knowing(research, before)
+    ),
     others = game.playerResearch
       .entries()
       .filter(
@@ -58,11 +90,11 @@ export const advanceWorth = (
           other.player() !== from &&
           game.players.includes(other.player())
       ),
-    knowing = others.filter((other) => other.completed(AdvanceType)).length;
+    known = others.filter((other) => other.completed(AdvanceType)).length;
 
   return Math.round(
     (cost ?? 0) *
-      (1 - (others.length === 0 ? 0 : knowing / others.length) * ADVANCE_COMMON)
+      (1 - (others.length === 0 ? 0 : known / others.length) * ADVANCE_COMMON)
   );
 };
 
@@ -94,13 +126,13 @@ export const unitWorth = (game: Game, term: UnitTerm): number => {
 const rule = <T extends Term>(
   name: string,
   kind: new (...args: any[]) => T,
-  worth: (term: T) => { given: number; got: number }
+  worth: (term: T, deal: Deal | null) => { given: number; got: number }
 ): TermValue =>
   new TermValue(
     `deals:term/value/${name}`,
     termIs(kind) as any,
-    new Effect((term: Term, player: Player): number => {
-      const { given, got } = worth(term as T);
+    new Effect((term: Term, player: Player, deal: Deal | null): number => {
+      const { given, got } = worth(term as T, deal);
 
       return player === term.to()
         ? got
@@ -123,10 +155,31 @@ export const valueRules = (game: Game): TermValue[] => [
 
     return { given: total, got: total };
   }),
-  rule('advance', AdvanceTerm, (term) => {
-    const worth = advanceWorth(game, term.advance(), term.to(), term.from());
+  rule('advance', AdvanceTerm, (term, deal) => {
+    // Each makes the next cost more to research, so one after another on a deal is worth as much as in deals of their own.
+    const terms = deal?.terms(term.from()) ?? [],
+      at = terms.indexOf(term),
+      before = terms
+        .slice(0, at === -1 ? terms.length : at)
+        .filter((one): one is AdvanceTerm => one instanceof AdvanceTerm)
+        .map((one) => one.advance()),
+      worth = advanceWorth(
+        game,
+        term.advance(),
+        term.to(),
+        term.from(),
+        before
+      ),
+      [own] = game.playerResearch.getBy('player', term.from()),
+      [next] =
+        own === undefined ? [] : game.rules.process(Cost, term.advance(), own);
 
-    return { given: Math.round(worth * ADVANCE_GIVEN), got: worth };
+    return {
+      given: Math.round(
+        Math.max(worth * ADVANCE_GIVEN, (next ?? 0) * ADVANCE_KEPT)
+      ),
+      got: worth,
+    };
   }),
   rule('maps', MapsTerm, (term) => {
     const worth = mapsWorth(game, term.from(), term.to());

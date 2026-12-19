@@ -47,18 +47,16 @@ const replyWith = (deal, steps, ruleRegistry) => {
     if (blank === null) {
         throw new TypeError('There is no deal to put at this point.');
     }
-    const failure = (0, settle_1.checkDeal)(deal, ruleRegistry, blank), 
-    // Anything wrong with the deal as a whole is theirs if it is wrong without what the other gives. The treaty stays, as
-    //  what they give may need it.
-    own = failure === null || failure.term !== null
+    const failure = (0, settle_1.checkDeal)(deal, ruleRegistry, blank), isOwn = ({ reason, term }) => (term === null || term === void 0 ? void 0 : term.from()) === deal.by() || ['repeated', 'treaty'].includes(reason), 
+    // What is wrong with the other's side could hide something wrong with theirs, and whether it did would tell them of
+    //  it. So anything else is looked for on their own side alone, where it's the same whatever the other has. The treaty
+    //  stays, as what they give may need it.
+    own = failure === null || isOwn(failure)
         ? failure
         : (0, settle_1.checkDeal)(new Deal_1.default(deal.by(), deal.other(), ...deal
             .terms()
             .filter((term) => term.isTreaty() || term.from() === deal.by())), ruleRegistry, blank);
-    if (own !== null &&
-        (own.term === null ||
-            own.term.from() === deal.by() ||
-            ['repeated', 'treaty'].includes(own.reason))) {
+    if (own !== null && (own.term === null || isOwn(own))) {
         return own;
     }
     blank.put(deal);

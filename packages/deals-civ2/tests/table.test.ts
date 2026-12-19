@@ -40,7 +40,10 @@ import AllianceTerm from '@civ-clone/base-deal-term-alliance/AllianceTerm';
 import Client from '@civ-clone/core-client/Client';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import Deal from '@civ-clone/core-deal/Deal';
-import { DemandTribute } from '@civ-clone/library-diplomacy/Proposals';
+import {
+  DemandTribute,
+  ProposeAlliance,
+} from '@civ-clone/library-diplomacy/Proposals';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -72,6 +75,7 @@ import { proposals } from '@civ-clone/civ2-diplomacy/lib/proposals';
 import { atPeace, atWar } from '@civ-clone/civ2-diplomacy/lib/standing';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { dependenciesOf } from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
+import { registerVendetta } from '@civ-clone/civ2-diplomacy/lib/registerVendetta';
 import { expect } from 'chai';
 import makeContact from '@civ-clone/base-diplomacy-interaction-contact/makeContact';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
@@ -450,6 +454,26 @@ describe('the table in Civilization II’s talks', (): void => {
     expect(atWar(dependencies, person, third)).equal(true);
   });
 
+  it('wants no war of someone who is fighting it already', async (): Promise<void> => {
+    const set = setUp({ peace: false, feeling: 10 }),
+      { game, person, computer, third, dependencies } = set;
+
+    declareWarQuietly(dependencies, person, third);
+
+    const negotiation = await open(set, person, computer);
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 5),
+      new PeaceTerm(person, computer),
+      new PeaceTerm(computer, person)
+    );
+    expect(names([only(negotiation)])).eql(['Accept TableDeal']);
+  });
+
   it('makes no peace at any price that its talks wouldn’t', async (): Promise<void> => {
     const set = setUp({ peace: false, feeling: 80 }),
       { game, person, computer, dependencies } = set,
@@ -728,6 +752,19 @@ describe('what the table is no way round', (): void => {
         )
       ).instanceOf(TableDeal)
     );
+    // Nor does something wrong with their own side that only the whole of it shows.
+    [736, 737, 738, 739].forEach((amount) =>
+      expect(
+        (
+          replyTo(
+            set,
+            negotiation,
+            new GoldEachTurnTerm(person, computer, 300),
+            new GoldTerm(computer, person, amount)
+          ) as any
+        ).reason
+      ).equal('together')
+    );
     // What is wrong with their own side still is.
     expect(
       replyTo(set, negotiation, new GoldEachTurnTerm(person, computer, 1))
@@ -840,6 +877,32 @@ describe('what the table is no way round', (): void => {
       check(new UnitTerm(computer, person, unit as any)),
       check(new PeaceTerm(person, computer), new PeaceTerm(computer, person)),
     ]).eql(['unavailable', 'unavailable', 'unavailable', 'unavailable']);
+  });
+
+  it('is a ship with others aboard', async (): Promise<void> => {
+    class Trireme {}
+
+    const set = setUp(),
+      { person, computer } = set,
+      negotiation = await open(set, person, computer),
+      ship = (hasCargo: boolean): any =>
+        Object.assign(new Trireme(), {
+          id: () => 'ship',
+          player: () => person,
+          destroyed: () => false,
+          hasCargo: () => hasCargo,
+          sourceClass: () => Trireme,
+        }),
+      put = (hasCargo: boolean): any =>
+        replyTo(
+          set,
+          negotiation,
+          new UnitTerm(person, computer, ship(hasCargo)),
+          new GoldTerm(computer, person, 5)
+        );
+
+    expect(put(true).reason).equal('unavailable');
+    expect(put(false)).instanceOf(TableDeal);
   });
 
   it('is a unit it wouldn’t take as a gift', async (): Promise<void> => {
@@ -958,6 +1021,11 @@ describe('who trades', (): void => {
     expect(
       trades(({ dependencies, computer, third }) =>
         declareWarQuietly(dependencies, computer, third)
+      )
+    ).equal(false);
+    expect(
+      trades(({ dependencies, computer, third }) =>
+        registerVendetta(dependencies, third, computer)
       )
     ).equal(false);
   });
@@ -1224,6 +1292,102 @@ describe('what a deal on the table does besides', (): void => {
     }
 
     expect(answers).eql(['Accept TableDeal', 'Decline TableDeal']);
+  });
+
+  it('that help is worth half its gold at most from an ally, and little from anyone else', async (): Promise<void> => {
+    const answer = async (ally: boolean, asked: number): Promise<string> => {
+      const set = setUp({ strength: 1000 }),
+        { game, person, computer, third, dependencies } = set,
+        tile = {};
+
+      if (ally) {
+        formAlliance(dependencies, computer, person);
+      }
+
+      declareWarQuietly(dependencies, computer, third);
+      Object.assign(game.landMasses, {
+        entries: () => [{ tiles: () => [tile] }],
+      });
+      Object.assign(game.cities, {
+        getByPlayer: (player: Player) =>
+          player === computer ? [{ tile: () => tile }] : [],
+      });
+      Object.assign(game.units, {
+        getByPlayer: (player: Player) =>
+          player === third ? [{ tile: () => tile }] : [],
+      });
+
+      const negotiation = await open(set, person, computer);
+
+      await put(
+        negotiation,
+        game,
+        person,
+        computer,
+        new WarTerm(person, computer, third),
+        new GoldTerm(computer, person, asked)
+      );
+
+      return names([only(negotiation)])[0];
+    };
+
+    expect(await answer(true, 400)).equal('Accept TableDeal');
+    expect(await answer(true, 501)).equal('Decline TableDeal');
+    expect(await answer(false, 90)).equal('Accept TableDeal');
+    expect(await answer(false, 126)).equal('Decline TableDeal');
+  });
+
+  it('an alliance for a war has both fight it, as from its menu', async (): Promise<void> => {
+    const wars = [];
+
+    for (const menu of [true, false]) {
+      const set = setUp({ ranks: [3, 4, 5], feeling: 10 }),
+        { game, person, computer, third, dependencies } = set,
+        negotiation = await open(set, person, computer);
+
+      if (menu) {
+        await say(
+          negotiation,
+          negotiation
+            .nextSteps()
+            .find((step) => step instanceof ProposeAlliance)!
+        );
+
+        for (let i = 0; i < 4; i++) {
+          const steps = negotiation.nextSteps();
+
+          await say(
+            negotiation,
+            steps.find((step) => step instanceof Accept) ?? steps[0]
+          );
+        }
+      } else {
+        await put(
+          negotiation,
+          game,
+          person,
+          computer,
+          new GoldTerm(person, computer, 5),
+          new AllianceTerm(person, computer),
+          new AllianceTerm(computer, person)
+        );
+        await say(negotiation, only(negotiation));
+        await say(negotiation, only(negotiation));
+        await say(
+          negotiation,
+          negotiation.nextSteps().find((step) => step instanceof Accept)!
+        );
+      }
+
+      wars.push(
+        [person, computer].map((one) => atWar(dependencies, one, third))
+      );
+    }
+
+    expect(wars).eql([
+      [true, true],
+      [true, true],
+    ]);
   });
 
   it('its map costs the patience it does in its talks, and goes to nobody it would refuse', async (): Promise<void> => {

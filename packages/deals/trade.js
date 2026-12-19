@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.lookForDeals = exports.dealBetween = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
+exports.lookForDeals = exports.dealBetween = exports.goldOf = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
@@ -29,14 +29,16 @@ const mayTrade = (game, player, other) => {
     return answers.length > 0 && answers.every((answer) => answer);
 };
 exports.mayTrade = mayTrade;
+/** What gold `player` has. */
 const goldOf = (game, player) => {
     var _a, _b;
     return (_b = (_a = game.playerTreasuries
         .getByPlayer(player)
         .find((treasury) => treasury.yield() === Gold_1.default)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
-}, 
+};
+exports.goldOf = goldOf;
 // What it would most like, of all that `other` could give it. Gold is only ever the price.
-wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
+const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
@@ -50,7 +52,7 @@ wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
 const suits = (game, deal, player) => deal
     .terms(player)
     .filter((term) => term instanceof GoldTerm_1.default)
-    .every((term) => term.amount() <= goldOf(game, player) * (1 - exports.KEPT)) &&
+    .every((term) => term.amount() <= (0, exports.goldOf)(game, player) * (1 - exports.KEPT)) &&
     (0, judge_1.judge)(game, deal, player).answer === 'agreed' &&
     (0, settle_1.checkDeal)(deal, game.rules) === null;
 // The advance `player` could give for `term` that `other` would find nearest to what it costs them, at least that much if

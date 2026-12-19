@@ -11,6 +11,8 @@ export declare const TRUST_FOR_REPUTATION = 0.1;
 export declare const SETTLES_FOR = 0.75;
 /** The patience showing its map costs a computer player, as its talks have it. */
 export declare const MAPS_PATIENCE = 2;
+/** What help in a war is worth from a player it has no alliance with, as a part of what an ally's is. */
+export declare const HELP_FOR_HIRE = 0.25;
 /** What breaking an agreement costs a player's reputation, where a war that broke it hasn't already. */
 export declare const REPUTATION_FOR_BREAKING = 1;
 /** The attitude above which it settles for no less than it demanded. */

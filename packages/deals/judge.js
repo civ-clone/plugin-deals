@@ -16,7 +16,7 @@ const refusalsOf = (game, deal, player) => [
         .terms()
         .filter((term) => term instanceof OpenTerm_1.default ||
         ((term.from() === player || term.isTreaty()) &&
-            !(0, worth_1.isValued)(game, term, player)))
+            !(0, worth_1.isValued)(game, term, player, deal)))
         .map((term) => ({ reason: 'unvalued', term })),
 ];
 /**

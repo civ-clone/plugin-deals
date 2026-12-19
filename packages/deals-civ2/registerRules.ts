@@ -70,12 +70,16 @@ import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TrustIn from '@civ-clone/deals/Rules/TrustIn';
+import Unit from '@civ-clone/core-unit/Unit';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
 import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import { goldAttitudeValue } from '@civ-clone/civ2-diplomacy/lib/formulas';
+import { KEPT, goldOf } from '@civ-clone/deals/trade';
+
+import { declareWarQuietly } from '@civ-clone/civ2-diplomacy/lib/effects';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
 import priced from './price';
 import { senateBlocks } from '@civ-clone/civ2-diplomacy/lib/senate';
@@ -98,6 +102,9 @@ export const SETTLES_FOR = 0.75;
 
 /** The patience showing its map costs a computer player, as its talks have it. */
 export const MAPS_PATIENCE = 2;
+
+/** What help in a war is worth from a player it has no alliance with, as a part of what an ally's is. */
+export const HELP_FOR_HIRE = 0.25;
 
 /** What breaking an agreement costs a player's reputation, where a war that broke it hasn't already. */
 export const REPUTATION_FOR_BREAKING = 1;
@@ -175,6 +182,8 @@ export const register = (game: Game): void => {
         )
       ),
     goodwill = new WeakMap<Proposal, number>(),
+    // Whom a computer player last named as the enemy they would fight together for an alliance.
+    enemies = new WeakMap<Negotiation, Player>(),
     meetingFor = (proposal: Proposal): Meeting | null =>
       meetingOf(proposal.negotiation() as Negotiation),
     tableDeal = new Criterion(
@@ -205,12 +214,8 @@ export const register = (game: Game): void => {
       'war',
       WarTerm,
       (term: WarTerm, putAs) =>
-        [term.from(), term.to()].every(
-          (player) =>
-            inContact(dependencies, player, term.against()) &&
-            (player === term.to() ||
-              !atWar(dependencies, player, term.against()))
-        ) &&
+        inContact(dependencies, term.from(), term.against()) &&
+        !atWar(dependencies, term.from(), term.against()) &&
         // A person's Senate keeps a war of their own idea off the table. One the computer player asks for is as it is in
         //  its talks, where a person may always say yes.
         (isComputer(term.from(), putAs) ||
@@ -239,11 +244,13 @@ export const register = (game: Game): void => {
     ),
     // Ending their own alliance is a notice, which costs what its talks have it cost.
     available('end-treaty', EndTreatyTerm, () => false),
-    // It never gives its units away.
+    // It never gives its units away. Nothing is handed over with others aboard, whose ships they would still be on.
     available(
       'unit',
       UnitTerm,
-      (term, putAs) => !isComputer(term.from(), putAs)
+      (term: UnitTerm, putAs) =>
+        !isComputer(term.from(), putAs) &&
+        (term.unit() as Unit & { hasCargo?(): boolean }).hasCargo?.() !== true
     ),
 
     new TermChoices(
@@ -257,7 +264,9 @@ export const register = (game: Game): void => {
               player !== from &&
               player !== to &&
               inContact(dependencies, from, player) &&
-              inContact(dependencies, to, player) &&
+              // Only whoever might fight them need have met them: that the other player hasn't is theirs to know.
+              (human(dependencies, from) ||
+                inContact(dependencies, to, player)) &&
               !atWar(dependencies, from, player)
           )
           .map((player) => new WarTerm(from, to, player))
@@ -284,11 +293,18 @@ export const register = (game: Game): void => {
           return price?.answer === 'yes' ? 0 - price.gold : 0;
         }
 
-        // Help against someone it is fighting, or means to, is worth what it would pay an ally for it.
+        // Help against someone it is fighting, or means to, is worth what it would pay an ally for it, and little from
+        //  anyone else: all they need do is say so. Neither is worth most of what it has.
         return term instanceof WarTerm &&
           (atWar(dependencies, player, term.against()) ||
             heldWith(player)!.warTarget === term.against())
-          ? helpBonus(dependencies, player, term.against())
+          ? Math.trunc(
+              Math.min(
+                helpBonus(dependencies, player, term.against()),
+                goldOf(game, player) * (1 - KEPT)
+              ) *
+                (allied(dependencies, player, term.from()) ? 1 : HELP_FOR_HIRE)
+            )
           : 0;
       })
     ),
@@ -336,6 +352,10 @@ export const register = (game: Game): void => {
 
           const against = price?.against ?? null,
             { person } = heldWith(player)!.sides;
+
+          if (term instanceof AllianceTerm && against !== null) {
+            enemies.set(held!, against);
+          }
 
           if (
             against !== null &&
@@ -457,6 +477,22 @@ export const register = (game: Game): void => {
 
         if (deal.terms().some((term) => term.isTreaty())) {
           meeting.treatyMade = true;
+        }
+
+        const enemy = enemies.get(proposal.negotiation() as Negotiation);
+
+        // It fights the enemy it named for the alliance too, as in its talks.
+        if (
+          enemy !== undefined &&
+          deal.terms().some((term) => term instanceof AllianceTerm) &&
+          deal
+            .terms(person)
+            .some(
+              (term) => term instanceof WarTerm && term.against() === enemy
+            ) &&
+          !atWar(dependencies, computer, enemy)
+        ) {
+          declareWarQuietly(dependencies, computer, enemy);
         }
 
         deal.terms().forEach((term) => {
