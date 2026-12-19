@@ -1,19 +1,47 @@
-// The table in the talks. Each selector sits under a class of the add-on's own, so it matches nothing of the renderer's.
+// The table in the talks. Two classes on each rule, where the window's own (`.window p`, `.window :not(header) button`)
+//  would win over one, the first of them the add-on's, so that none matches anything else.
 
-.deals-table {
-  box-sizing: border-box;
+// What's on the table scrolls, and the answers under it stay in view.
+.deals-window.window > .body {
   display: flex;
   flex-direction: column;
-  gap: 0.75rem;
-  max-height: 80vh;
-  overflow-y: auto;
-  padding: 0.75rem;
-  width: min(44rem, 92vw);
+  min-height: 0;
+  overflow: hidden;
+}
 
-  p,
+// The answers are the window's buttons where it can't be closed, so the footer has nothing to hold.
+.deals-window.window > .ui-window-footer:not(:has(button)) {
+  display: none;
+}
+
+.deals-window .deals-table {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-height: 0;
+  padding: 0.75rem;
+  width: min(44rem, 90vw);
+
+  button,
   h3,
+  p,
   ul {
     margin: 0;
+  }
+
+  h3 {
+    font-size: 1em;
+  }
+
+  .deals-talks {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 0.75rem;
+    min-height: 0;
+    overflow-y: auto;
   }
 
   .deals-said {
@@ -29,8 +57,7 @@
 
   .deals-side {
     align-content: start;
-    border: 1px solid currentcolor;
-    border-color: color-mix(in srgb, currentcolor 30%, transparent);
+    border: 1px solid color-mix(in srgb, currentcolor 30%, transparent);
     display: grid;
     gap: 0.5rem;
     padding: 0.6rem;
@@ -46,12 +73,7 @@
     list-style: none;
     padding: 0;
 
-    li {
-      align-items: center;
-      display: flex;
-      gap: 0.5rem;
-    }
-
+    li,
     label {
       align-items: center;
       display: flex;
@@ -65,10 +87,11 @@
     .deals-remove {
       margin-inline-start: auto;
     }
+  }
 
-    .deals-wrong {
-      outline: 2px solid currentcolor;
-    }
+  .deals-wrong {
+    outline: 2px solid currentcolor;
+    outline-offset: 2px;
   }
 
   .deals-add,
@@ -89,6 +112,7 @@
 
   .deals-actions {
     display: flex;
+    flex: none;
     flex-wrap: wrap;
     gap: 0.5rem;
   }

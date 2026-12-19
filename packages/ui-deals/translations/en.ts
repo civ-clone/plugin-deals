@@ -8,9 +8,14 @@ i18next.addResources('en', 'addon', {
 
 i18next.addResources('en', 'diplomacy', {
   'Dialogue.deals.agreed': 'Then we have a deal.',
+  'Resolution.TableDeal.Accept': 'We agree to your deal.',
+  'Resolution.TableDeal.Decline': 'We do not agree to your deal.',
+  'Resolution.TableDeal.Lapsed': 'This deal can no longer be made.',
+  'Answer.TableDeal.Accept': 'Very well.',
+  'Answer.TableDeal.Decline': 'No. That is not a deal we would make.',
 });
 
-i18next.addResources('en', 'translation', {
+i18next.addResources('en', 'default', {
   'Deals.title': 'Talks with {{leader}}',
   'Deals.title-plain': 'A deal',
   'Deals.negotiate': 'Let us put a deal together…',
@@ -22,16 +27,17 @@ i18next.addResources('en', 'translation', {
   'Deals.of': 'of {{count}}',
   'Deals.several': '{{name}} ({{count}})',
   'Deals.remove': 'Take {{name}} off the table',
+  'Deals.others': 'Something else…',
   'Deals.put': 'Propose this deal',
   'Deals.accept': 'Accept this deal',
-  'Deals.decline': 'Refuse',
 
   'Deals.failure.empty': 'There is nothing on the table.',
   'Deals.failure.gone':
     'That can’t be put any more. Close the table and try again.',
   'Deals.failure.invalid': 'You can’t give that.',
   'Deals.failure.repeated': 'The same thing is on the table twice.',
-  'Deals.failure.together': 'Those can’t be agreed to together.',
+  'Deals.failure.together':
+    'That can’t be agreed to as it stands. Change what is on the table and try again.',
   'Deals.failure.treaty': 'Only one treaty can be agreed to at a time.',
   'Deals.failure.unavailable': 'You can’t offer that at the moment.',
 

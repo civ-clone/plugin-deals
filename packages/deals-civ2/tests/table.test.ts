@@ -5,6 +5,7 @@ import {
   makeAgreement,
 } from '@civ-clone/core-agreement/agreeing';
 import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
+import registerEndsAtWar from '@civ-clone/base-agreement-ends-at-war/registerRules';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import { putOn, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
@@ -261,6 +262,24 @@ const open = async (
   );
 };
 
+/** Talks in which the computer player raises something as its own would, without waiting for them to. */
+const raise = async (
+  set: ReturnType<typeof setUp>,
+  make: (put: ReturnType<typeof proposals>, negotiation: Negotiation) => IAction
+): Promise<Negotiation> => {
+  const negotiation = await open(set, set.person, set.computer);
+
+  await say(negotiation, make(proposals(set.game.rules), negotiation));
+
+  return negotiation;
+};
+
+/** The person's answer to what stands, yes or no. */
+const answerIn = (
+  negotiation: Negotiation,
+  Answer: typeof Accept | typeof Decline
+): IAction => negotiation.nextSteps().find((step) => step instanceof Answer)!;
+
 const put = async (
   negotiation: Negotiation,
   game: Game,
@@ -344,11 +363,11 @@ describe('the table in Civilization II’s talks', (): void => {
     const answers = negotiation.nextSteps();
 
     expect(names(answers)).eql([
-      'Decline TableDeal',
       'Accept TableDeal',
+      'Decline TableDeal',
       'TableDeal',
     ]);
-    await say(negotiation, answers[1]);
+    await say(negotiation, answerIn(negotiation, Accept));
     expect(purse().slice(0, 2)).eql([925, 1075]);
     expect(names(negotiation.nextSteps())).include('Terminate');
   });
@@ -378,10 +397,10 @@ describe('the table in Civilization II’s talks', (): void => {
 
     expect(puts).within(2, 4);
     expect(names(negotiation.nextSteps())).eql([
-      'Decline TableDeal',
       'Accept TableDeal',
+      'Decline TableDeal',
     ]);
-    await say(negotiation, negotiation.nextSteps()[0]);
+    await say(negotiation, answerIn(negotiation, Decline));
     expect(
       patience(set.dependencies, computer, person).spent()
     ).greaterThanOrEqual(puts);
@@ -447,7 +466,7 @@ describe('the table in Civilization II’s talks', (): void => {
 
     expect(terms(counter)).include('WarTerm asked');
     await say(negotiation, counter);
-    await say(negotiation, negotiation.nextSteps()[1]);
+    await say(negotiation, answerIn(negotiation, Accept));
     expect(atPeace(dependencies, computer, person)).equal(true);
     expect(atWar(dependencies, person, third)).equal(true);
   });
@@ -875,21 +894,6 @@ describe('who trades', (): void => {
 });
 
 describe('what the computer player has raised', (): void => {
-  // Said as its talks would say it, without waiting for them to.
-  const raise = async (
-    set: ReturnType<typeof setUp>,
-    make: (
-      put: ReturnType<typeof proposals>,
-      negotiation: Negotiation
-    ) => IAction
-  ): Promise<Negotiation> => {
-    const negotiation = await open(set, set.person, set.computer);
-
-    await say(negotiation, make(proposals(set.game.rules), negotiation));
-
-    return negotiation;
-  };
-
   it('a ceasefire, is settled by one, or by peace, and by nothing less', async (): Promise<void> => {
     const after = async (
       ...on: ((person: Player, computer: Player) => Term)[]
@@ -929,8 +933,8 @@ describe('what the computer player has raised', (): void => {
       )
     ).eql(['deals.agreed']);
     expect(await after()).eql([
-      'Decline OfferCeasefire',
       'Accept OfferCeasefire',
+      'Decline OfferCeasefire',
       'TableDeal',
     ]);
   });
@@ -1391,10 +1395,68 @@ describe('what the person is told of the table', (): void => {
       answer: table.standing!.accept,
     });
 
-    await say(negotiation, negotiation.nextSteps()[0]);
+    await say(negotiation, answerIn(negotiation, Decline));
     expect(tableOf(game, person, choicesIn(negotiation))!.start).eql([
       { id: 'GoldTerm:own', amount: 10 },
     ]);
+  });
+
+  it('at war, has what only peace would allow', async (): Promise<void> => {
+    const set = named({ feeling: 10, gold: [500, 737, 0], peace: false }),
+      { dependencies, game, person, computer } = set;
+
+    registerEndsAtWar(game);
+
+    const negotiation = await open(set, person, computer);
+
+    declareWarQuietly(dependencies, computer, person);
+
+    const choices = choicesIn(negotiation),
+      table = tableOf(game, person, choices)!,
+      gold = { id: 'GoldEachTurnTerm:own', amount: 2 };
+
+    expect(ids(table.own)).include(gold.id);
+    expect(ids(table.both)).include('PeaceTerm:both');
+    expect(putOn(game, person, choices, [gold])).eql({
+      failure: 'together',
+      id: null,
+    });
+    expect(
+      putOn(game, person, choices, [gold, { id: 'PeaceTerm:both' }])
+    ).have.property('answer');
+  });
+
+  it('starts with a deal refused since they raised something, which can still be answered', async (): Promise<void> => {
+    const set = named({
+        feeling: 10,
+        // Nothing to put a deal of its own back for.
+        gold: [0, 0, 0],
+        peace: false,
+      }),
+      { game, person, computer } = set,
+      negotiation = await raise(set, (make, talks) =>
+        make.ceasefire(computer, talks)
+      ),
+      ceasefire = [{ id: 'CeasefireTerm:both' }];
+
+    expect(tableOf(game, person, choicesIn(negotiation))!.start).eql(ceasefire);
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new MapsTerm(computer, person)
+    );
+    await say(negotiation, only(negotiation));
+
+    const choices = choicesIn(negotiation),
+      { standing, start } = tableOf(game, person, choices)!;
+
+    expect(start).eql([{ id: 'MapsTerm:other' }]);
+    expect(standing!.put).eql(ceasefire);
+    expect(putOn(game, person, choices, standing!.put)).eql({
+      answer: standing!.accept,
+    });
   });
 
   it('is nothing once the deal has been put', async (): Promise<void> => {

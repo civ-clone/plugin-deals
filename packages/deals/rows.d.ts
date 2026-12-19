@@ -34,6 +34,7 @@ export type TableData = {
   both: RowOffered[];
   start: Put[];
   standing: {
+    put: Put[];
     accept: string | null;
     decline: string | null;
   } | null;

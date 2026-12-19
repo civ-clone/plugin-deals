@@ -107,13 +107,13 @@ export class TableModel {
 
   /** Whether it's still as the other player put it, so putting it is agreeing to it. */
   isStanding(): boolean {
-    const { accept } = this.#data.standing ?? { accept: null };
+    const { accept, put } = this.#data.standing ?? { accept: null, put: [] };
 
     return (
       accept !== null &&
       !this.isEmpty() &&
-      this.#data.start.length === this.#on.size &&
-      this.#data.start.every(
+      put.length === this.#on.size &&
+      put.every(
         ({ id, amount }) =>
           this.#on.has(id) && this.#on.get(id) === (amount ?? null)
       )

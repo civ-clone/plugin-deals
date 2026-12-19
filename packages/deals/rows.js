@@ -82,11 +82,16 @@ offersOf = (game, player, other, blank, standing) => {
         if (!offers.has(row.id)) {
             offers.set(row.id, { row: { ...row, most }, terms });
         }
-    }, reason = (term) => {
-        var _a, _b;
-        return (_b = (_a = (0, settle_1.checkDeal)(new Deal_1.default(player, other, ...(term.isTreaty()
+    }, 
+    // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
+    //  between two at war, who may end it in the same deal, is for when it's put.
+    reason = (term) => {
+        const failure = (0, settle_1.checkDeal)(new Deal_1.default(player, other, ...(term.isTreaty()
             ? [term, new term.constructor(other, player)]
-            : [term])), game.rules, blank)) === null || _a === void 0 ? void 0 : _a.reason) !== null && _b !== void 0 ? _b : null;
+            : [term])), game.rules, blank);
+        return failure === null || failure.term === null
+            ? null
+            : failure.reason;
     };
     (0, kinds_1.kindsIn)(game).forEach((kind) => {
         (0, terms_1.choicesOf)(player, other, kind, game.rules)
@@ -133,13 +138,15 @@ const tableOf = (game, player, choices) => {
     // The last deal the player put, if it was refused.
     refused = [...negotiation.interactions()]
         .reverse()
-        .find((action) => action instanceof TableDeal_1.default && action.by() === player), start = isClosed(standing)
-        ? standing
-        : refused !== undefined &&
-            negotiation
-                .interactions()
-                .some((action) => action instanceof Decline_1.default && action.proposal() === refused)
-            ? refused.deal()
+        .find((action) => action instanceof TableDeal_1.default && action.by() === player), said = negotiation.interactions(), wasRefused = refused !== undefined &&
+        said.some((action) => action instanceof Decline_1.default && action.proposal() === refused), 
+    // Whichever was put last, so that a deal refused is there to be changed.
+    start = wasRefused &&
+        (!isClosed(standing) ||
+            said.indexOf(refused) > said.indexOf(proposal))
+        ? refused.deal()
+        : isClosed(standing)
+            ? standing
             : null, isOnTable = (deal) => isClosed(deal) &&
         deal.terms().every((term) => offers.has((0, exports.rowOf)(term, player).id));
     return {
@@ -150,6 +157,7 @@ const tableOf = (game, player, choices) => {
         standing: proposal === null
             ? null
             : {
+                put: isClosed(standing) ? putOf(standing, player, offers) : [],
                 accept: idOf((step) => step instanceof Accept_1.default),
                 decline: idOf((step) => step instanceof Decline_1.default),
             },

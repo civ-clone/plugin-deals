@@ -7,15 +7,30 @@ import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWo
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import { t } from 'i18next';
 
+// What a step is, which may be one of a plugin's own that the renderer's types don't have.
+const nameOf = (interaction?: { _: string }): string | null =>
+  interaction?._ ?? null;
+
 /** The table in the talks: its window, and what a deal put on it says. */
 export default (scope: GameScope): void => {
   registerTalksChoice(scope, 'TableDeal', {
     open: (context) => new TableWindow(context),
     // Where the player leads the talks, the table is the talks. What the other raises is shown as they say it, unless
     //  it's a deal put back to the player's own.
-    opensFirst: ({ choices, negotiation }) =>
-      choices.some(({ value }) => (value as Interactions)._ === 'Terminate') ||
-      (negotiation?.interactions ?? []).at(-1)?._ === 'TableDeal',
+    opensFirst: ({ choices, negotiation }) => {
+      const last = negotiation?.interactions.at(-1) as
+        | { _: string; proposal?: { _: string } }
+        | undefined;
+
+      return (
+        choices.some(
+          ({ value }) => (value as Interactions)._ === 'Terminate'
+        ) ||
+        nameOf(last) === 'TableDeal' ||
+        // Refused, the player's own is there to be changed.
+        nameOf(last?.proposal) === 'TableDeal'
+      );
+    },
   });
   registerInteractionWords(scope, 'TableDeal', (interaction, own) => {
     const rows = (interaction as unknown as { rows: Row[] | null }).rows;

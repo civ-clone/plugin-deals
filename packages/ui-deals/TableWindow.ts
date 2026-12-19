@@ -302,13 +302,14 @@ export class TableWindow extends Window {
   }
 
   #draw(): void {
-    const scrolled = this.#body.scrollTop,
+    const scrolled = this.#body.querySelector('.deals-talks')?.scrollTop ?? 0,
       data = this.#data,
       them = this.#context.negotiation?.players?.find(
         (player) => player.id !== this.#context.us?.id
       );
 
-    this.#body.replaceChildren(
+    const talks = s(
+      '<div class="deals-talks"></div>',
       this.#said(),
       ...(this.#model === null || data === null
         ? []
@@ -327,11 +328,12 @@ export class TableWindow extends Window {
             ...(data.both.length === 0
               ? []
               : [this.#side('both', t('Deals.both'))]),
-          ]),
-      s('<div class="deals-actions"></div>')
+          ])
     );
+
+    this.#body.replaceChildren(talks, s('<div class="deals-actions"></div>'));
     this.#drawActions();
-    this.#body.scrollTop = scrolled;
+    talks.scrollTop = scrolled;
   }
 
   #drawActions(): void {
@@ -372,16 +374,34 @@ export class TableWindow extends Window {
               }
             ),
           ]),
-      ...(data?.standing?.decline
-        ? [
-            named(t('Deals.decline'), () =>
-              this.#answer(data.standing!.decline!)
-            ),
-          ]
-        : []),
-      ...(data?.others ?? []).flatMap(said),
-      ...(leave === null ? [] : said(leave))
+      // What they put is still there to be answered as it was.
+      ...[standing ? null : data?.standing?.accept, data?.standing?.decline]
+        .filter((id): id is string => typeof id === 'string')
+        .flatMap(said),
+      ...(leave === null ? [] : said(leave)),
+      ...this.#others((data?.others ?? []).flatMap(said))
     );
+  }
+
+  // What else the talks have to say, which is none of the table's: kept out of its way, and open once it's opened.
+  #others(buttons: HTMLElement[]): HTMLElement[] {
+    if (buttons.length === 0) {
+      return [];
+    }
+
+    const key = 'others',
+      details = s<HTMLDetailsElement>(
+        `<details${this.#open.has(key) ? ' open' : ''}></details>`,
+        element('<summary></summary>', t('Deals.others')),
+        s('<div class="deals-choices"></div>', ...buttons)
+      );
+
+    h(details, {
+      toggle: () =>
+        details.open ? this.#open.add(key) : this.#open.delete(key),
+    });
+
+    return [details];
   }
 
   async #put(): Promise<void> {
