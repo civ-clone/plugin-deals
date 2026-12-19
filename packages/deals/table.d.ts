@@ -38,13 +38,13 @@ export interface TableTalks {
   agreed?(raised: ProposeDeal): string;
   /**
    * What the rule set's own talks would say to `proposal`, one from its menu that comes to the same as a deal the person
-   *  asks about: `agreed` where that is all there is to it, `refused`, or `null` where the table judges it as it would any
-   *  other.
+   *  asks about: `agreed` where that is all there is to it, `asks` where they'd first want something the person could
+   *  give, `refused`, or `null` where the table judges it as it would any other.
    */
   wouldSay?(
     negotiation: Negotiation,
     proposal: ProposeDeal
-  ): 'agreed' | 'refused' | null;
+  ): 'agreed' | 'asks' | 'refused' | null;
   /**
    * Judges something with this meeting's circumstances in force, for the rules that need them. Where it's only `asked`
    *  about, they are what they would be if it were put now.
@@ -56,12 +56,16 @@ export interface TableTalks {
  *
  * - `agreed`: it would take it;
  * - `instead`: it would take `deal`;
+ * - `asks`: it would want something for it that it only names once it's put;
  * - `short`: it would want more for it than the person has to give;
  * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
  */
 export type Would =
   | {
       would: 'agreed';
+    }
+  | {
+      would: 'asks';
     }
   | {
       would: 'instead';

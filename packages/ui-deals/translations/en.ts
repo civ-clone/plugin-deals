@@ -35,6 +35,8 @@ i18next.addResources('en', 'default', {
   'Deals.would': 'What would make this work?',
   // What the leader says to that.
   'Deals.would.agreed': 'We would agree to this as it is.',
+  'Deals.would.asks':
+    'We might, for something in return. Propose it, and we will say what.',
   'Deals.would.instead': 'We would agree to what is on the table now.',
   'Deals.would.instead-without':
     'We would agree to what is on the table now, without {{names}}.',

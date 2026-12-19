@@ -67,11 +67,13 @@ export type PutFailure = {
 };
 
 /**
- * What the other player says when asked what would make a deal work: it would do as it is, what to put in its place, that
+ * What the other player says when asked what would make a deal work: it would do as it is, that they would want something for
+ *  it that they only name once it's put, what to put in its place, that
  *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way.
  */
 export type WouldReply =
   | { would: 'agreed' }
+  | { would: 'asks' }
   | { would: 'instead'; put: Put[] }
   | { would: 'never'; ids: string[] }
   | { would: 'short' };

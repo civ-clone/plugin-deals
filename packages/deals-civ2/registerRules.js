@@ -31,6 +31,7 @@ const MayTrade_1 = __importDefault(require("@civ-clone/deals/Rules/MayTrade"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
+const settle_1 = require("@civ-clone/core-deal/settle");
 const TableDeal_1 = __importDefault(require("@civ-clone/deals/TableDeal"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const TermAsked_1 = __importDefault(require("@civ-clone/deals/Rules/TermAsked"));
@@ -79,13 +80,13 @@ const register = (game) => {
     let held = null;
     const during = (negotiation, run, asked = false) => {
         const before = held, meeting = (0, talks_1.meetingOf)(negotiation), patienceBefore = meeting === null || meeting === void 0 ? void 0 : meeting.patienceBefore;
-        held = negotiation;
         // The talks answer a proposal by the patience spent before it was made, which they note as it is: one only asked
         //  about hasn't been.
-        if (asked && meeting !== null) {
-            meeting.patienceBefore = (0, patience_1.patience)(dependencies, meeting.sides.computer, meeting.sides.person).spent();
-        }
         try {
+            held = negotiation;
+            if (asked && meeting !== null) {
+                meeting.patienceBefore = (0, patience_1.patience)(dependencies, meeting.sides.computer, meeting.sides.person).spent();
+            }
             return run();
         }
         finally {
@@ -337,17 +338,23 @@ const register = (game) => {
                     // Peace is more than the ceasefire it was asked for.
                     (term instanceof CeasefireTerm_1.default && one instanceof PeaceTerm_1.default))),
         wouldSay: (negotiation, proposal) => {
-            if (![Proposals_1.OfferPeace, Proposals_1.ProposeAlliance, Proposals_1.ShareMaps, Proposals_1.Gift].some((kind) => proposal instanceof kind)) {
+            if (![Proposals_1.OfferPeace, Proposals_1.ProposeAlliance, Proposals_1.ShareMaps, Proposals_1.Gift, Proposals_1.JoinWar].some((kind) => proposal instanceof kind)) {
                 return null;
             }
             const answer = talks.answerTo(negotiation, (0, talks_1.meetingOf)(negotiation), proposal);
             if (!answer.accept) {
                 return 'refused';
             }
-            // It may still ask for something that it wouldn't call it off without.
-            return answer.asks.every((ask, index) => ask() === null || answer.off(index) === null)
+            // What it would call it off without. It may ask for something else too, which they can refuse.
+            const wanted = answer.asks
+                .map((ask, index) => answer.off(index) === null ? null : ask())
+                .filter((ask) => ask !== null), [prices, others] = [true, false].map((isPrice) => wanted.filter((ask) => ask instanceof Proposals_1.DemandTribute === isPrice)), canGive = (ask) => (0, settle_1.checkDeal)(ask.deal(), rules, ask) === null;
+            return wanted.length === 0
                 ? 'agreed'
-                : null;
+                : // It asks for gold if it can't have an advance: either will do.
+                    (prices.length === 0 || prices.some(canGive)) && others.every(canGive)
+                        ? 'asks'
+                        : null;
         },
         during,
     });

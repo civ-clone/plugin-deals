@@ -603,7 +603,7 @@ export class TableWindow extends Window {
         };
         this.#draw();
         this.#focus(
-          ...(reply.would === 'agreed' || reply.would === 'instead'
+          ...(['agreed', 'asks', 'instead'].includes(reply.would)
             ? ['put']
             : ['would'])
         );

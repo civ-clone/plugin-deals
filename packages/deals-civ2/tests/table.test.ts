@@ -1816,6 +1816,54 @@ describe('what a deal on the table does besides', (): void => {
     }
   });
 
+  it('says that it would want something, where its talks would name it', async (): Promise<void> => {
+    // Nothing but an advance to give for a peace.
+    const poor = await asking(
+        {
+          peace: false,
+          gold: [0, 300, 500],
+          known: [[Bronze], [], []],
+          ranks: [4, 6, 2],
+          feeling: 20,
+        },
+        ({ computer, dependencies, person }) =>
+          patience(dependencies, computer, person).spend(1)
+      ),
+      peace = { id: 'PeaceTerm:both' };
+
+    expect(poor.ask(peace)).eql({ would: 'asks' });
+    expect(await poor.put(peace)).eql(['DemandTribute']);
+
+    // With nothing at all to ask them for, it asks for nothing.
+    const broke = await asking(
+      { peace: false, gold: [0, 300, 500], ranks: [4, 6, 2], feeling: 20 },
+      ({ computer, dependencies, person }) =>
+        patience(dependencies, computer, person).spend(1)
+    );
+
+    expect(broke.ask(peace)).eql({ would: 'agreed' });
+    expect(await broke.put(peace)).not.eql(['DemandTribute']);
+
+    // A war, which its talks price whatever it means to do to them.
+    const war = await asking({ gold: [200, 300, 500] }),
+      id = `WarTerm:other:${war.set.third.id()}`;
+
+    setFlag(
+      war.set.dependencies,
+      war.set.computer,
+      war.set.person,
+      HOSTILE_INTENT
+    );
+
+    const { would } = war.ask({ id }),
+      [said] = await war.put({ id });
+
+    expect(would === 'asks', `${would} then ${said}`).equal(
+      said === 'DemandTribute'
+    );
+    expect(would === 'agreed').equal(said === 'Accept JoinWar');
+  });
+
   it('asks for peace, and whatever that takes, before giving anything to someone it is fighting', async (): Promise<void> => {
     const bronze = { id: 'AdvanceTerm:other:Bronze' },
       atWarWith = async (gold: number) => {
@@ -1861,11 +1909,31 @@ describe('what a deal on the table does besides', (): void => {
   });
 
   it('doesn’t say whether it has the gold to someone with nothing to give for it', async (): Promise<void> => {
-    const talks = await asking({ gold: [0, 737, 0] }),
+    const talks = await asking(
+        { gold: [0, 737, 0] },
+        ({ computer, game, person }) =>
+          [person, computer].forEach((player) =>
+            game.playerWorlds.register(
+              new PlayerWorld(player, game.world as any)
+            )
+          )
+      ),
       ask = (amount: number) => talks.ask({ id: 'GoldTerm:other', amount });
 
     expect(ask(737)).eql({ would: 'never', ids: [] });
     expect(ask(738)).eql(ask(737));
+
+    // Nor by what else it names.
+    const withMaps = (id: string, amount: number) =>
+      talks.ask({ id, amount }, { id: 'MapsTerm:other' });
+
+    expect(withMaps('GoldTerm:other', 737)).eql({
+      would: 'never',
+      ids: ['MapsTerm:other'],
+    });
+    ['GoldTerm:other', 'GoldEachTurnTerm:other'].forEach((id) =>
+      expect(withMaps(id, 738)).eql(withMaps(id, 737))
+    );
   });
 
   it('answers before long, however much is asked for', async (): Promise<void> => {

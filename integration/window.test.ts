@@ -428,7 +428,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
 
   const taken = open({
     choiceId: 'taken',
-    replies: [{ would: 'never', ids: ['MapsTerm:own'] }],
+    replies: [{ would: 'never', ids: ['MapsTerm:own'] }, { would: 'asks' }],
   });
 
   await settled();
@@ -439,6 +439,19 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     'what they would never take is said as that',
     taken.element.querySelector('.deals-told')?.textContent,
     'Frederick: We would not accept a map of the world, whatever came with it.'
+  );
+  taken.press(work);
+  await settled();
+  expect(
+    'that they would name a price once it is put, is said so',
+    [
+      taken.element.querySelector('.deals-told')?.textContent,
+      focused?.textContent,
+    ],
+    [
+      'Frederick: We might, for something in return. Propose it, and we will say what.',
+      'Propose this deal',
+    ]
   );
 
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });

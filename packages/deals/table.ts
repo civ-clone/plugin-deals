@@ -58,13 +58,13 @@ export interface TableTalks {
   agreed?(raised: ProposeDeal): string;
   /**
    * What the rule set's own talks would say to `proposal`, one from its menu that comes to the same as a deal the person
-   *  asks about: `agreed` where that is all there is to it, `refused`, or `null` where the table judges it as it would any
-   *  other.
+   *  asks about: `agreed` where that is all there is to it, `asks` where they'd first want something the person could
+   *  give, `refused`, or `null` where the table judges it as it would any other.
    */
   wouldSay?(
     negotiation: Negotiation,
     proposal: ProposeDeal
-  ): 'agreed' | 'refused' | null;
+  ): 'agreed' | 'asks' | 'refused' | null;
   /**
    * Judges something with this meeting's circumstances in force, for the rules that need them. Where it's only `asked`
    *  about, they are what they would be if it were put now.
@@ -77,11 +77,13 @@ export interface TableTalks {
  *
  * - `agreed`: it would take it;
  * - `instead`: it would take `deal`;
+ * - `asks`: it would want something for it that it only names once it's put;
  * - `short`: it would want more for it than the person has to give;
  * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
  */
 export type Would =
   | { would: 'agreed' }
+  | { would: 'asks' }
   | { would: 'instead'; deal: Deal }
   | { would: 'never'; terms: Term[] }
   | { would: 'short' };
@@ -213,15 +215,8 @@ export const registerTable = (
         if (stopping.length > 0) {
           return {
             would: 'never',
-            terms: stopping.flatMap(({ reason, term }) =>
-              term === null ||
-              !deal.terms().includes(term) ||
-              // That it hasn't the gold is only for someone with an embassy to hear.
-              (reason === 'could-not-keep' &&
-                term.from() === computer &&
-                !knowsOf(game, person, computer))
-                ? []
-                : [term]
+            terms: stopping.flatMap(({ term }) =>
+              term !== null && deal.terms().includes(term) ? [term] : []
             ),
           };
         }
@@ -232,21 +227,42 @@ export const registerTable = (
           continue;
         }
 
-        // As much as it would agree to still has to be paid for. That this is what is wrong would say that it has the
-        //  gold it's asked for.
-        return judged.answer === 'agreed' ||
-          (!knowsOf(game, person, computer) &&
-            deal
-              .terms(computer)
-              .some(
-                (term) =>
-                  term instanceof GoldTerm || term instanceof EachTurnTerm
-              ))
+        // As much as it would agree to still has to be paid for.
+        return judged.answer === 'agreed'
           ? { would: 'never', terms: [] }
           : { would: 'short' };
       }
 
       return { would: 'never', terms: [] };
+    },
+    // What `deal` has of the computer player's gold, where only its having that much would say that it has it.
+    hiddenIn = (deal: Deal, computer: Player): Term[] =>
+      knowsOf(game, deal.by(), computer)
+        ? []
+        : deal
+            .terms(computer)
+            .filter(
+              (term) => term instanceof GoldTerm || term instanceof EachTurnTerm
+            ),
+    // That it won't. With `hidden` on it, what it names is the same whether or not it has that.
+    never = (
+      negotiation: Negotiation,
+      computer: Player,
+      deal: Deal,
+      put: TableDeal,
+      least: number,
+      hidden: Term[]
+    ): Would => {
+      const rest = deal.terms().filter((term) => !hidden.includes(term)),
+        left = new Deal(deal.by(), computer, ...rest);
+
+      if (rest.length === 0 || checkDeal(left, rules, put) !== null) {
+        return { would: 'never', terms: [] };
+      }
+
+      const why = whyNot(negotiation, computer, left, least);
+
+      return why.would === 'never' ? why : { would: 'never', terms: [] };
     },
     // What the computer player makes of `deal`, which the person has put as `put`, or could.
     would = (
@@ -257,6 +273,7 @@ export const registerTable = (
       same: IAction | null = null
     ): Would => {
       const raised = raisedIn(negotiation, computer),
+        hidden = hiddenIn(deal, computer),
         isAsked = negotiation.lastInteraction() !== put;
 
       // Agreeing to what it put itself.
@@ -276,19 +293,24 @@ export const registerTable = (
             return { would: 'agreed' };
           }
 
+          const least =
+            raised === null ? 0 : talks.leastFor(negotiation, raised);
+
           // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
           if (checkDeal(deal, rules, put) !== null) {
-            return { would: 'never', terms: [] };
+            return said === 'asks'
+              ? { would: 'asks' }
+              : hidden.length > 0
+              ? never(negotiation, computer, deal, put, least, hidden)
+              : { would: 'never', terms: [] };
           }
 
-          const least =
-              raised === null ? 0 : talks.leastFor(negotiation, raised),
-            judged = judge(game, deal, computer, least);
+          const judged = judge(game, deal, computer, least);
 
           if (judged.answer === 'agreed') {
             return said === 'refused'
               ? { would: 'never', terms: [] }
-              : { would: 'agreed' };
+              : { would: said === 'asks' ? 'asks' : 'agreed' };
           }
 
           const counter = counterTo(game, deal, computer, least, true);
@@ -305,7 +327,13 @@ export const registerTable = (
             return { would: 'instead', deal: counter };
           }
 
-          return whyNot(negotiation, computer, deal, least);
+          if (said === 'asks') {
+            return { would: 'asks' };
+          }
+
+          return hidden.length > 0
+            ? never(negotiation, computer, deal, put, least, hidden)
+            : whyNot(negotiation, computer, deal, least);
         },
         isAsked
       );

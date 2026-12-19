@@ -97,35 +97,38 @@ const registerTable = (game, prefix, own, talks) => {
             if (stopping.length > 0) {
                 return {
                     would: 'never',
-                    terms: stopping.flatMap(({ reason, term }) => term === null ||
-                        !deal.terms().includes(term) ||
-                        // That it hasn't the gold is only for someone with an embassy to hear.
-                        (reason === 'could-not-keep' &&
-                            term.from() === computer &&
-                            !(0, knows_1.knowsOf)(game, person, computer))
-                        ? []
-                        : [term]),
+                    terms: stopping.flatMap(({ term }) => term !== null && deal.terms().includes(term) ? [term] : []),
                 };
             }
             if (wanted.length > 0) {
                 added.push(...wanted);
                 continue;
             }
-            // As much as it would agree to still has to be paid for. That this is what is wrong would say that it has the
-            //  gold it's asked for.
-            return judged.answer === 'agreed' ||
-                (!(0, knows_1.knowsOf)(game, person, computer) &&
-                    deal
-                        .terms(computer)
-                        .some((term) => term instanceof GoldTerm_1.default || term instanceof EachTurnTerm_1.default))
+            // As much as it would agree to still has to be paid for.
+            return judged.answer === 'agreed'
                 ? { would: 'never', terms: [] }
                 : { would: 'short' };
         }
         return { would: 'never', terms: [] };
     }, 
+    // What `deal` has of the computer player's gold, where only its having that much would say that it has it.
+    hiddenIn = (deal, computer) => (0, knows_1.knowsOf)(game, deal.by(), computer)
+        ? []
+        : deal
+            .terms(computer)
+            .filter((term) => term instanceof GoldTerm_1.default || term instanceof EachTurnTerm_1.default), 
+    // That it won't. With `hidden` on it, what it names is the same whether or not it has that.
+    never = (negotiation, computer, deal, put, least, hidden) => {
+        const rest = deal.terms().filter((term) => !hidden.includes(term)), left = new Deal_1.default(deal.by(), computer, ...rest);
+        if (rest.length === 0 || (0, settle_1.checkDeal)(left, rules, put) !== null) {
+            return { would: 'never', terms: [] };
+        }
+        const why = whyNot(negotiation, computer, left, least);
+        return why.would === 'never' ? why : { would: 'never', terms: [] };
+    }, 
     // What the computer player makes of `deal`, which the person has put as `put`, or could.
     would = (negotiation, computer, deal, put, same = null) => {
-        const raised = (0, exports.raisedIn)(negotiation, computer), isAsked = negotiation.lastInteraction() !== put;
+        const raised = (0, exports.raisedIn)(negotiation, computer), hidden = hiddenIn(deal, computer), isAsked = negotiation.lastInteraction() !== put;
         // Agreeing to what it put itself.
         if (same instanceof Accept_1.default) {
             return { would: 'agreed' };
@@ -138,15 +141,20 @@ const registerTable = (game, prefix, own, talks) => {
             if (said === 'agreed') {
                 return { would: 'agreed' };
             }
+            const least = raised === null ? 0 : talks.leastFor(negotiation, raised);
             // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
             if ((0, settle_1.checkDeal)(deal, rules, put) !== null) {
-                return { would: 'never', terms: [] };
+                return said === 'asks'
+                    ? { would: 'asks' }
+                    : hidden.length > 0
+                        ? never(negotiation, computer, deal, put, least, hidden)
+                        : { would: 'never', terms: [] };
             }
-            const least = raised === null ? 0 : talks.leastFor(negotiation, raised), judged = (0, judge_1.judge)(game, deal, computer, least);
+            const judged = (0, judge_1.judge)(game, deal, computer, least);
             if (judged.answer === 'agreed') {
                 return said === 'refused'
                     ? { would: 'never', terms: [] }
-                    : { would: 'agreed' };
+                    : { would: said === 'asks' ? 'asks' : 'agreed' };
             }
             const counter = (0, counter_1.counterTo)(game, deal, computer, least, true);
             // Not one that the person couldn't agree to, such as a war on someone they haven't met.
@@ -154,7 +162,12 @@ const registerTable = (game, prefix, own, talks) => {
                 (0, settle_1.checkDeal)(counter, rules, new TableDeal_1.default(computer, negotiation, { deal: counter }, rules)) === null) {
                 return { would: 'instead', deal: counter };
             }
-            return whyNot(negotiation, computer, deal, least);
+            if (said === 'asks') {
+                return { would: 'asks' };
+            }
+            return hidden.length > 0
+                ? never(negotiation, computer, deal, put, least, hidden)
+                : whyNot(negotiation, computer, deal, least);
         }, isAsked);
     }, 
     // The computer player's answer to a deal the person put.
