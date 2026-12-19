@@ -43,7 +43,8 @@ const register = (game) => {
         const pays = (one) => [...deal.terms(one)]
             .reverse()
             .find((term) => term instanceof EachTurnTerm_1.default ||
-            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined && !(0, promises_1.couldKeep)(game, deal, one));
+            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined &&
+            !(0, promises_1.couldKeep)(game, deal, one, one === player));
         return giver === undefined
             ? null
             : { reason: 'could-not-keep', term: pays(giver) };

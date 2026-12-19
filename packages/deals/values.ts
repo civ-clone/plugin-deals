@@ -163,14 +163,19 @@ export const valueRules = (game: Game): TermValue[] => [
   rule('joint-research', JointResearchTerm, (term) => {
     const total =
         term.amount() * lengthOf(game, new Deal(term.from(), term.to(), term)),
-      back =
-        nextCost(game, term.from()) === null
+      own = nextCost(game, term.from()),
+      theirs = nextCost(game, term.to()),
+      back = own === null ? 0 : total * trustIn(game, term.from(), term.to()),
+      // The other catches up, by the part of an advance they get. To one who is ahead, that's as bad as losing as much
+      //  of an advance of their own, as it is with an advance (`ADVANCE_KEPT`).
+      caughtUp =
+        theirs === null
           ? 0
-          : total * trustIn(game, term.from(), term.to());
+          : total * ADVANCE_KEPT * Math.max(1, (own ?? 0) / theirs);
 
     return {
-      given: Math.round(total - back),
-      got: nextCost(game, term.to()) === null ? 0 : total,
+      given: Math.round(total - back + caughtUp),
+      got: theirs === null ? 0 : total,
     };
   }),
   rule('advance', AdvanceTerm, (term, deal) => {

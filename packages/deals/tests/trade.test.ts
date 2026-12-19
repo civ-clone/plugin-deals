@@ -182,7 +182,7 @@ describe('computer players', (): void => {
     expect(game.extension(agreements).entries()).eql([]);
   });
 
-  it('agree to research together, each putting in as much as the other can', async (): Promise<void> => {
+  it('agree to research together, each putting in as much as both can see through', async (): Promise<void> => {
     const put = async (...gold: number[]) => {
       const { game, players, purse } = setUp(gold, [[], []]);
 
@@ -204,11 +204,20 @@ describe('computer players', (): void => {
     };
 
     expect(await put(500, 500)).eql([
-      [0, JointResearchTerm, 4],
-      [1, JointResearchTerm, 4],
+      [0, JointResearchTerm, 3],
+      [1, JointResearchTerm, 3],
     ]);
-    // Too little behind it for either to count on.
-    expect(await put(500, 3)).equal(null);
+    // As much as the poorer has all the gold for, over 30 turns, whichever it is.
+    expect(await put(500, 60)).eql([
+      [0, JointResearchTerm, 2],
+      [1, JointResearchTerm, 2],
+    ]);
+    expect(await put(89, 500)).eql([
+      [0, JointResearchTerm, 2],
+      [1, JointResearchTerm, 2],
+    ]);
+    // Or not at all.
+    expect(await put(500, 29)).equal(null);
     expect(await put(0, 500)).equal(null);
   });
 

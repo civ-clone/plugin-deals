@@ -35,6 +35,7 @@ import { register as registerAgreements } from '@civ-clone/core-agreement/regist
 import { register as registerEachTurn } from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import { register as registerJointResearch } from '@civ-clone/base-deal-term-joint-research/registerRules';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import { register as registerGold } from '@civ-clone/base-deal-term-gold/registerRules';
 
 class Pottery extends Advance {}
@@ -399,13 +400,13 @@ describe('judge', (): void => {
     };
 
     it('is worth what the other puts in, less what it doubts it will get back of its own', (): void => {
-      const { game, person, computer, deal } = together([500, 500], 4, 4),
+      const { game, person, computer, deal } = together([500, 500], 3, 3),
         [theirs, own] = deal.terms();
 
       expect([
         termWorth(game, theirs, computer),
         termWorth(game, own, computer),
-      ]).eql([96, -24]);
+      ]).eql([72, -45]);
       expect(judge(game, deal, computer).answer).equal('agreed');
 
       // From someone who has broken an agreement, both are worse.
@@ -415,12 +416,12 @@ describe('judge', (): void => {
       expect([
         termWorth(game, theirs, computer),
         termWorth(game, own, computer),
-      ]).eql([48, -72]);
+      ]).eql([36, -81]);
       expect(judge(game, deal, computer).answer).equal('short');
     });
 
     it('is worth nothing to one with nothing left to research', (): void => {
-      const { game, computer, deal } = together([500, 500], 4, 4),
+      const { game, computer, deal } = together([500, 500], 3, 3),
         [theirs, own] = deal.terms(),
         research = game.playerResearch.getByPlayer(computer);
 
@@ -429,12 +430,12 @@ describe('judge', (): void => {
       expect([
         termWorth(game, theirs, computer),
         termWorth(game, own, computer),
-      ]).eql([0, -120]);
+      ]).eql([0, -117]);
     });
 
     it('is something it won’t pay for alone, and asks the other to put as much into', (): void => {
       const { game, computer, deal } = together([500, 500], 0, 3),
-        poor = together([2, 500], 0, 4);
+        poor = together([2, 500], 0, 3);
 
       expect(judge(game, deal, computer).answer).equal('short');
       expect(say(counterTo(game, deal, computer))).eql([
@@ -446,13 +447,53 @@ describe('judge', (): void => {
     });
 
     it('isn’t promised by one that couldn’t go on paying for it', (): void => {
-      const answers = [19, 20].map((gold) => {
-        const { game, computer, deal } = together([500, gold], 4, 4);
+      const answers = [89, 90].map((gold) => {
+        const { game, computer, deal } = together([500, gold], 3, 3);
 
         return judge(game, deal, computer).answer;
       });
 
       expect(answers).eql(['refused', 'agreed']);
+
+      // The other need only have enough for a few turns, as what they put in counts for no more than is behind it.
+      const { game, computer, deal } = together([80, 500], 3, 3);
+
+      expect(judge(game, deal, computer).answer).equal('agreed');
+    });
+
+    it('costs no less than an advance would, to a player far ahead', (): void => {
+      // What the person would have to pay for each, where what the computer knows makes its next cost six times as much.
+      const learnt = [Pottery, Bronze, Writing, Alphabet, Currency],
+        { game, person, computer } = setUp([5000, 5000], [[], learnt], true),
+        price = (term: Term): number => 0 - termWorth(game, term, computer);
+
+      game.advances.register(...learnt, Masonry);
+
+      const [most] = choicesOf(
+        computer,
+        person,
+        JointResearchTerm,
+        game.rules
+      ) as JointResearchTerm[];
+
+      expect(most.amount()).equal(3);
+      // 90 of an advance that costs 100, so nine tenths of its price, and what it doubts it would see again.
+      expect([
+        price(new AdvanceTerm(computer, person, Pottery)),
+        price(most),
+      ]).eql([180, 180]);
+      expect(
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            most,
+            new JointResearchTerm(person, computer, 3)
+          ),
+          computer
+        ).answer
+      ).equal('short');
     });
   });
 

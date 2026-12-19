@@ -19,9 +19,19 @@ export declare const isGoldPromised: (term: Term) => boolean;
 /**
  * Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed: so one
  *  that owes gold each turn isn't bought out of it. A deal on which it pays no gold changes nothing.
+ *
+ * `itself` is for a player asking about its own promises. Joint research it must have all the gold for now, as what it has
+ *  put in is lost unless it sees it through.
  */
 export declare const couldKeep: (
   game: Game,
   deal: Deal,
-  player: Player
+  player: Player,
+  itself?: boolean
 ) => boolean;
+/** The most `player` could put into research with `other` each turn out of the gold it has, and see it through. */
+export declare const seenThrough: (
+  game: Game,
+  player: Player,
+  other: Player
+) => number;

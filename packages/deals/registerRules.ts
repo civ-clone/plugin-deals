@@ -74,7 +74,9 @@ export const register = (game: Game): void => {
                   (one === player && term instanceof GoldTerm)
               ),
           giver = [player, otherOn(deal, player)].find(
-            (one) => pays(one) !== undefined && !couldKeep(game, deal, one)
+            (one) =>
+              pays(one) !== undefined &&
+              !couldKeep(game, deal, one, one === player)
           );
 
         return giver === undefined

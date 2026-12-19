@@ -17,6 +17,7 @@ const terms_1 = require("@civ-clone/core-deal/terms");
 const counter_1 = require("./counter");
 const judge_1 = require("./judge");
 const kinds_1 = require("./kinds");
+const promises_1 = require("./promises");
 const worth_1 = require("./worth");
 /** How many turns go by between one computer player's looks at what another has. */
 exports.EVERY = 10;
@@ -82,7 +83,7 @@ const dealBetween = (game, player, other) => {
     };
     for (const term of wantedFrom(game, player, other)) {
         if (term instanceof JointResearchTerm_1.default) {
-            const [own] = (0, terms_1.choicesOf)(player, other, JointResearchTerm_1.default, game.rules), amount = Math.min(term.amount(), (_a = own === null || own === void 0 ? void 0 : own.amount()) !== null && _a !== void 0 ? _a : 0), together = amount > 0
+            const [own] = (0, terms_1.choicesOf)(player, other, JointResearchTerm_1.default, game.rules), amount = Math.min(term.amount(), (_a = own === null || own === void 0 ? void 0 : own.amount()) !== null && _a !== void 0 ? _a : 0, (0, promises_1.seenThrough)(game, player, other), (0, promises_1.seenThrough)(game, other, player)), together = amount > 0
                 ? answerTo(new JointResearchTerm_1.default(other, player, amount), new JointResearchTerm_1.default(player, other, amount))
                 : null;
             if (together !== null && suits(game, together, player)) {

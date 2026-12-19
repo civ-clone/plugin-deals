@@ -107,12 +107,15 @@ const valueRules = (game) => [
     }),
     // Whoever puts it in gets it back as research with the rest, as far as the other can be counted on to see it through.
     rule('joint-research', JointResearchTerm_1.default, (term) => {
-        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term)), back = (0, research_1.nextCost)(game, term.from()) === null
+        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term)), own = (0, research_1.nextCost)(game, term.from()), theirs = (0, research_1.nextCost)(game, term.to()), back = own === null ? 0 : total * (0, worth_1.trustIn)(game, term.from(), term.to()), 
+        // The other catches up, by the part of an advance they get. To one who is ahead, that's as bad as losing as much
+        //  of an advance of their own, as it is with an advance (`ADVANCE_KEPT`).
+        caughtUp = theirs === null
             ? 0
-            : total * (0, worth_1.trustIn)(game, term.from(), term.to());
+            : total * exports.ADVANCE_KEPT * Math.max(1, (own !== null && own !== void 0 ? own : 0) / theirs);
         return {
-            given: Math.round(total - back),
-            got: (0, research_1.nextCost)(game, term.to()) === null ? 0 : total,
+            given: Math.round(total - back + caughtUp),
+            got: theirs === null ? 0 : total,
         };
     }),
     rule('advance', AdvanceTerm_1.default, (term, deal) => {

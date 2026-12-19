@@ -23,7 +23,9 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
 - **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see. It only
   pays for something given over time too: what is handed over now is paid for now, as a promise can be broken.
 - **Joint research** gives both players, at the end, research worth all the gold the two put in. To whoever puts some in,
-  it is worth that less what it expects back, and to the other, what it expects to see.
+  it is worth that less what it expects back, and to the other, what it expects to see. Putting some in also helps a rival
+  catch up, which counts against it as it does with an advance, and more the further ahead the player is. A computer
+  player puts in only what it already has all the gold for, as what it has paid is lost if it stops.
 - **An advance** is what it would cost to research, up to half less as more players know it. Each one on a deal counts
   towards what the next would cost, as if they were learnt one after another. Giving one away costs 0.6 of that, and no
   less than 0.3 of what the giver's own next advance would cost.
@@ -67,7 +69,7 @@ each turn, or an advance.
 
 Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
 its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold.
-Joint research is put with as much from each. A rule set has to say who trades (`MayTrade`).
+Joint research is put with as much from each, up to what both could see through. A rule set has to say who trades (`MayTrade`).
 
 ## Checking it in a game
 

@@ -14,6 +14,7 @@ import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo } from './counter';
 import { judge } from './judge';
 import { kindsIn } from './kinds';
+import { seenThrough } from './promises';
 import { termWorth } from './worth';
 
 /** How many turns go by between one computer player's looks at what another has. */
@@ -110,7 +111,9 @@ export const dealBetween = (
       const [own] = choicesOf(player, other, JointResearchTerm, game.rules),
         amount = Math.min(
           term.amount(),
-          (own as JointResearchTerm | undefined)?.amount() ?? 0
+          (own as JointResearchTerm | undefined)?.amount() ?? 0,
+          seenThrough(game, player, other),
+          seenThrough(game, other, player)
         ),
         together =
           amount > 0
