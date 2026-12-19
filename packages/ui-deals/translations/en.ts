@@ -74,7 +74,7 @@ i18next.addResources('en', 'default', {
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',
   'Deals.words.JointResearchTerm':
-    '{{count}} gold each turn towards research we both gain from',
+    '{{count}} gold each turn towards joint research',
   'Deals.words.MapsTerm': 'a map of the world',
   'Deals.words.PeaceTerm': 'peace',
   'Deals.words.UnitTerm': 'one of our units ({{unit}})',
