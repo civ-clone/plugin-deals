@@ -1,0 +1,212 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.putOn = exports.tableOf = exports.rowsOf = exports.rowOf = void 0;
+const settle_1 = require("@civ-clone/core-deal/settle");
+const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
+const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
+const OpenTerm_1 = __importDefault(require("@civ-clone/core-deal/OpenTerm"));
+const Player_1 = __importDefault(require("@civ-clone/core-player/Player"));
+const ProposeDeal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/ProposeDeal"));
+const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
+const TableDeal_1 = __importDefault(require("./TableDeal"));
+const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
+const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
+const Unit_1 = __importDefault(require("@civ-clone/core-unit/Unit"));
+const reply_1 = require("./reply");
+const terms_1 = require("@civ-clone/core-deal/terms");
+const kinds_1 = require("./kinds");
+// The most gold that can be put, so that no sum of it goes wrong.
+const MOST = 1e6;
+const nameOf = (value) => typeof value === 'function'
+    ? value.name
+    : value instanceof Player_1.default
+        ? value.civilization().constructor.name
+        : value instanceof Unit_1.default
+            ? value.sourceClass().name
+            : String(value), 
+// Which one of its kind it is, where there's more than one that reads the same.
+keyOf = (value) => {
+    var _a, _b;
+    return typeof value === 'function'
+        ? value.name
+        : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
+}, aboutOf = (term) => term
+    .keys()
+    .filter((key) => !['amount', 'from', 'id', 'to'].includes(String(key)))
+    .map((key) => [String(key), term[key]()]), amountOf = (term) => { var _a, _b, _c; return (_c = (_b = (_a = term).amount) === null || _b === void 0 ? void 0 : _b.call(_a)) !== null && _c !== void 0 ? _c : null; };
+/** `term` as `player` is told of it. */
+const rowOf = (term, player) => {
+    const from = term.isTreaty()
+        ? 'both'
+        : term.from() === player
+            ? 'own'
+            : 'other', about = aboutOf(term);
+    return {
+        id: [
+            term.constructor.name,
+            from,
+            ...about.map(([, value]) => keyOf(value)),
+        ].join(':'),
+        kind: term.constructor.name,
+        from,
+        about: Object.fromEntries(about.map(([key, value]) => [key, nameOf(value)])),
+        amount: amountOf(term),
+    };
+};
+exports.rowOf = rowOf;
+/** What is on `deal` as `player` is told of it: a treaty once, and nothing for what's still to be picked. */
+const rowsOf = (deal, player) => deal
+    .terms()
+    .filter((term) => !(term instanceof OpenTerm_1.default) &&
+    (!term.isTreaty() || term.from() === player))
+    .map((term) => (0, exports.rowOf)(term, player));
+exports.rowsOf = rowsOf;
+const dealOf = (step) => {
+    const proposal = step instanceof Resolution_1.default ? step.proposal() : step;
+    return proposal instanceof ProposeDeal_1.default ? proposal.deal() : null;
+}, isClosed = (deal) => deal !== null && !deal.terms().some((term) => term instanceof OpenTerm_1.default), 
+// The deal of the other player's that the steps answer.
+standingIn = (steps) => {
+    var _a;
+    const answer = steps.find((step) => step instanceof Resolution_1.default && step.proposal() instanceof ProposeDeal_1.default);
+    return (_a = answer === null || answer === void 0 ? void 0 : answer.proposal()) !== null && _a !== void 0 ? _a : null;
+}, 
+// Everything that could be put. Of the other player's, only what the player may ask for by what they know.
+offersOf = (game, player, other, blank, standing) => {
+    const offers = new Map(), add = (terms, most) => {
+        const row = (0, exports.rowOf)(terms[0], player);
+        if (!offers.has(row.id)) {
+            offers.set(row.id, { row: { ...row, most }, terms });
+        }
+    }, reason = (term) => {
+        var _a, _b;
+        return (_b = (_a = (0, settle_1.checkDeal)(new Deal_1.default(player, other, ...(term.isTreaty()
+            ? [term, new term.constructor(other, player)]
+            : [term])), game.rules, blank)) === null || _a === void 0 ? void 0 : _a.reason) !== null && _b !== void 0 ? _b : null;
+    };
+    (0, kinds_1.kindsIn)(game).forEach((kind) => {
+        (0, terms_1.choicesOf)(player, other, kind, game.rules)
+            .filter((term) => reason(term) === null)
+            .forEach((term) => add(term.isTreaty()
+            ? [term, new term.constructor(other, player)]
+            : [term], amountOf(term)));
+        game.rules
+            .process(TermAsked_1.default, other, player, kind)
+            .flat()
+            // A treaty is there already, from the player's own side. That one can't be given isn't said, only that it can't
+            //  be put.
+            .filter(({ term }) => !term.isTreaty() && reason(term) !== 'unavailable')
+            .forEach(({ term, most }) => add([term], most));
+    });
+    // What they have put themselves can be put back to them.
+    standing === null || standing === void 0 ? void 0 : standing.terms().filter((term) => !(term instanceof OpenTerm_1.default) && !term.isTreaty()).forEach((term) => add([term], null));
+    return offers;
+}, putOf = (deal, player, offers) => (0, exports.rowsOf)(deal, player)
+    .filter(({ id }) => offers.has(id))
+    .map(({ id, amount }) => (amount === null ? { id } : { id, amount })), 
+// The table the player's steps have, if they have one: theirs, and not put yet.
+openIn = (choices, player) => {
+    const steps = choices.map(({ step }) => step), blank = (0, reply_1.blankIn)(steps);
+    if (blank === null || blank.by() !== player) {
+        return null;
+    }
+    const negotiation = blank.negotiation(), other = negotiation.players().find((one) => one !== player);
+    return other === undefined || negotiation.terminated()
+        ? null
+        : { blank, negotiation, other, steps };
+};
+/**
+ * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
+ *  nothing of the other player that `player` doesn't know: neither what they have, nor what they would make of it.
+ */
+const tableOf = (game, player, choices) => {
+    var _a;
+    const open = openIn(choices, player);
+    if (open === null) {
+        return null;
+    }
+    const { blank, negotiation, other, steps } = open, proposal = standingIn(steps), standing = (_a = proposal === null || proposal === void 0 ? void 0 : proposal.deal()) !== null && _a !== void 0 ? _a : null, offers = offersOf(game, player, other, blank, standing), rows = [...offers.values()].map(({ row }) => row), idOf = (matches) => { var _a, _b; return (_b = (_a = choices.find(({ step }) => matches(step))) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : null; }, 
+    // The last deal the player put, if it was refused.
+    refused = [...negotiation.interactions()]
+        .reverse()
+        .find((action) => action instanceof TableDeal_1.default && action.by() === player), start = isClosed(standing)
+        ? standing
+        : refused !== undefined &&
+            negotiation
+                .interactions()
+                .some((action) => action instanceof Decline_1.default && action.proposal() === refused)
+            ? refused.deal()
+            : null, isOnTable = (deal) => isClosed(deal) &&
+        deal.terms().every((term) => offers.has((0, exports.rowOf)(term, player).id));
+    return {
+        own: rows.filter(({ from }) => from === 'own'),
+        other: rows.filter(({ from }) => from === 'other'),
+        both: rows.filter(({ from }) => from === 'both'),
+        start: start === null ? [] : putOf(start, player, offers),
+        standing: proposal === null
+            ? null
+            : {
+                accept: idOf((step) => step instanceof Accept_1.default),
+                decline: idOf((step) => step instanceof Decline_1.default),
+            },
+        leave: idOf((step) => step instanceof Terminate_1.default),
+        others: choices
+            .filter(({ step }) => step !== blank &&
+            !(step instanceof Resolution_1.default) &&
+            !(step instanceof Terminate_1.default) &&
+            !isOnTable(dealOf(step)))
+            .map(({ id }) => id),
+    };
+};
+exports.tableOf = tableOf;
+/**
+ * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
+ *  as `player` may know. What a page sends is only ever taken as ids of what it could put, and whole amounts.
+ */
+const putOn = (game, player, choices, put) => {
+    var _a, _b;
+    const open = openIn(choices, player);
+    if (open === null || !Array.isArray(put)) {
+        return { failure: 'gone', id: null };
+    }
+    if (put.length === 0) {
+        return { failure: 'empty', id: null };
+    }
+    const { blank, other, steps } = open, offers = offersOf(game, player, other, blank, (_b = (_a = standingIn(steps)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null), terms = [], seen = new Set();
+    for (const entry of put) {
+        const id = String(entry === null || entry === void 0 ? void 0 : entry.id), offer = offers.get(id);
+        if (offer === undefined) {
+            return { failure: 'gone', id };
+        }
+        if (seen.has(id)) {
+            return { failure: 'repeated', id };
+        }
+        seen.add(id);
+        if (offer.row.amount === null) {
+            terms.push(...offer.terms);
+            continue;
+        }
+        const { amount } = entry, [term] = offer.terms;
+        if (!Number.isInteger(amount) || amount < 1 || amount > MOST) {
+            return { failure: 'invalid', id };
+        }
+        terms.push(new term.constructor(term.from(), term.to(), ...aboutOf(term).map(([, value]) => value), amount));
+    }
+    const reply = (0, reply_1.replyWith)(new Deal_1.default(player, other, ...terms), steps, game.rules);
+    if ('reason' in reply) {
+        return {
+            failure: reply.reason,
+            id: reply.term === null ? null : (0, exports.rowOf)(reply.term, player).id,
+        };
+    }
+    const answer = choices.find(({ step }) => step === reply);
+    return answer === undefined
+        ? { failure: 'gone', id: null }
+        : { answer: answer.id };
+};
+exports.putOn = putOn;
+//# sourceMappingURL=rows.js.map

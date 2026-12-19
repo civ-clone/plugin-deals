@@ -1,0 +1,377 @@
+import { DealFailureReason, checkDeal } from '@civ-clone/core-deal/settle';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import Deal from '@civ-clone/core-deal/Deal';
+import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
+import Game from '@civ-clone/core-game/Game';
+import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import OpenTerm from '@civ-clone/core-deal/OpenTerm';
+import Player from '@civ-clone/core-player/Player';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
+import TableDeal from './TableDeal';
+import Term from '@civ-clone/core-deal/Term';
+import TermAsked from './Rules/TermAsked';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
+import Unit from '@civ-clone/core-unit/Unit';
+import { blankIn, replyWith } from './reply';
+import { choicesOf } from '@civ-clone/core-deal/terms';
+import { kindsIn } from './kinds';
+
+/** A step the player may take, by the id their page answers with. */
+export type Choice = { id: string; step: IAction };
+
+/** Something on a deal, or that could be: plain data, for a page to word. */
+export type Row = {
+  // The same for the same thing whenever it's asked, so a page can put one it was given before.
+  id: string;
+  kind: string;
+  from: 'both' | 'other' | 'own';
+  // What it is, by the term's own keys: `{ advance: 'Bronze' }`, all by class name.
+  about: { [key: string]: string };
+  // How much, where it's an amount.
+  amount: number | null;
+};
+
+/** One that can be put: with the most there is, where it's an amount and the player knows. */
+export type RowOffered = Row & { most: number | null };
+
+/** What is put: rows by their ids, with how much of those that are amounts. */
+export type Put = { id: string; amount?: number };
+
+export type TableData = {
+  own: RowOffered[];
+  other: RowOffered[];
+  both: RowOffered[];
+  // What the table starts with on it.
+  start: Put[];
+  // The answers to a deal of the other player's that this one would be in place of, if there is one.
+  standing: { accept: string | null; decline: string | null } | null;
+  // The answer that ends the talks, if they can be.
+  leave: string | null;
+  // What else could be said that no deal on the table would come to.
+  others: string[];
+};
+
+export type PutFailure = {
+  failure: DealFailureReason | 'empty' | 'gone';
+  // The row it's about.
+  id: string | null;
+};
+
+// The most gold that can be put, so that no sum of it goes wrong.
+const MOST = 1e6;
+
+const nameOf = (value: unknown): string =>
+    typeof value === 'function'
+      ? value.name
+      : value instanceof Player
+      ? value.civilization().constructor.name
+      : value instanceof Unit
+      ? value.sourceClass().name
+      : String(value),
+  // Which one of its kind it is, where there's more than one that reads the same.
+  keyOf = (value: unknown): string =>
+    typeof value === 'function'
+      ? value.name
+      : (value as { id?: () => string } | null)?.id?.() ?? String(value),
+  aboutOf = (term: Term): [string, unknown][] =>
+    term
+      .keys()
+      .filter((key) => !['amount', 'from', 'id', 'to'].includes(String(key)))
+      .map((key) => [String(key), (term as any)[key]()]),
+  amountOf = (term: Term): number | null => (term as any).amount?.() ?? null;
+
+/** `term` as `player` is told of it. */
+export const rowOf = (term: Term, player: Player): Row => {
+  const from = term.isTreaty()
+      ? 'both'
+      : term.from() === player
+      ? 'own'
+      : 'other',
+    about = aboutOf(term);
+
+  return {
+    id: [
+      term.constructor.name,
+      from,
+      ...about.map(([, value]) => keyOf(value)),
+    ].join(':'),
+    kind: term.constructor.name,
+    from,
+    about: Object.fromEntries(
+      about.map(([key, value]) => [key, nameOf(value)])
+    ),
+    amount: amountOf(term),
+  };
+};
+
+/** What is on `deal` as `player` is told of it: a treaty once, and nothing for what's still to be picked. */
+export const rowsOf = (deal: Deal, player: Player): Row[] =>
+  deal
+    .terms()
+    .filter(
+      (term) =>
+        !(term instanceof OpenTerm) &&
+        (!term.isTreaty() || term.from() === player)
+    )
+    .map((term) => rowOf(term, player));
+
+type Offer = { row: RowOffered; terms: Term[] };
+
+const dealOf = (step: IAction): Deal | null => {
+    const proposal = step instanceof Resolution ? step.proposal() : step;
+
+    return proposal instanceof ProposeDeal ? proposal.deal() : null;
+  },
+  isClosed = (deal: Deal | null): deal is Deal =>
+    deal !== null && !deal.terms().some((term) => term instanceof OpenTerm),
+  // The deal of the other player's that the steps answer.
+  standingIn = (steps: IAction[]): ProposeDeal | null => {
+    const answer = steps.find(
+      (step): step is Resolution =>
+        step instanceof Resolution && step.proposal() instanceof ProposeDeal
+    );
+
+    return (answer?.proposal() as ProposeDeal | undefined) ?? null;
+  },
+  // Everything that could be put. Of the other player's, only what the player may ask for by what they know.
+  offersOf = (
+    game: Game,
+    player: Player,
+    other: Player,
+    blank: TableDeal,
+    standing: Deal | null
+  ): Map<string, Offer> => {
+    const offers = new Map<string, Offer>(),
+      add = (terms: Term[], most: number | null): void => {
+        const row = rowOf(terms[0], player);
+
+        if (!offers.has(row.id)) {
+          offers.set(row.id, { row: { ...row, most }, terms });
+        }
+      },
+      reason = (term: Term): string | null =>
+        checkDeal(
+          new Deal(
+            player,
+            other,
+            ...(term.isTreaty()
+              ? [term, new (term.constructor as any)(other, player)]
+              : [term])
+          ),
+          game.rules,
+          blank
+        )?.reason ?? null;
+
+    kindsIn(game).forEach((kind) => {
+      choicesOf(player, other, kind, game.rules)
+        .filter((term) => reason(term) === null)
+        .forEach((term) =>
+          add(
+            term.isTreaty()
+              ? [term, new (term.constructor as any)(other, player)]
+              : [term],
+            amountOf(term)
+          )
+        );
+      game.rules
+        .process(TermAsked, other, player, kind)
+        .flat()
+        // A treaty is there already, from the player's own side. That one can't be given isn't said, only that it can't
+        //  be put.
+        .filter(
+          ({ term }) => !term.isTreaty() && reason(term) !== 'unavailable'
+        )
+        .forEach(({ term, most }) => add([term], most));
+    });
+
+    // What they have put themselves can be put back to them.
+    standing
+      ?.terms()
+      .filter((term) => !(term instanceof OpenTerm) && !term.isTreaty())
+      .forEach((term) => add([term], null));
+
+    return offers;
+  },
+  putOf = (deal: Deal, player: Player, offers: Map<string, Offer>): Put[] =>
+    rowsOf(deal, player)
+      .filter(({ id }) => offers.has(id))
+      .map(({ id, amount }) => (amount === null ? { id } : { id, amount })),
+  // The table the player's steps have, if they have one: theirs, and not put yet.
+  openIn = (
+    choices: Choice[],
+    player: Player
+  ): {
+    blank: TableDeal;
+    negotiation: Negotiation;
+    other: Player;
+    steps: IAction[];
+  } | null => {
+    const steps = choices.map(({ step }) => step),
+      blank = blankIn(steps);
+
+    if (blank === null || blank.by() !== player) {
+      return null;
+    }
+
+    const negotiation = blank.negotiation() as Negotiation,
+      other = negotiation.players().find((one) => one !== player);
+
+    return other === undefined || negotiation.terminated()
+      ? null
+      : { blank, negotiation, other, steps };
+  };
+
+/**
+ * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
+ *  nothing of the other player that `player` doesn't know: neither what they have, nor what they would make of it.
+ */
+export const tableOf = (
+  game: Game,
+  player: Player,
+  choices: Choice[]
+): TableData | null => {
+  const open = openIn(choices, player);
+
+  if (open === null) {
+    return null;
+  }
+
+  const { blank, negotiation, other, steps } = open,
+    proposal = standingIn(steps),
+    standing = proposal?.deal() ?? null,
+    offers = offersOf(game, player, other, blank, standing),
+    rows = [...offers.values()].map(({ row }) => row),
+    idOf = (matches: (step: IAction) => boolean): string | null =>
+      choices.find(({ step }) => matches(step))?.id ?? null,
+    // The last deal the player put, if it was refused.
+    refused = [...negotiation.interactions()]
+      .reverse()
+      .find(
+        (action): action is TableDeal =>
+          action instanceof TableDeal && action.by() === player
+      ),
+    start = isClosed(standing)
+      ? standing
+      : refused !== undefined &&
+        negotiation
+          .interactions()
+          .some(
+            (action) =>
+              action instanceof Decline && action.proposal() === refused
+          )
+      ? refused.deal()
+      : null,
+    isOnTable = (deal: Deal | null): boolean =>
+      isClosed(deal) &&
+      deal.terms().every((term) => offers.has(rowOf(term, player).id));
+
+  return {
+    own: rows.filter(({ from }) => from === 'own'),
+    other: rows.filter(({ from }) => from === 'other'),
+    both: rows.filter(({ from }) => from === 'both'),
+    start: start === null ? [] : putOf(start, player, offers),
+    standing:
+      proposal === null
+        ? null
+        : {
+            accept: idOf((step) => step instanceof Accept),
+            decline: idOf((step) => step instanceof Decline),
+          },
+    leave: idOf((step) => step instanceof Terminate),
+    others: choices
+      .filter(
+        ({ step }) =>
+          step !== blank &&
+          !(step instanceof Resolution) &&
+          !(step instanceof Terminate) &&
+          !isOnTable(dealOf(step))
+      )
+      .map(({ id }) => id),
+  };
+};
+
+/**
+ * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
+ *  as `player` may know. What a page sends is only ever taken as ids of what it could put, and whole amounts.
+ */
+export const putOn = (
+  game: Game,
+  player: Player,
+  choices: Choice[],
+  put: unknown
+): PutFailure | { answer: string } => {
+  const open = openIn(choices, player);
+
+  if (open === null || !Array.isArray(put)) {
+    return { failure: 'gone', id: null };
+  }
+
+  if (put.length === 0) {
+    return { failure: 'empty', id: null };
+  }
+
+  const { blank, other, steps } = open,
+    offers = offersOf(
+      game,
+      player,
+      other,
+      blank,
+      standingIn(steps)?.deal() ?? null
+    ),
+    terms: Term[] = [],
+    seen = new Set<string>();
+
+  for (const entry of put as Put[]) {
+    const id = String(entry?.id),
+      offer = offers.get(id);
+
+    if (offer === undefined) {
+      return { failure: 'gone', id };
+    }
+
+    if (seen.has(id)) {
+      return { failure: 'repeated', id };
+    }
+
+    seen.add(id);
+
+    if (offer.row.amount === null) {
+      terms.push(...offer.terms);
+
+      continue;
+    }
+
+    const { amount } = entry,
+      [term] = offer.terms;
+
+    if (!Number.isInteger(amount) || amount! < 1 || amount! > MOST) {
+      return { failure: 'invalid', id };
+    }
+
+    terms.push(
+      new (term.constructor as any)(
+        term.from(),
+        term.to(),
+        ...aboutOf(term).map(([, value]) => value),
+        amount
+      )
+    );
+  }
+
+  const reply = replyWith(new Deal(player, other, ...terms), steps, game.rules);
+
+  if ('reason' in reply) {
+    return {
+      failure: reply.reason,
+      id: reply.term === null ? null : rowOf(reply.term, player).id,
+    };
+  }
+
+  const answer = choices.find(({ step }) => step === reply);
+
+  return answer === undefined
+    ? { failure: 'gone', id: null }
+    : { answer: answer.id };
+};

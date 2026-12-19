@@ -39,4 +39,5 @@ Object.defineProperty(exports, "dealBetween", { enumerable: true, get: function 
 Object.defineProperty(exports, "lookForDeals", { enumerable: true, get: function () { return trade_1.lookForDeals; } });
 var kinds_1 = require("./kinds");
 Object.defineProperty(exports, "kindsIn", { enumerable: true, get: function () { return kinds_1.kindsIn; } });
+__exportStar(require("./rows"), exports);
 //# sourceMappingURL=index.js.map

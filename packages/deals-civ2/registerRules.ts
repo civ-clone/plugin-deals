@@ -66,6 +66,7 @@ import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
+import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
 import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TrustIn from '@civ-clone/deals/Rules/TrustIn';
@@ -76,6 +77,7 @@ import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ2-diplomacy/lib/dependenciesOf';
 import { goldAttitudeValue } from '@civ-clone/civ2-diplomacy/lib/formulas';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import priced from './price';
 import { senateBlocks } from '@civ-clone/civ2-diplomacy/lib/senate';
 import { worthOf } from '@civ-clone/deals/worth';
@@ -258,6 +260,20 @@ export const register = (game: Game): void => {
               !atWar(dependencies, from, player)
           )
           .map((player) => new WarTerm(from, to, player))
+      )
+    ),
+
+    // A war is asked for as the talks' menu has it: against anyone both have met that it isn't fighting already.
+    new TermAsked(
+      `${PREFIX}:term/asked/war`,
+      new Criterion(
+        (from: Player, to: Player, kind: unknown): boolean => kind === WarTerm
+      ) as any,
+      new Effect((from: Player, to: Player): Asked[] =>
+        choicesOf(from, to, WarTerm, rules).map((term) => ({
+          term,
+          most: null,
+        }))
       )
     ),
 

@@ -1,0 +1,28 @@
+import type { Interactions } from '@civ-clone/ui-protocol/types';
+import { GameScope } from '@civ-clone/ui-platform/lib/registry';
+import type { Row } from '@civ-clone/deals/rows';
+import TableWindow from './TableWindow';
+import { dealWords } from './words';
+import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
+import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
+import { t } from 'i18next';
+
+/** The table in the talks: its window, and what a deal put on it says. */
+export default (scope: GameScope): void => {
+  registerTalksChoice(scope, 'TableDeal', {
+    open: (context) => new TableWindow(context),
+    // Where the player leads the talks, the table is the talks. What the other raises is shown as they say it, unless
+    //  it's a deal put back to the player's own.
+    opensFirst: ({ choices, negotiation }) =>
+      choices.some(({ value }) => (value as Interactions)._ === 'Terminate') ||
+      (negotiation?.interactions ?? []).at(-1)?._ === 'TableDeal',
+  });
+  registerInteractionWords(scope, 'TableDeal', (interaction, own) => {
+    const rows = (interaction as unknown as { rows: Row[] | null }).rows;
+
+    // The step itself, with nothing on it yet.
+    return rows === null || rows === undefined
+      ? t(own ? 'Deals.negotiate' : 'Deals.title-plain')
+      : dealWords(rows);
+  });
+};

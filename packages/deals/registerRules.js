@@ -22,6 +22,7 @@ const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const trade_1 = require("./trade");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const worth_1 = require("./worth");
+const asked_1 = __importDefault(require("./asked"));
 const values_1 = __importDefault(require("./values"));
 /** What part of a promise over time a player expects to be kept by one who has broken none. */
 exports.TRUSTED = 0.8;
@@ -32,7 +33,7 @@ exports.MARGIN = 0.1;
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 const register = (game) => {
     game.classes.register(TableDeal_1.default);
-    game.rules.register(...(0, values_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
+    game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
         exports.TRUST_LEFT ** game.extension(BrokenAgreement_1.brokenAgreements).brokenBy(other).length)), new DealMargin_1.default('deals:margin/default', new Effect_1.default(() => exports.MARGIN)), 
     // Neither what it couldn't keep itself, nor what it can see the other couldn't.
     new DealRefused_1.default('deals:refused/could-not-keep', new Effect_1.default((deal, player) => {

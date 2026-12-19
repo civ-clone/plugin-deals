@@ -5,6 +5,8 @@ import {
   makeAgreement,
 } from '@civ-clone/core-agreement/agreeing';
 import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
+import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import { putOn, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
@@ -180,6 +182,10 @@ const setUp = ({
       game.playerResearch.getByPlayer(player).completed(AdvanceType),
   };
 };
+
+class Greek extends Civilization {}
+class English extends Civilization {}
+class Zulu extends Civilization {}
 
 const thirdsOf = new WeakMap<Player, Player>(),
   thirdOf = (person: Player): Player => thirdsOf.get(person)!;
@@ -1217,12 +1223,202 @@ describe('what a deal on the table does besides', (): void => {
   });
 });
 
+describe('what the person is told of the table', (): void => {
+  // Everyone as a page names them.
+  const named = (
+    options: Parameters<typeof setUp>[0] = {}
+  ): ReturnType<typeof setUp> => {
+    const set = setUp(options);
+
+    [Greek, English, Zulu].forEach((Type, index) =>
+      set.game.players.entries()[index].setCivilization(new Type())
+    );
+
+    return set;
+  };
+
+  const choicesIn = (negotiation: Negotiation) =>
+      negotiation
+        .nextSteps()
+        .map((step, index) => ({ id: `choice-${index}`, step })),
+    ids = (rows: { id: string }[]): string[] => rows.map(({ id }) => id).sort();
+
+  it('is what they could give, and only what they know they may ask for', async (): Promise<void> => {
+    const set = named({
+        gold: [500, 737, 0],
+        known: [[Writing], [Bronze], []],
+      }),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer),
+      choices = choicesIn(negotiation),
+      table = tableOf(game, person, choices)!;
+
+    expect(ids(table.own)).eql([
+      'AdvanceTerm:own:Writing',
+      'GoldEachTurnTerm:own',
+      'GoldTerm:own',
+      `WarTerm:own:${set.third.id()}`,
+    ]);
+    expect(table.own.find(({ kind }) => kind === 'GoldTerm')!.most).equal(500);
+    // Neither how much it has, nor what it knows.
+    expect(JSON.stringify(table)).not.match(/737|Bronze/);
+    expect(ids(table.other)).eql([
+      'GoldEachTurnTerm:other',
+      'GoldTerm:other',
+      'MapsTerm:other',
+      `WarTerm:other:${set.third.id()}`,
+    ]);
+    expect(table.other.map(({ most }) => most)).eql([null, null, null, null]);
+    expect(ids(table.both)).eql(['AllianceTerm:both']);
+    expect([table.start, table.standing]).eql([[], null]);
+    expect(
+      choices.find(({ id }) => id === table.leave)!.step instanceof Terminate
+    ).equal(true);
+    // What's on the menu that no deal comes to, and nothing that one does.
+    expect(
+      table.others
+        .map(
+          (id) =>
+            choices.find((choice) => choice.id === id)!.step.constructor.name
+        )
+        .filter((name) => ['JoinWar', 'ProposeAlliance'].includes(name))
+    ).eql([]);
+  });
+
+  it('with an embassy, is what it has', async (): Promise<void> => {
+    const set = named({ gold: [500, 737, 0], known: [[], [Bronze], []] }),
+      { game, person, computer } = set;
+
+    game.rules.register(
+      new HasEmbassy(
+        new Effect(
+          (player: Player, other: Player): boolean =>
+            player === person && other === computer
+        )
+      )
+    );
+
+    const table = tableOf(
+      game,
+      person,
+      choicesIn(await open(set, person, computer))
+    )!;
+
+    expect(table.other.find(({ kind }) => kind === 'GoldTerm')!.most).equal(
+      737
+    );
+    expect(ids(table.other)).include('AdvanceTerm:other:Bronze');
+  });
+
+  it('puts what is chosen, and takes nothing a page makes up', async (): Promise<void> => {
+    const set = named({ gold: [500, 737, 0], known: [[], [Bronze], []] }),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer),
+      choices = choicesIn(negotiation),
+      putting = (put: unknown, by: Player = person) =>
+        putOn(game, by, choices, put);
+
+    expect(putting([{ id: 'GoldTerm:own', amount: 501 }])).eql({
+      failure: 'invalid',
+      id: 'GoldTerm:own',
+    });
+    [0, -5, 1.5, NaN, Infinity, 1e9, '5', null, undefined].forEach((amount) =>
+      expect(putting([{ id: 'GoldTerm:other', amount }])).eql({
+        failure: 'invalid',
+        id: 'GoldTerm:other',
+      })
+    );
+    expect(putting([{ id: 'AdvanceTerm:other:Bronze' }])).eql({
+      failure: 'gone',
+      id: 'AdvanceTerm:other:Bronze',
+    });
+    expect(
+      putting([
+        { id: 'GoldTerm:own', amount: 5 },
+        { id: 'GoldTerm:own', amount: 6 },
+      ])
+    ).eql({ failure: 'repeated', id: 'GoldTerm:own' });
+    expect(putting([])).eql({ failure: 'empty', id: null });
+    [null, 'x', {}, [null]].forEach((put) =>
+      expect((putting(put) as any).failure).equal('gone')
+    );
+    // Nor for anyone but the player asked.
+    expect(putting([{ id: 'GoldTerm:own', amount: 5 }], computer)).eql({
+      failure: 'gone',
+      id: null,
+    });
+
+    // More than it has is put all the same, as the player can't know, and asked for with nothing given.
+    const { answer } = putting([{ id: 'GoldTerm:other', amount: 900 }]) as {
+        answer: string;
+      },
+      { step } = choices.find(({ id }) => id === answer)!;
+
+    expect(terms(step)).eql(['GoldTerm 900 asked']);
+    expect((step as TableDeal).manner()).equal('request');
+  });
+
+  it('starts with what was refused, then with what it puts back', async (): Promise<void> => {
+    const set = named({ known: [[], [Bronze], []] }),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer);
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 10),
+      new AdvanceTerm(computer, person, Bronze)
+    );
+    await say(negotiation, only(negotiation));
+    await say(negotiation, only(negotiation));
+
+    const choices = choicesIn(negotiation),
+      table = tableOf(game, person, choices)!;
+
+    expect(table.start).eql([
+      { id: 'AdvanceTerm:other:Bronze' },
+      { id: 'GoldTerm:own', amount: 75 },
+    ]);
+    expect(
+      [table.standing!.accept, table.standing!.decline].map((answer) =>
+        names([choices.find(({ id }) => id === answer)!.step])
+      )
+    ).eql([['Accept TableDeal'], ['Decline TableDeal']]);
+    // Put back unchanged, it's agreed to.
+    expect(putOn(game, person, choices, table.start)).eql({
+      answer: table.standing!.accept,
+    });
+
+    await say(negotiation, negotiation.nextSteps()[0]);
+    expect(tableOf(game, person, choicesIn(negotiation))!.start).eql([
+      { id: 'GoldTerm:own', amount: 10 },
+    ]);
+  });
+
+  it('is nothing once the deal has been put', async (): Promise<void> => {
+    const set = named(),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer),
+      choices = choicesIn(negotiation);
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 5)
+    );
+    expect(tableOf(game, person, choices)).equal(null);
+    expect(
+      putOn(game, person, choices, [{ id: 'GoldTerm:own', amount: 6 }])
+    ).eql({ failure: 'gone', id: null });
+  });
+});
+
 describe('a saved game', (): void => {
   it('keeps what was put on the table', async (): Promise<void> => {
-    class Greek extends Civilization {}
-    class English extends Civilization {}
-    class Zulu extends Civilization {}
-
     const set = setUp({ known: [[], [], []] }),
       { game, person, computer } = set,
       negotiation = await open(set, person, computer),

@@ -53,7 +53,8 @@ const replyWith = (deal, steps, ruleRegistry) => {
             ['repeated', 'treaty'].includes(own.reason))) {
         return own;
     }
-    blank.put(deal);
+    // With nothing given for it, it's a request.
+    blank.put(deal, deal.terms(deal.by()).length === 0 ? 'request' : 'offer');
     return blank;
 };
 exports.replyWith = replyWith;
