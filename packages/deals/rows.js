@@ -102,9 +102,9 @@ offersOf = (game, player, other, blank, standing) => {
         game.rules
             .process(TermAsked_1.default, other, player, kind)
             .flat()
-            // A treaty is there already, from the player's own side. That one can't be given isn't said, only that it can't
-            //  be put.
-            .filter(({ term }) => !term.isTreaty() && reason(term) !== 'unavailable')
+            // A treaty is there already, from the player's own side. That the other can't give something isn't said: they
+            //  refuse it.
+            .filter(({ term }) => !term.isTreaty())
             .forEach(({ term, most }) => add([term], most));
     });
     // What they have put themselves can be put back to them.
@@ -191,7 +191,7 @@ const putOn = (game, player, choices, put) => {
     }
     const { blank, other, steps } = open, offers = offersOf(game, player, other, blank, (_b = (_a = standingIn(steps)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null), terms = [], seen = new Set();
     for (const entry of put) {
-        const id = String(entry === null || entry === void 0 ? void 0 : entry.id), offer = offers.get(id);
+        const id = typeof (entry === null || entry === void 0 ? void 0 : entry.id) === 'string' ? entry.id : '', offer = offers.get(id);
         if (offer === undefined) {
             return { failure: 'gone', id };
         }

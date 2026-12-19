@@ -13,6 +13,8 @@ export declare const mayTrade: (
   player: Player,
   other: Player
 ) => boolean;
+/** What gold `player` has. */
+export declare const goldOf: (game: Game, player: Player) => number;
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance

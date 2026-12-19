@@ -31,6 +31,7 @@ i18next.addResources('en', 'default', {
   'Deals.put': 'Propose this deal',
   'Deals.accept': 'Accept this deal',
 
+  'Deals.failure.amount': 'Give a whole amount, no more than there is.',
   'Deals.failure.empty': 'There is nothing on the table.',
   'Deals.failure.gone':
     'That can’t be put any more. Close the table and try again.',
@@ -49,6 +50,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.AdvanceTerm': '{{advance}}',
   'Deals.name.AllianceTerm': 'An alliance',
   'Deals.name.CeasefireTerm': 'A cease-fire',
+  'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
   'Deals.name.GoldEachTurnTerm': 'Gold each turn',
   'Deals.name.GoldTerm': 'Gold',
   'Deals.name.MapsTerm': 'World map',
@@ -60,13 +62,16 @@ i18next.addResources('en', 'default', {
   'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
   'Deals.words.AllianceTerm': 'an alliance',
   'Deals.words.CeasefireTerm': 'a cease-fire',
+  'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',
   'Deals.words.MapsTerm': 'a map of the world',
   'Deals.words.PeaceTerm': 'peace',
   'Deals.words.UnitTerm': 'one of our units ({{unit}})',
+  'Deals.words.UnitTerm-asked': 'one of your units ({{unit}})',
   'Deals.words.WarTerm': 'war on the {{against}}',
   'Deals.words.WithdrawalTerm': 'the withdrawal of our troops',
+  'Deals.words.WithdrawalTerm-asked': 'the withdrawal of your troops',
 
   'Deals.and': '{{all}} and {{last}}',
   'Deals.say.given': 'We offer you {{given}}.',

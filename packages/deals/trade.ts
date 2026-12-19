@@ -35,25 +35,27 @@ export const mayTrade = (
   return answers.length > 0 && answers.every((answer) => answer);
 };
 
-const goldOf = (game: Game, player: Player): number =>
-    game.playerTreasuries
-      .getByPlayer(player)
-      .find((treasury) => treasury.yield() === Gold)
-      ?.value() ?? 0,
-  // What it would most like, of all that `other` could give it. Gold is only ever the price.
-  wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
-    kindsIn(game)
-      .filter((kind) => kind !== GoldTerm && kind !== GoldEachTurnTerm)
-      .flatMap((kind) => choicesOf(other, player, kind, game.rules))
-      .filter((term) => !term.isTreaty())
-      .map((term): [Term, number] => [term, termWorth(game, term, player)])
-      // Nor what its owner would want more for than it is worth, such as a unit.
-      .filter(
-        ([term, worth]) => worth > 0 && worth > 0 - termWorth(game, term, other)
-      )
-      .sort(([, worth], [, next]) => next - worth)
-      .slice(0, ASKED_FOR)
-      .map(([term]) => term);
+/** What gold `player` has. */
+export const goldOf = (game: Game, player: Player): number =>
+  game.playerTreasuries
+    .getByPlayer(player)
+    .find((treasury) => treasury.yield() === Gold)
+    ?.value() ?? 0;
+
+// What it would most like, of all that `other` could give it. Gold is only ever the price.
+const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
+  kindsIn(game)
+    .filter((kind) => kind !== GoldTerm && kind !== GoldEachTurnTerm)
+    .flatMap((kind) => choicesOf(other, player, kind, game.rules))
+    .filter((term) => !term.isTreaty())
+    .map((term): [Term, number] => [term, termWorth(game, term, player)])
+    // Nor what its owner would want more for than it is worth, such as a unit.
+    .filter(
+      ([term, worth]) => worth > 0 && worth > 0 - termWorth(game, term, other)
+    )
+    .sort(([, worth], [, next]) => next - worth)
+    .slice(0, ASKED_FOR)
+    .map(([term]) => term);
 
 /** Whether `player` would make `deal`, and can spare what gold they would give for it. */
 const suits = (game: Game, deal: Deal, player: Player): boolean =>

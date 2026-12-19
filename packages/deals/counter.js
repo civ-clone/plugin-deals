@@ -15,6 +15,20 @@ const terms_1 = require("@civ-clone/core-deal/terms");
 /** What a price is rounded up to, where whoever pays it has that much. */
 const ROUNDED_TO = 5;
 const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
+/** `terms` with no gold but the difference, where both pay some. */
+const netted = (terms, player, other) => {
+    const gold = terms.filter((term) => term instanceof GoldTerm_1.default), paid = gold.reduce((total, term) => total + (term.from() === player ? term.amount() : 0 - term.amount()), 0);
+    return gold.every((term) => term.from() === gold[0].from())
+        ? terms
+        : [
+            ...terms.filter((term) => !(term instanceof GoldTerm_1.default)),
+            ...(paid > 0
+                ? [new GoldTerm_1.default(player, other, paid)]
+                : paid < 0
+                    ? [new GoldTerm_1.default(other, player, 0 - paid)]
+                    : []),
+        ];
+};
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
@@ -41,17 +55,24 @@ const counterTo = (game, deal, player, least = 0) => {
     // Nobody is asked for something for nothing, unless `player` had asked for it already.
     isFair = (made) => least > 0 || made.some((term) => term.from() === player), 
     // Put by `player`, so what they give comes first.
-    make = (...made) => new Deal_1.default(player, other, ...made), takes = (made) => {
-        const put = make(...made);
-        return (isFair(made) &&
+    make = (...made) => new Deal_1.default(player, other, ...made), 
+    // `made` as they would put it, or `null` where they wouldn't. Gold goes one way: both paying is the difference.
+    offer = (made) => {
+        const put = make(...netted(made, player, other));
+        return isFair(put.terms()) &&
             (0, judge_1.judge)(game, put, player, least).answer === 'agreed' &&
-            (0, settle_1.checkDeal)(put, game.rules) === null);
+            (0, settle_1.checkDeal)(put, game.rules) === null
+            ? put
+            : null;
     };
     if (!isFair(terms)) {
         return null;
     }
-    if (refusals.length > 0 && takes(terms)) {
-        return make(...terms);
+    if (refusals.length > 0) {
+        const left = offer(terms);
+        if (left !== null) {
+            return left;
+        }
     }
     const made = (0, judge_1.judge)(game, make(...terms), player, least);
     // There was more they won't agree to, each of which comes off in turn.
@@ -129,16 +150,19 @@ const counterTo = (game, deal, player, least = 0) => {
         () => {
             const [cheapest] = (0, terms_1.choicesOf)(other, player, AdvanceTerm_1.default, game.rules)
                 .filter((choice) => !terms.some((term) => term.isSameAs(choice)))
-                .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
+                .map((term) => [
+                term,
+                (0, worth_1.termWorth)(game, term, player, make(...terms, term)),
+            ])
                 .filter(([, worth]) => worth >= by)
                 .sort(([, a], [, b]) => a - b);
             return cheapest === undefined ? null : [...terms, cheapest[0]];
         },
     ];
     for (const way of ways) {
-        const tried = way();
-        if (tried !== null && takes(tried)) {
-            return make(...tried);
+        const tried = way(), offered = tried === null ? null : offer(tried);
+        if (offered !== null) {
+            return offered;
         }
     }
     return null;

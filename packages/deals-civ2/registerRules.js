@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.TRADES_UP_TO = exports.COLD = exports.REPUTATION_FOR_BREAKING = exports.MAPS_PATIENCE = exports.SETTLES_FOR = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
+exports.register = exports.TRADES_UP_TO = exports.COLD = exports.REPUTATION_FOR_BREAKING = exports.HELP_FOR_HIRE = exports.MAPS_PATIENCE = exports.SETTLES_FOR = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
 // Their rules are the ones this puts the table beside.
 require("@civ-clone/civ2-diplomacy/registerRules");
 require("@civ-clone/deals/registerRules");
@@ -28,6 +28,7 @@ const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const MayTrade_1 = __importDefault(require("@civ-clone/deals/Rules/MayTrade"));
+const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
 const TableDeal_1 = __importDefault(require("@civ-clone/deals/TableDeal"));
@@ -42,6 +43,8 @@ const WithdrawalTerm_1 = __importDefault(require("@civ-clone/base-deal-term-with
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const dependenciesOf_1 = require("@civ-clone/civ2-diplomacy/lib/dependenciesOf");
 const formulas_1 = require("@civ-clone/civ2-diplomacy/lib/formulas");
+const trade_1 = require("@civ-clone/deals/trade");
+const effects_1 = require("@civ-clone/civ2-diplomacy/lib/effects");
 const patience_1 = require("@civ-clone/base-diplomacy/lib/patience");
 const terms_1 = require("@civ-clone/core-deal/terms");
 const price_1 = __importDefault(require("./price"));
@@ -58,6 +61,8 @@ exports.TRUST_FOR_REPUTATION = 0.1;
 exports.SETTLES_FOR = 0.75;
 /** The patience showing its map costs a computer player, as its talks have it. */
 exports.MAPS_PATIENCE = 2;
+/** What help in a war is worth from a player it has no alliance with, as a part of what an ally's is. */
+exports.HELP_FOR_HIRE = 0.25;
 /** What breaking an agreement costs a player's reputation, where a war that broke it hasn't already. */
 exports.REPUTATION_FOR_BREAKING = 1;
 /** The attitude above which it settles for no less than it demanded. */
@@ -95,15 +100,16 @@ const register = (game) => {
     }, isComputer = (player, putAs) => {
         var _a;
         return ((_a = (0, talks_1.sidesOf)(dependencies, putAs.negotiation())) === null || _a === void 0 ? void 0 : _a.computer) === player;
-    }, available = (name, kind, may) => new TermAvailable_1.default(`${PREFIX}:term/available/${name}`, (0, criteria_1.termIs)(kind), onTheTable, new Effect_1.default((term, deal, putAs) => may(term, putAs))), goodwill = new WeakMap(), meetingFor = (proposal) => (0, talks_1.meetingOf)(proposal.negotiation()), tableDeal = new Criterion_1.default((proposal) => proposal instanceof TableDeal_1.default && meetingFor(proposal) !== null);
+    }, available = (name, kind, may) => new TermAvailable_1.default(`${PREFIX}:term/available/${name}`, (0, criteria_1.termIs)(kind), onTheTable, new Effect_1.default((term, deal, putAs) => may(term, putAs))), goodwill = new WeakMap(), 
+    // Whom a computer player last named as the enemy they would fight together for an alliance.
+    enemies = new WeakMap(), meetingFor = (proposal) => (0, talks_1.meetingOf)(proposal.negotiation()), tableDeal = new Criterion_1.default((proposal) => proposal instanceof TableDeal_1.default && meetingFor(proposal) !== null);
     rules.register(
     // What may be put down, as the talks' menu has it (`proposalAvailableRules`). These are the table's alone.
     available('peace', PeaceTerm_1.default, (term) => !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
         !(0, standing_1.allied)(dependencies, term.from(), term.to())), available('ceasefire', CeasefireTerm_1.default, (term, putAs) => raisedOn(putAs) instanceof Proposals_1.OfferCeasefire), available('war', WarTerm_1.default, (term, putAs) => {
         var _a;
-        return [term.from(), term.to()].every((player) => (0, standing_1.inContact)(dependencies, player, term.against()) &&
-            (player === term.to() ||
-                !(0, standing_1.atWar)(dependencies, player, term.against()))) &&
+        return (0, standing_1.inContact)(dependencies, term.from(), term.against()) &&
+            !(0, standing_1.atWar)(dependencies, term.from(), term.against()) &&
             // A person's Senate keeps a war of their own idea off the table. One the computer player asks for is as it is in
             //  its talks, where a person may always say yes.
             (isComputer(term.from(), putAs) ||
@@ -119,31 +125,44 @@ const register = (game) => {
     }), 
     // Ending their own alliance is a notice, which costs what its talks have it cost.
     available('end-treaty', EndTreatyTerm_1.default, () => false), 
-    // It never gives its units away.
-    available('unit', UnitTerm_1.default, (term, putAs) => !isComputer(term.from(), putAs)), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
+    // It never gives its units away. Nothing is handed over with others aboard, whose ships they would still be on.
+    available('unit', UnitTerm_1.default, (term, putAs) => {
+        var _a, _b;
+        return !isComputer(term.from(), putAs) &&
+            ((_b = (_a = term.unit()).hasCargo) === null || _b === void 0 ? void 0 : _b.call(_a)) !== true;
+    }), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
         .entries()
         .filter((player) => player !== from &&
         player !== to &&
         (0, standing_1.inContact)(dependencies, from, player) &&
-        (0, standing_1.inContact)(dependencies, to, player) &&
+        // Only whoever might fight them need have met them: that the other player hasn't is theirs to know.
+        ((0, standing_1.human)(dependencies, from) ||
+            (0, standing_1.inContact)(dependencies, to, player)) &&
         !(0, standing_1.atWar)(dependencies, from, player))
         .map((player) => new WarTerm_1.default(from, to, player)))), 
-    // A war is asked for as the talks' menu has it: against anyone both have met that it isn't fighting already.
-    new TermAsked_1.default(`${PREFIX}:term/asked/war`, new Criterion_1.default((from, to, kind) => kind === WarTerm_1.default), new Effect_1.default((from, to) => (0, terms_1.choicesOf)(from, to, WarTerm_1.default, rules).map((term) => ({
-        term,
-        most: null,
-    })))), 
+    // A war is asked for as the talks' menu has it: against anyone else the player has met. Only with an embassy do they
+    //  know whom the other hasn't, or is fighting already.
+    new TermAsked_1.default(`${PREFIX}:term/asked/war`, new Criterion_1.default((from, to, kind) => kind === WarTerm_1.default), new Effect_1.default((from, to) => ((0, embassy_1.hasEmbassy)(dependencies, to, from)
+        ? (0, terms_1.choicesOf)(from, to, WarTerm_1.default, rules)
+        : game.players
+            .entries()
+            .filter((player) => player !== from &&
+            player !== to &&
+            (0, standing_1.inContact)(dependencies, to, player))
+            .map((player) => new WarTerm_1.default(from, to, player))).map((term) => ({ term, most: null })))), 
     // What it would ask for a treaty, a war or a withdrawal is what that costs it.
     new TermValue_1.default(`${PREFIX}:term/value/talks`, only(AllianceTerm_1.default, CeasefireTerm_1.default, PeaceTerm_1.default, WarTerm_1.default, WithdrawalTerm_1.default), new Criterion_1.default((term, player) => heldWith(player) !== null), new Effect_1.default((term, player) => {
         if (term.from() === player) {
             const price = priceOf(held, term);
             return (price === null || price === void 0 ? void 0 : price.answer) === 'yes' ? 0 - price.gold : 0;
         }
-        // Help against someone it is fighting, or means to, is worth what it would pay an ally for it.
+        // Help against someone it is fighting, or means to, is worth what it would pay an ally for it, and little from
+        //  anyone else: all they need do is say so. Neither is worth most of what it has.
         return term instanceof WarTerm_1.default &&
             ((0, standing_1.atWar)(dependencies, player, term.against()) ||
                 heldWith(player).warTarget === term.against())
-            ? (0, talks_1.helpBonus)(dependencies, player, term.against())
+            ? Math.trunc(Math.min((0, talks_1.helpBonus)(dependencies, player, term.against()), (0, trade_1.goldOf)(game, player) * (1 - trade_1.KEPT)) *
+                ((0, standing_1.allied)(dependencies, player, term.from()) ? 1 : exports.HELP_FOR_HIRE))
             : 0;
     })), 
     // What it won't do at any price.
@@ -168,6 +187,9 @@ const register = (game) => {
                 return { reason: 'unwilling', term };
             }
             const against = (_a = price === null || price === void 0 ? void 0 : price.against) !== null && _a !== void 0 ? _a : null, { person } = heldWith(player).sides;
+            if (term instanceof AllianceTerm_1.default && against !== null) {
+                enemies.set(held, against);
+            }
             if (against !== null &&
                 !(0, standing_1.atWar)(dependencies, person, against) &&
                 !deal
@@ -224,6 +246,16 @@ const register = (game) => {
         const meeting = meetingFor(proposal), { computer, person } = meeting.sides, deal = (_c = (_b = (_a = proposal).settled) === null || _b === void 0 ? void 0 : _b.call(_a)) !== null && _c !== void 0 ? _c : proposal.deal(), left = (_d = goodwill.get(proposal)) !== null && _d !== void 0 ? _d : 0;
         if (deal.terms().some((term) => term.isTreaty())) {
             meeting.treatyMade = true;
+        }
+        const enemy = enemies.get(proposal.negotiation());
+        // It fights the enemy it named for the alliance too, as in its talks.
+        if (enemy !== undefined &&
+            deal.terms().some((term) => term instanceof AllianceTerm_1.default) &&
+            deal
+                .terms(person)
+                .some((term) => term instanceof WarTerm_1.default && term.against() === enemy) &&
+            !(0, standing_1.atWar)(dependencies, computer, enemy)) {
+            (0, effects_1.declareWarQuietly)(dependencies, computer, enemy);
         }
         deal.terms().forEach((term) => {
             // It costs the same patience as in its talks (`ShareMaps`).

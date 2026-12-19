@@ -43,7 +43,17 @@ class StrangeTerm extends Term {}
 
 const COST = 100;
 
-const setUp = (gold: number[], known: (typeof Advance)[][] = [[], []]) => {
+class Alphabet extends Advance {}
+class Currency extends Advance {}
+class Masonry extends Advance {}
+class Wheel extends Advance {}
+
+const setUp = (
+  gold: number[],
+  known: (typeof Advance)[][] = [[], []],
+  // Whether each advance costs more than the last, as in most rule sets.
+  rises: boolean = false
+) => {
   const game = new Game();
 
   registerAgreements(game);
@@ -53,7 +63,12 @@ const setUp = (gold: number[], known: (typeof Advance)[][] = [[], []]) => {
   register(game);
   game.rules.register(
     new TermInRules(new Effect((): boolean => true)),
-    new Cost(new Effect((): number => COST) as any)
+    new Cost(
+      new Effect(
+        (AdvanceType: typeof Advance, research: PlayerResearch): number =>
+          rises ? COST * (research.complete().length + 1) : COST
+      ) as any
+    )
   );
 
   const players = gold.map((amount, index) => {
@@ -206,6 +221,29 @@ describe('judge', (): void => {
 
     // The same gold isn't behind a second promise, whatever is in hand.
     expect(answer(put(players[2], 5, 3))).equal('short');
+  });
+
+  it('counts on no gold that is paid on the same deal', (): void => {
+    const { game, person, computer } = setUp([210, 1000]),
+      answer = (paid: number) =>
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new GoldTerm(person, computer, paid),
+            new GoldEachTurnTerm(person, computer, 10),
+            new GoldEachTurnTerm(computer, person, 5)
+          ),
+          computer
+        ).answer;
+
+    // 5 each turn costs it 165 with its margin. 10 and what is paid would cover it, were all of both there.
+    expect(answer(40)).equal('agreed');
+    game.playerTreasuries.getByPlayerAndType(person, Gold).set(190);
+    expect(answer(60)).equal('agreed');
+    game.playerTreasuries.getByPlayerAndType(person, Gold).set(150);
+    expect(answer(60)).equal('short');
   });
 
   it('trusts less whoever broke their word to anyone', (): void => {
@@ -363,6 +401,61 @@ describe('what things are worth', (): void => {
     expect(worth([], [Writing], [Writing], [Writing])).equal(50);
   });
 
+  it('is as much for advances together as one after another, as each makes the next cost more', async (): Promise<void> => {
+    const learnt = [Pottery, Bronze, Writing],
+      least = (game: Game, deal: Deal, player: Player): number => {
+        const answer = judge(game, deal, player);
+
+        return answer.answer === 'short' ? Math.round(answer.by) : 0;
+      },
+      priced = (together: boolean): Promise<number> => {
+        const { game, person, computer } = setUp([0, 0], [[], learnt], true),
+          sell = (...some: (typeof Advance)[]) =>
+            new Deal(
+              computer,
+              person,
+              ...some.map(
+                (AdvanceType) => new AdvanceTerm(computer, person, AdvanceType)
+              )
+            );
+
+        return together
+          ? Promise.resolve(least(game, sell(...learnt), computer))
+          : learnt.reduce(async (total, AdvanceType) => {
+              const deal = sell(AdvanceType),
+                price = (await total) + least(game, deal, computer);
+
+              await carryOut(deal, game.rules);
+
+              return price;
+            }, Promise.resolve(0));
+      };
+
+    // 120 for the first, which is the least it parts with one for, then 120 and 180, and its margin.
+    expect(await priced(true)).equal(462);
+    expect(await priced(false)).equal(462);
+  });
+
+  it('is enough to whoever is far ahead that one advance doesn’t buy all they have', (): void => {
+    const all = [Pottery, Bronze, Writing, Alphabet, Masonry, Currency],
+      { game, person, computer } = setUp([0, 0], [[Wheel], all], true),
+      swap = (count: number): Deal =>
+        new Deal(
+          person,
+          computer,
+          new AdvanceTerm(person, computer, Wheel),
+          ...all
+            .slice(0, count)
+            .map(
+              (AdvanceType) => new AdvanceTerm(computer, person, AdvanceType)
+            )
+        );
+
+    expect(judge(game, swap(2), computer).answer).equal('agreed');
+    expect(judge(game, swap(3), computer).answer).equal('short');
+    expect(termWorth(game, swap(1).terms(computer)[0], computer)).equal(-210);
+  });
+
   it('is more for a unit to whoever loses it, and a little for each tile a map shows', (): void => {
     const { game, person, computer } = setUp([0, 0]),
       tiles = Array.from({ length: 100 }, () => ({})),
@@ -475,6 +568,68 @@ describe('counterTo', (): void => {
         )
       )
     ).eql(['computer: 2 each turn', 'person: 3 each turn']);
+  });
+
+  it('has gold go one way only, and nothing to say where that leaves nothing', (): void => {
+    const { game, person, computer } = setUp([500, 500], [[Bronze], []]),
+      counter = (...terms: Term[]) =>
+        say(counterTo(game, new Deal(person, computer, ...terms), computer));
+
+    expect(
+      counter(
+        new AdvanceTerm(person, computer, Bronze),
+        new GoldTerm(person, computer, 10),
+        new GoldTerm(computer, person, 300)
+      )
+    ).eql(['computer: 90', 'person: Bronze']);
+    expect(
+      counter(
+        new GoldTerm(person, computer, 10),
+        new GoldTerm(computer, person, 100)
+      )
+    ).equal(null);
+    expect(counter(new GoldTerm(computer, person, 100))).equal(null);
+  });
+
+  it('takes off what it finds it won’t agree to only once something else is off', (): void => {
+    const { game, person, computer } = setUp(
+        [500, 500],
+        [[], [Bronze, Pottery, Writing]]
+      ),
+      has = (deal: Deal, AdvanceType: typeof Advance): Term | undefined =>
+        deal
+          .terms()
+          .find(
+            (one) => one instanceof AdvanceTerm && one.advance() === AdvanceType
+          );
+
+    // It says what is wrong one thing at a time.
+    game.rules.register(
+      new DealRefused(
+        new Effect((deal: Deal) => {
+          const term = has(deal, Bronze) ?? has(deal, Pottery);
+
+          return term === undefined ? null : { reason: 'secret', term };
+        })
+      )
+    );
+
+    expect(
+      say(
+        counterTo(
+          game,
+          new Deal(
+            person,
+            computer,
+            new GoldTerm(person, computer, 200),
+            ...[Bronze, Pottery, Writing].map(
+              (AdvanceType) => new AdvanceTerm(computer, person, AdvanceType)
+            )
+          ),
+          computer
+        )
+      )
+    ).eql(['computer: Writing', 'person: 200']);
   });
 
   it('takes off what it won’t agree to, and has nothing to say once nothing of its own is left', (): void => {

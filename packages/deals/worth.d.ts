@@ -20,16 +20,18 @@ export declare const marginWith: (
 export declare const isValued: (
   game: Game,
   term: Term,
-  player: Player
+  player: Player,
+  deal?: Deal | null
 ) => boolean;
 /**
- * What `term` is worth to `player`. What they would get over time is worth less than its face, as it may stop. What they
+ * What `term` is worth to `player` on `deal`, or alone. What they would get over time is worth less than its face, as it may stop. What they
  *  would give over time counts in full.
  */
 export declare const termWorth: (
   game: Game,
   term: Term,
-  player: Player
+  player: Player,
+  deal?: Deal | null
 ) => number;
 /**
  * What `player` would gain and lose by `deal`, in gold, and how much of each is handed over as it is made. Gold promised

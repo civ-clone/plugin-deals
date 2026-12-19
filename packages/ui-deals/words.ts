@@ -10,6 +10,8 @@ const named: { [key: string]: (name: string) => string } = {
   advance: (name) => advanceName(name),
   against: (name) =>
     t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
+  with: (name) =>
+    t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
   resource: (name) => t(`Civilopedia.name.${name}`, { defaultValue: name }),
   unit: (name) => t(`${name}.name`, { defaultValue: name, ns: 'unit' }),
 };
@@ -36,12 +38,20 @@ export const rowName = (row: Pick<Row, 'about' | 'kind'>): string =>
 
 /** `row` as part of a sentence: "50 gold", "the secret of Bronze Working". */
 export const rowWords = (row: Row): string =>
-  t(`Deals.words.${row.kind}`, {
-    ...aboutOf(row),
-    count: row.amount ?? 1,
-    ...asText,
-    defaultValue: rowName(row),
-  });
+  t(
+    [
+      // Asked of the other player, it's theirs.
+      ...(row.from === 'other' ? [`Deals.words.${row.kind}-asked`] : []),
+      `Deals.words.${row.kind}`,
+    ],
+    {
+      ...aboutOf(row),
+      count: row.amount ?? 1,
+      ...asText,
+      defaultValue:
+        row.amount === null ? rowName(row) : `${row.amount} ${rowName(row)}`,
+    }
+  );
 
 const list = (rows: Row[]): string => {
   const words = rows.map(rowWords);

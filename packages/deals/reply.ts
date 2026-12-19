@@ -58,10 +58,13 @@ export const replyWith = (
   }
 
   const failure = checkDeal(deal, ruleRegistry, blank),
-    // Anything wrong with the deal as a whole is theirs if it is wrong without what the other gives. The treaty stays, as
-    //  what they give may need it.
+    isOwn = ({ reason, term }: DealFailure): boolean =>
+      term?.from() === deal.by() || ['repeated', 'treaty'].includes(reason),
+    // What is wrong with the other's side could hide something wrong with theirs, and whether it did would tell them of
+    //  it. So anything else is looked for on their own side alone, where it's the same whatever the other has. The treaty
+    //  stays, as what they give may need it.
     own =
-      failure === null || failure.term !== null
+      failure === null || isOwn(failure)
         ? failure
         : checkDeal(
             new Deal(
@@ -75,12 +78,7 @@ export const replyWith = (
             blank
           );
 
-  if (
-    own !== null &&
-    (own.term === null ||
-      own.term.from() === deal.by() ||
-      ['repeated', 'treaty'].includes(own.reason))
-  ) {
+  if (own !== null && (own.term === null || isOwn(own))) {
     return own;
   }
 

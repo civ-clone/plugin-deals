@@ -1,4 +1,9 @@
-import type { PutFailure, RowOffered, TableData } from '@civ-clone/deals/rows';
+import type {
+  Put,
+  PutFailure,
+  RowOffered,
+  TableData,
+} from '@civ-clone/deals/rows';
 import {
   interactionLabel,
   negotiationLine,
@@ -19,6 +24,9 @@ const asText = { interpolation: { escapeValue: false } };
 
 // How many of the last things said are shown over the table.
 const LINES = 3;
+
+// What was on the last table closed without an answer, for the same step's to start with when it's opened again.
+let kept: { choiceId: string; put: Put[] } | null = null;
 
 const element = <T extends HTMLElement = HTMLElement>(
   html: string,
@@ -52,6 +60,7 @@ const named = (
  */
 export class TableWindow extends Window {
   #answer: TalksChoiceContext['answer'];
+  #answered = false;
   #body: HTMLElement;
   #context: TalksChoiceContext;
   #data: TableData | null = null;
@@ -59,6 +68,7 @@ export class TableWindow extends Window {
   // The kinds whose lists are open, kept as the table is drawn again.
   #open = new Set<string>();
   #failure: PutFailure | null = null;
+  // A second press while the first is being answered does nothing. The button isn't disabled, which would lose the focus.
   #putting = false;
 
   constructor(context: TalksChoiceContext) {
@@ -73,13 +83,12 @@ export class TableWindow extends Window {
     super(
       t('Deals.title', {
         leader: them === null ? '' : playerName(them),
-        ...asText,
       }),
       body,
       {
         // With the rest of the talks behind it, it goes back to them. Leading the talks, it is them.
         canClose: !leaves,
-        cancel: () => this.#leave(),
+        cancel: () => this.#escape(),
         classes: ['negotiation', 'deals-window'],
       }
     );
@@ -103,8 +112,14 @@ export class TableWindow extends Window {
         }
 
         this.#data = data;
-        this.#model = new TableModel(data);
-        this.#draw();
+        this.#model = new TableModel(
+          data,
+          kept?.choiceId === context.choice.id ? kept.put : data.start
+        );
+        kept = null;
+        this.#changed(
+          ...(['own', 'other', 'both'] as const).map((side) => `add:${side}`)
+        );
       })
       // Whatever is wrong, the other answers are still there to give.
       .catch((error) => {
@@ -119,16 +134,42 @@ export class TableWindow extends Window {
     this.display(true);
   }
 
-  #leave(): void {
+  // Closed without an answer, it keeps what was on it. Answered, the step has gone.
+  override close(): void {
+    if (this.#model !== null && !this.#answered) {
+      kept = { choiceId: this.#context.choice.id, put: this.#model.put() };
+    }
+
+    super.close();
+  }
+
+  // Where there's a step behind it, that's shown again. Leading the talks this would end them, which is too much for one
+  //  key with something on the table: it goes to the button that does.
+  #escape(): void {
     const leave = this.#leaving();
 
     if (leave === null) {
       this.close();
-
-      return;
+    } else if (this.#model === null || this.#model.isEmpty()) {
+      this.#say(leave);
+    } else {
+      this.#focus('leave');
     }
+  }
 
-    this.#answer(leave);
+  #say(choiceId: string): void {
+    this.#answered = true;
+    this.#answer(choiceId);
+  }
+
+  // The first of these there is, or the window itself, so that its keys go on working.
+  #focus(...keys: string[]): void {
+    const keyed = [...this.#body.querySelectorAll<HTMLElement>('[data-key]')],
+      found = keys
+        .map((key) => keyed.find(({ dataset }) => dataset.key === key))
+        .find((one) => one !== undefined && !one.hasAttribute('disabled'));
+
+    (found ?? this.element()).focus();
   }
 
   #leaving(): string | null {
@@ -159,7 +200,7 @@ export class TableWindow extends Window {
   }
 
   // What's on the table from one side: each with how much, where it's an amount, and a button to take it off.
-  #onTable(side: RowOffered['from']): HTMLElement {
+  #onTable(side: RowOffered['from'], title: string): HTMLElement {
     const model = this.#model!,
       rows = model.on(side);
 
@@ -183,7 +224,9 @@ export class TableWindow extends Window {
               );
 
               input.value = String(row.amount);
-              input.dataset.key = `amount:${row.id}`;
+              input.dataset.key = `row:${row.id}`;
+              input.setAttribute('aria-label', `${title}: ${name}`);
+              this.#markAmount(input, row.id);
 
               if (row.most !== null) {
                 input.max = String(row.most);
@@ -205,6 +248,7 @@ export class TableWindow extends Window {
                 input: () => {
                   model.amount(row.id, input.valueAsNumber);
                   this.#failure = null;
+                  this.#markAmount(input, row.id);
                   this.#drawActions();
                 },
               });
@@ -219,6 +263,10 @@ export class TableWindow extends Window {
               { variant: 'quiet', className: 'deals-remove' }
             );
 
+            if (row.amount === null) {
+              remove.dataset.key = `row:${row.id}`;
+            }
+
             remove.setAttribute(
               'aria-label',
               t('Deals.remove', { name, ...asText })
@@ -230,12 +278,22 @@ export class TableWindow extends Window {
         );
   }
 
+  #markAmount(input: HTMLInputElement, id: string): void {
+    const wrong = !this.#model!.isWhole(id);
+
+    if (wrong) {
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      input.removeAttribute('aria-invalid');
+    }
+  }
+
   // What can be added to one side: a button for a kind there is one of, and a list to open for any other.
   #toAdd(side: RowOffered['from']): HTMLElement {
     const model = this.#model!,
       add = (id: string): void => {
         model.add(id);
-        this.#changed(`amount:${id}`, `add:${side}`);
+        this.#changed(`row:${id}`, `add:${side}`);
       },
       holder = s('<div class="deals-add"></div>');
 
@@ -282,9 +340,9 @@ export class TableWindow extends Window {
 
   #side(side: RowOffered['from'], title: string): HTMLElement {
     return s(
-      `<section class="deals-side deals-${side}"></section>`,
-      element('<h3></h3>', title),
-      this.#onTable(side),
+      `<section class="deals-side deals-${side}" aria-labelledby="deals-${side}"></section>`,
+      element(`<h3 id="deals-${side}"></h3>`, title),
+      this.#onTable(side, title),
       this.#toAdd(side)
     );
   }
@@ -292,13 +350,7 @@ export class TableWindow extends Window {
   #changed(...focus: string[]): void {
     this.#failure = null;
     this.#draw();
-
-    const keyed = [...this.#body.querySelectorAll<HTMLElement>('[data-key]')];
-
-    focus
-      .map((key) => keyed.find(({ dataset }) => dataset.key === key))
-      .find((found) => found !== undefined)
-      ?.focus();
+    this.#focus(...focus, 'put');
   }
 
   #draw(): void {
@@ -347,9 +399,30 @@ export class TableWindow extends Window {
           .filter((choice) => choice.id === id)
           .map((choice) =>
             named(interactionLabel(choice.value as Interactions, true), () =>
-              this.#answer(id)
+              this.#say(id)
             )
-          );
+          ),
+      // With no table, every answer but the table itself is here.
+      unplaced =
+        data === null && this.#failure !== null
+          ? choices
+              .map(({ id }) => id)
+              .filter((id) => id !== this.#context.choice.id && id !== leave)
+          : [],
+      leaving = leave === null ? [] : said(leave),
+      putting = named(
+        standing ? t('Deals.accept') : t('Deals.put'),
+        () => void this.#put(),
+        {
+          variant: 'primary',
+          disabled: model === null || model.isEmpty() || !model.isWhole(),
+        }
+      );
+
+    putting.dataset.key = 'put';
+    leaving.forEach((button) => {
+      button.dataset.key = 'leave';
+    });
 
     this.#body.querySelector('.deals-actions')?.replaceChildren(
       ...(this.#failure === null
@@ -362,23 +435,21 @@ export class TableWindow extends Window {
               })
             ),
           ]),
-      ...(model === null
+      ...(this.#failure !== null || model === null || model.isWhole()
         ? []
         : [
-            named(
-              standing ? t('Deals.accept') : t('Deals.put'),
-              () => void this.#put(),
-              {
-                variant: 'primary',
-                disabled: this.#putting || model.isEmpty() || !model.isWhole(),
-              }
+            element(
+              '<p class="deals-failure" role="status"></p>',
+              t('Deals.failure.amount')
             ),
           ]),
+      ...(model === null ? [] : [putting]),
       // What they put is still there to be answered as it was.
       ...[standing ? null : data?.standing?.accept, data?.standing?.decline]
         .filter((id): id is string => typeof id === 'string')
         .flatMap(said),
-      ...(leave === null ? [] : said(leave)),
+      ...unplaced.flatMap(said),
+      ...leaving,
       ...this.#others((data?.others ?? []).flatMap(said))
     );
   }
@@ -410,8 +481,6 @@ export class TableWindow extends Window {
     }
 
     this.#putting = true;
-    this.#failure = null;
-    this.#drawActions();
 
     try {
       const reply = await this.#context.transport.request(
@@ -422,7 +491,7 @@ export class TableWindow extends Window {
       );
 
       if ('answer' in reply) {
-        this.#answer(reply.answer);
+        this.#say(reply.answer);
 
         return;
       }
@@ -435,6 +504,7 @@ export class TableWindow extends Window {
 
     this.#putting = false;
     this.#draw();
+    this.#focus(`row:${this.#failure.id}`, 'put');
   }
 }
 

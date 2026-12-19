@@ -34,15 +34,24 @@ export const marginWith = (game: Game, player: Player, other: Player): number =>
   );
 
 /** Whether anything says what `term` is worth to `player`. */
-export const isValued = (game: Game, term: Term, player: Player): boolean =>
-  game.rules.process(TermValue, term, player).length > 0;
+export const isValued = (
+  game: Game,
+  term: Term,
+  player: Player,
+  deal: Deal | null = null
+): boolean => game.rules.process(TermValue, term, player, deal).length > 0;
 
 /**
- * What `term` is worth to `player`. What they would get over time is worth less than its face, as it may stop. What they
+ * What `term` is worth to `player` on `deal`, or alone. What they would get over time is worth less than its face, as it may stop. What they
  *  would give over time counts in full.
  */
-export const termWorth = (game: Game, term: Term, player: Player): number => {
-  const value = valueOf(term, player, game.rules);
+export const termWorth = (
+  game: Game,
+  term: Term,
+  player: Player,
+  deal: Deal | null = null
+): number => {
+  const value = valueOf(term, player, game.rules, deal);
 
   return value > 0 && term.runs() && term.from() !== player
     ? value * trustIn(game, player, term.from())
@@ -60,7 +69,10 @@ export const worthOf = (
 ): { gains: number; losses: number; lostNow: number; now: number } => {
   const worths = deal
       .terms()
-      .map((term): [Term, number] => [term, termWorth(game, term, player)]),
+      .map((term): [Term, number] => [
+        term,
+        termWorth(game, term, player, deal),
+      ]),
     total = (some: [Term, number][]): number =>
       some.reduce((sum, [, worth]) => sum + worth, 0),
     got = worths.filter(([, worth]) => worth > 0),

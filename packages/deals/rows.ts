@@ -189,11 +189,9 @@ const dealOf = (step: IAction): Deal | null => {
       game.rules
         .process(TermAsked, other, player, kind)
         .flat()
-        // A treaty is there already, from the player's own side. That one can't be given isn't said, only that it can't
-        //  be put.
-        .filter(
-          ({ term }) => !term.isTreaty() && reason(term) !== 'unavailable'
-        )
+        // A treaty is there already, from the player's own side. That the other can't give something isn't said: they
+        //  refuse it.
+        .filter(({ term }) => !term.isTreaty())
         .forEach(({ term, most }) => add([term], most));
     });
 
@@ -342,7 +340,7 @@ export const putOn = (
     seen = new Set<string>();
 
   for (const entry of put as Put[]) {
-    const id = String(entry?.id),
+    const id = typeof entry?.id === 'string' ? entry.id : '',
       offer = offers.get(id);
 
     if (offer === undefined) {

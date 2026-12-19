@@ -12,12 +12,13 @@ export class TableModel {
   readonly #rows: Map<string, RowOffered>;
   readonly #on = new Map<string, number | null>();
 
-  constructor(data: TableData) {
+  /** `put` is what it starts with. */
+  constructor(data: TableData, put: Put[] = data.start) {
     this.#data = data;
     this.#rows = new Map(
       [...data.own, ...data.other, ...data.both].map((row) => [row.id, row])
     );
-    data.start.forEach(({ id, amount }) => this.#set(id, amount ?? null));
+    put.forEach(({ id, amount }) => this.#set(id, amount ?? null));
   }
 
   #set(id: string, amount: number | null): void {
@@ -85,9 +86,13 @@ export class TableModel {
     return this.#on.size === 0;
   }
 
-  /** Whether every amount on it is one that can be put. */
-  isWhole(): boolean {
+  /** Whether every amount on it is one that can be put, or the one of `only`. */
+  isWhole(only: string | null = null): boolean {
     return [...this.#on].every(([id, amount]) => {
+      if (only !== null && id !== only) {
+        return true;
+      }
+
       const row = this.#rows.get(id)!;
 
       return (

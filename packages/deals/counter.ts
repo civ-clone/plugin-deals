@@ -16,6 +16,29 @@ const ROUNDED_TO = 5;
 const roundedUp = (amount: number): number =>
   Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
 
+/** `terms` with no gold but the difference, where both pay some. */
+const netted = (terms: Term[], player: Player, other: Player): Term[] => {
+  const gold = terms.filter(
+      (term): term is GoldTerm => term instanceof GoldTerm
+    ),
+    paid = gold.reduce(
+      (total, term) =>
+        total + (term.from() === player ? term.amount() : 0 - term.amount()),
+      0
+    );
+
+  return gold.every((term) => term.from() === gold[0].from())
+    ? terms
+    : [
+        ...terms.filter((term) => !(term instanceof GoldTerm)),
+        ...(paid > 0
+          ? [new GoldTerm(player, other, paid)]
+          : paid < 0
+          ? [new GoldTerm(other, player, 0 - paid)]
+          : []),
+      ];
+};
+
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
@@ -64,22 +87,27 @@ export const counterTo = (
       least > 0 || made.some((term) => term.from() === player),
     // Put by `player`, so what they give comes first.
     make = (...made: Term[]): Deal => new Deal(player, other, ...made),
-    takes = (made: Term[]): boolean => {
-      const put = make(...made);
+    // `made` as they would put it, or `null` where they wouldn't. Gold goes one way: both paying is the difference.
+    offer = (made: Term[]): Deal | null => {
+      const put = make(...netted(made, player, other));
 
-      return (
-        isFair(made) &&
+      return isFair(put.terms()) &&
         judge(game, put, player, least).answer === 'agreed' &&
         checkDeal(put, game.rules) === null
-      );
+        ? put
+        : null;
     };
 
   if (!isFair(terms)) {
     return null;
   }
 
-  if (refusals.length > 0 && takes(terms)) {
-    return make(...terms);
+  if (refusals.length > 0) {
+    const left = offer(terms);
+
+    if (left !== null) {
+      return left;
+    }
   }
 
   const made = judge(game, make(...terms), player, least);
@@ -201,7 +229,10 @@ export const counterTo = (
       () => {
         const [cheapest] = choicesOf(other, player, AdvanceTerm, game.rules)
           .filter((choice) => !terms.some((term) => term.isSameAs(choice)))
-          .map((term): [Term, number] => [term, termWorth(game, term, player)])
+          .map((term): [Term, number] => [
+            term,
+            termWorth(game, term, player, make(...terms, term)),
+          ])
           .filter(([, worth]) => worth >= by)
           .sort(([, a], [, b]) => a - b);
 
@@ -210,10 +241,11 @@ export const counterTo = (
     ];
 
   for (const way of ways) {
-    const tried = way();
+    const tried = way(),
+      offered = tried === null ? null : offer(tried);
 
-    if (tried !== null && takes(tried)) {
-      return make(...tried);
+    if (offered !== null) {
+      return offered;
     }
   }
 
