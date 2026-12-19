@@ -14,6 +14,8 @@ export interface TableTalks {
   } | null;
   /** Whether the computer player will hear another deal. */
   isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may put a deal of their own where they could leave: not given, they always may. */
+  mayPropose?(negotiation: Negotiation): boolean;
   /** Whether the person may answer what the computer player raised with a deal of their own. */
   isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
   /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */

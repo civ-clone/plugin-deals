@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.MARGIN_FOR_MOOD = exports.WELCOMES_PEACE = exports.CARRIES_ON = exports.SETTLES_FOR = exports.PATIENCE = void 0;
+exports.register = exports.MARGIN_FOR_MOOD = exports.WELCOMES_PEACE = exports.CARRIES_ON = exports.PEACE_EVERY = exports.SETTLES_FOR = exports.PATIENCE = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ1-diplomacy/registerRules");
 require("@civ-clone/deals/registerRules");
@@ -60,6 +60,11 @@ const PREFIX = 'deals-civ1', STEP = `${PREFIX}:negotiation/step/audience`;
 exports.PATIENCE = 4;
 /** How much of what it demanded a leader takes something else for, as a part of what that was worth to it. */
 exports.SETTLES_FOR = 0.75;
+/**
+ * How many turns must pass after a leader made peace with a person before it makes another for nothing, as a leader comes
+ *  no more often than that of its own accord.
+ */
+exports.PEACE_EVERY = 16;
 /** What it says once a deal has settled what it raised: after the first it goes on to what it has to say next. */
 exports.CARRIES_ON = 'exchange-knowledge.deal', exports.WELCOMES_PEACE = 'accept-peace.neutral';
 /** How much more an aggressive leader wants for what it gives, as a part of it. */
@@ -80,7 +85,15 @@ const register = (game) => {
     }, sides = (negotiation) => sidesOf(negotiation), patienceOf = (computer, person) => (0, patience_1.patience)(dependencies, computer, person), isPatient = (negotiation) => {
         const { computer, person } = sides(negotiation);
         return patienceOf(computer, person).spent() < exports.PATIENCE;
-    }, grudge = (player, other) => (0, holds_1.hasVendetta)(player, other, game.interactions), atWarWith = (player, other) => (0, standing_1.atWar)(dependencies, player, other);
+    }, grudge = (player, other) => (0, holds_1.hasVendetta)(player, other, game.interactions), atWarWith = (player, other) => (0, standing_1.atWar)(dependencies, player, other), hadPeaceLately = (player, other) => game.interactions
+        .getByPlayers(player, other)
+        .some((interaction) => interaction instanceof Peace_1.default &&
+        game.turn.value() - interaction.when() < exports.PEACE_EVERY), 
+    // Its own offer stands, whatever it thinks of them, and so does what it makes of a demand being met.
+    isOfferingPeace = (meeting, player) => {
+        const raised = (0, table_1.raisedIn)(meeting, player);
+        return raised instanceof OfferPeace_1.default || raised instanceof DemandTribute_1.default;
+    };
     // The audience a deal is being judged in: peace is only worth something in one.
     let held = null;
     const stances = new WeakMap(), 
@@ -132,6 +145,7 @@ const register = (game) => {
         human(player) &&
         !human(other) &&
         !(0, isBarbarian_1.default)(other) &&
+        (0, standing_1.haveMet)(dependencies, player, other) &&
         (0, embassy_1.hasEmbassy)(dependencies, player, other))), ...steps.map(([applies, next], index) => new Step_1.default(`${STEP}/${index}`, new Criterion_1.default((negotiation) => applies(negotiation)), new Effect_1.default((negotiation) => next(negotiation)))), new Interaction_1.default(`${PREFIX}:negotiation/interaction/spend-patience`, new Criterion_1.default((interaction, negotiation) => {
         var _a;
         return interaction instanceof TableDeal_1.default &&
@@ -139,7 +153,7 @@ const register = (game) => {
     }), new Effect_1.default((interaction, negotiation) => {
         const { computer, person } = sides(negotiation);
         patienceOf(computer, person).spend(1);
-    })), new TurnStart_1.default(`${PREFIX}:player/turn-start/patience`, new Criterion_1.default((player) => !human(player)), new Effect_1.default((player) => game.players
+    })), new TurnStart_1.default(`${PREFIX}:player/turn-start/patience`, new Effect_1.default((player) => game.players
         .entries()
         .filter((other) => other !== player && patienceOf(player, other).spent() > 0)
         .forEach((other) => {
@@ -159,9 +173,17 @@ const register = (game) => {
             ? 0 - tribute
             : 0;
     })), new DealRefused_1.default(`${PREFIX}:refused/hostile`, new Effect_1.default((deal, player) => {
-        const other = deal.players().find((one) => one !== player), meeting = heldWith(player), { hostile, sham } = meeting === null
-            ? { hostile: false, sham: false }
+        const other = deal.players().find((one) => one !== player), meeting = heldWith(player), { hostile, sham, tribute } = meeting === null
+            ? { hostile: false, sham: false, tribute: 0 }
             : stanceOf(meeting), gives = deal.terms(player).some((term) => !term.isTreaty()), ends = deal.terms().some((term) => term.isTreaty());
+        // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
+        if (meeting !== null &&
+            deal.terms().some((term) => term instanceof PeaceTerm_1.default) &&
+            !isOfferingPeace(meeting, player) &&
+            (grudge(player, other) ||
+                (!(hostile && tribute > 0) && hadPeaceLately(player, other)))) {
+            return { reason: 'hostile', term: null };
+        }
         // Nothing goes to someone it is fighting, or is about to, unless that stops with it. Nor to one it won't forgive.
         return gives &&
             (grudge(player, other) ||
@@ -172,14 +194,13 @@ const register = (game) => {
     })), new DealMargin_1.default(`${PREFIX}:margin/mood`, new Effect_1.default((player) => Math.max(0, (0, standing_1.mood)(dependencies, player)) * exports.MARGIN_FOR_MOOD)), 
     // Computer players trade while they're at peace and neither holds a grudge.
     new MayTrade_1.default(`${PREFIX}:may-trade`, new Effect_1.default((player, other) => ![player, other].some((one) => human(one) || (0, isBarbarian_1.default)(one)) &&
-        (0, standing_1.haveMet)(dependencies, player, other) &&
         (0, standing_1.atPeace)(dependencies, player, other) &&
         !grudge(player, other) &&
         !grudge(other, player))), 
     // Here, two who have met and have no peace are at war, whether anyone declared it or not.
     new DealValid_1.default(`${PREFIX}:deal/valid/at-peace`, new Effect_1.default((deal) => !deal.terms().some((term) => term.runs()) ||
         deal.terms().some((term) => term.isTreaty()) ||
-        !atWarWith(deal.by(), deal.other()))), new Expired_1.default(`${PREFIX}:declaration/expired/end-agreements`, new Criterion_1.default((declaration, by) => declaration instanceof Peace_1.default && by !== null), new Effect_1.default((declaration, by) => {
+        !atWarWith(deal.by(), deal.other()))), new Expired_1.default(`${PREFIX}:declaration/expired/end-agreements`, new Criterion_1.default((declaration, by) => by !== null), new Effect_1.default((declaration, by) => {
         const other = declaration.players().find((player) => player !== by);
         if (atWarWith(by, other)) {
             (0, endAtWar_1.default)(game, by, other);
@@ -202,10 +223,18 @@ const register = (game) => {
             if (meeting !== null) {
                 const { stance } = meeting;
                 stance.atPeace = true;
+                stance.wasHostile = false;
                 if (stance.hostile) {
                     stance.hostile = false;
                     stance.mode = 0;
                 }
+            }
+            else {
+                // In an audience, it trades with them from here on.
+                stances.set(negotiation, {
+                    ...stanceOf(negotiation),
+                    hostile: false,
+                });
             }
         }
     })));
@@ -218,6 +247,7 @@ const register = (game) => {
     ], {
         sides: sidesOf,
         isPatient,
+        mayPropose: isPatient,
         // A call to war, or to end a treaty, is only for a yes or a no.
         isNegotiable: (negotiation, raised) => raised instanceof DemandTribute_1.default ||
             raised instanceof ExchangeKnowledge_1.default ||

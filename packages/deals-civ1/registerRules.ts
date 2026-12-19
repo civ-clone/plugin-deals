@@ -76,6 +76,12 @@ export const PATIENCE = 4;
 /** How much of what it demanded a leader takes something else for, as a part of what that was worth to it. */
 export const SETTLES_FOR = 0.75;
 
+/**
+ * How many turns must pass after a leader made peace with a person before it makes another for nothing, as a leader comes
+ *  no more often than that of its own accord.
+ */
+export const PEACE_EVERY = 16;
+
 /** What it says once a deal has settled what it raised: after the first it goes on to what it has to say next. */
 export const CARRIES_ON = 'exchange-knowledge.deal',
   WELCOMES_PEACE = 'accept-peace.neutral';
@@ -117,7 +123,21 @@ export const register = (game: Game): void => {
     grudge = (player: Player, other: Player): boolean =>
       hasVendetta(player, other, game.interactions),
     atWarWith = (player: Player, other: Player): boolean =>
-      atWar(dependencies, player, other);
+      atWar(dependencies, player, other),
+    hadPeaceLately = (player: Player, other: Player): boolean =>
+      game.interactions
+        .getByPlayers(player, other)
+        .some(
+          (interaction) =>
+            interaction instanceof Peace &&
+            game.turn.value() - interaction.when() < PEACE_EVERY
+        ),
+    // Its own offer stands, whatever it thinks of them, and so does what it makes of a demand being met.
+    isOfferingPeace = (meeting: Negotiation, player: Player): boolean => {
+      const raised = raisedIn(meeting, player);
+
+      return raised instanceof OfferPeace || raised instanceof DemandTribute;
+    };
 
   // The audience a deal is being judged in: peace is only worth something in one.
   let held: Negotiation | null = null;
@@ -200,6 +220,7 @@ export const register = (game: Game): void => {
           human(player) &&
           !human(other) &&
           !isBarbarian(other) &&
+          haveMet(dependencies, player, other) &&
           hasEmbassy(dependencies, player, other)
       )
     ),
@@ -230,7 +251,6 @@ export const register = (game: Game): void => {
     ),
     new TurnStart(
       `${PREFIX}:player/turn-start/patience`,
-      new Criterion((player: Player): boolean => !human(player)),
       new Effect((player: Player): void =>
         game.players
           .entries()
@@ -295,12 +315,23 @@ export const register = (game: Game): void => {
       new Effect((deal: Deal, player: Player): Refusal | null => {
         const other = deal.players().find((one) => one !== player)!,
           meeting = heldWith(player),
-          { hostile, sham } =
+          { hostile, sham, tribute } =
             meeting === null
-              ? { hostile: false, sham: false }
+              ? { hostile: false, sham: false, tribute: 0 }
               : stanceOf(meeting),
           gives = deal.terms(player).some((term) => !term.isTreaty()),
           ends = deal.terms().some((term) => term.isTreaty());
+
+        // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
+        if (
+          meeting !== null &&
+          deal.terms().some((term) => term instanceof PeaceTerm) &&
+          !isOfferingPeace(meeting, player) &&
+          (grudge(player, other) ||
+            (!(hostile && tribute > 0) && hadPeaceLately(player, other)))
+        ) {
+          return { reason: 'hostile', term: null };
+        }
 
         // Nothing goes to someone it is fighting, or is about to, unless that stops with it. Nor to one it won't forgive.
         return gives &&
@@ -325,7 +356,6 @@ export const register = (game: Game): void => {
       new Effect(
         (player: Player, other: Player): boolean =>
           ![player, other].some((one) => human(one) || isBarbarian(one)) &&
-          haveMet(dependencies, player, other) &&
           atPeace(dependencies, player, other) &&
           !grudge(player, other) &&
           !grudge(other, player)
@@ -345,8 +375,7 @@ export const register = (game: Game): void => {
     new Expired(
       `${PREFIX}:declaration/expired/end-agreements`,
       new Criterion(
-        (declaration: Declaration, by: Player | null): boolean =>
-          declaration instanceof Peace && by !== null
+        (declaration: Declaration, by: Player | null): boolean => by !== null
       ),
       new Effect((declaration: Declaration, by: Player | null): void => {
         const other = declaration.players().find((player) => player !== by)!;
@@ -391,11 +420,18 @@ export const register = (game: Game): void => {
             const { stance } = meeting;
 
             stance.atPeace = true;
+            stance.wasHostile = false;
 
             if (stance.hostile) {
               stance.hostile = false;
               stance.mode = 0;
             }
+          } else {
+            // In an audience, it trades with them from here on.
+            stances.set(negotiation, {
+              ...stanceOf(negotiation),
+              hostile: false,
+            });
           }
         }
       })
@@ -417,6 +453,7 @@ export const register = (game: Game): void => {
     {
       sides: sidesOf,
       isPatient,
+      mayPropose: isPatient,
       // A call to war, or to end a treaty, is only for a yes or a no.
       isNegotiable: (negotiation, raised) =>
         raised instanceof DemandTribute ||

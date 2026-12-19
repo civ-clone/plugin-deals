@@ -10,7 +10,6 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
 const Dialogue_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Dialogue"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
-const Lapsed_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Lapsed"));
 const Proposal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Proposal"));
 const ProposeDeal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/ProposeDeal"));
 const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
@@ -99,7 +98,7 @@ const registerTable = (game, prefix, own, talks) => {
     }), ownSteps = (negotiation) => ownRules
         .filter((rule) => rule.enabled() && rule.validate(negotiation))
         .map((rule) => rule.process(negotiation)), work = (negotiation) => {
-        var _a, _b;
+        var _a, _b, _c, _d;
         const sides = talks.sides(negotiation), last = negotiation.lastInteraction();
         if (sides === null || last === null || negotiation.terminated()) {
             return NONE;
@@ -113,9 +112,7 @@ const registerTable = (game, prefix, own, talks) => {
                     : answers(negotiation, person, last),
             };
         }
-        if (last instanceof Resolution_1.default &&
-            !(last instanceof Lapsed_1.default) &&
-            last.proposal() instanceof TableDeal_1.default) {
+        if (last instanceof Resolution_1.default && last.proposal() instanceof TableDeal_1.default) {
             const counter = counters.get(last);
             if (counter !== undefined) {
                 return {
@@ -139,7 +136,8 @@ const registerTable = (game, prefix, own, talks) => {
                 return { alone: true, steps: answers(negotiation, person, raised) };
             }
         }
-        const offered = ownSteps(negotiation).filter((step) => step.by() === person), mayPropose = offered.some((step) => step instanceof Terminate_1.default), mayNegotiate = last instanceof ProposeDeal_1.default &&
+        const offered = ownSteps(negotiation).filter((step) => step.by() === person), mayPropose = offered.some((step) => step instanceof Terminate_1.default) &&
+            ((_d = (_c = talks.mayPropose) === null || _c === void 0 ? void 0 : _c.call(talks, negotiation)) !== null && _d !== void 0 ? _d : true), mayNegotiate = last instanceof ProposeDeal_1.default &&
             last.deal() !== null &&
             last.by() === computer &&
             // What a Senate makes them accept can't be bargained over.

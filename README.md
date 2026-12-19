@@ -56,9 +56,9 @@ each turn, or an advance.
   paid. Calls to war, or to end a treaty, are only for a yes or a no.
 - A leader hears 4 deals before it has had enough, and gets over one each turn.
 - Two who have met are at war until they make peace. One that means to fight wants the tribute it would have demanded for
-  that, and any other makes peace for nothing.
-- A leader hands nothing to someone it is fighting unless peace comes with it, and nothing at all to one it holds a
-  grudge against. An aggressive one has a wider margin.
+  that. Any other makes peace for nothing, but not again for 16 turns, and not with one it holds a grudge against.
+- A leader hands nothing to someone it is fighting, or means to fight though they're at peace, unless peace comes with it,
+  and nothing at all to one it holds a grudge against. Late in a game every leader may mean to fight the one who leads it. An aggressive one has a wider margin.
 - Promises over time are only made at peace, and end with it.
 
 ## Trading between computer players

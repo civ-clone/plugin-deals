@@ -5,6 +5,11 @@ import Game from '@civ-clone/core-game/Game';
 export declare const PATIENCE = 4;
 /** How much of what it demanded a leader takes something else for, as a part of what that was worth to it. */
 export declare const SETTLES_FOR = 0.75;
+/**
+ * How many turns must pass after a leader made peace with a person before it makes another for nothing, as a leader comes
+ *  no more often than that of its own accord.
+ */
+export declare const PEACE_EVERY = 16;
 /** What it says once a deal has settled what it raised: after the first it goes on to what it has to say next. */
 export declare const CARRIES_ON = 'exchange-knowledge.deal',
   WELCOMES_PEACE = 'accept-peace.neutral';

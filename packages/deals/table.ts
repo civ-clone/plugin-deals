@@ -7,7 +7,6 @@ import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
-import Lapsed from '@civ-clone/core-diplomacy/Proposal/Lapsed';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
@@ -34,6 +33,8 @@ export interface TableTalks {
   sides(negotiation: Negotiation): { computer: Player; person: Player } | null;
   /** Whether the computer player will hear another deal. */
   isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may put a deal of their own where they could leave: not given, they always may. */
+  mayPropose?(negotiation: Negotiation): boolean;
   /** Whether the person may answer what the computer player raised with a deal of their own. */
   isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
   /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */
@@ -201,11 +202,7 @@ export const registerTable = (
         };
       }
 
-      if (
-        last instanceof Resolution &&
-        !(last instanceof Lapsed) &&
-        last.proposal() instanceof TableDeal
-      ) {
+      if (last instanceof Resolution && last.proposal() instanceof TableDeal) {
         const counter = counters.get(last as Decline);
 
         if (counter !== undefined) {
@@ -243,7 +240,9 @@ export const registerTable = (
       const offered = ownSteps(negotiation).filter(
           (step) => step.by() === person
         ),
-        mayPropose = offered.some((step) => step instanceof Terminate),
+        mayPropose =
+          offered.some((step) => step instanceof Terminate) &&
+          (talks.mayPropose?.(negotiation) ?? true),
         mayNegotiate =
           last instanceof ProposeDeal &&
           last.deal() !== null &&

@@ -33,7 +33,7 @@
     "@civ-clone/base-science-advance-mapmaking": "^0.1.0",
     "@civ-clone/civ1-civilization": "github:civ-clone/civ1-civilization",
     "@civ-clone/civ1-difficulty": "github:civ-clone/civ1-difficulty",
-    "@civ-clone/civ1-diplomacy": "github:civ-clone/civ1-diplomacy#v0.1.27",
+    "@civ-clone/civ1-diplomacy": "github:civ-clone/civ1-diplomacy#v0.1.28",
     "@civ-clone/civ2-diplomacy": "github:civ-clone/civ2-diplomacy#e07d5d5f82a52c46f0a6f45c55c39d33097e5fe8",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-ai-client": "^0.1.3",
