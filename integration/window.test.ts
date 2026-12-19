@@ -633,6 +633,196 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       [null, { failure: 'gone', id: null }, null]
     );
     expect('it asks by the id it was given', asked.slice(0, 2), ['a', 'b']);
+    expect(
+      'it says whether an order would be heard',
+      await Promise.all(
+        [true, false].map((turn) =>
+          answerPluginRequest('deals:heard', null, {
+            ...context,
+            isOnTurn: () => turn,
+          })
+        )
+      ),
+      [true, false]
+    );
+  }
+
+  // The Agreements report, and the notice that one is over.
+  {
+    const { agreementLines, agreementsGold, noticeFormat } = await import(
+        '@civ-clone/ui-deals/agreements'
+      ),
+      { endingOf } = await import('@civ-clone/ui-deals/ending'),
+      { agreementsReport } = await import('@civ-clone/ui-deals/page'),
+      { closeOpened } = await import('@civ-clone/ui-platform/lib/opened'),
+      { pageLeft } = await import('@civ-clone/ui-client/lib/mainMenu'),
+      { noticeText } = await import('@civ-clone/ui-client/lib/noticeText'),
+      gold = (from: 'other' | 'own', amount: number, left: number) => ({
+        ...row('GoldEachTurnTerm', from, { amount }),
+        left,
+      }),
+      agreed = {
+        id: 'Agreement-1',
+        gold: -3,
+        with: 'Greek',
+        rows: [gold('other', 2, 1), gold('own', 5, 12)] as any[],
+      },
+      broken: string[] = [],
+      lines = agreementLines([agreed], (id) => broken.push(id)) as any[];
+
+    i18next.services.formatter!.add('dealRows', noticeFormat);
+    expect(
+      'the report says what each gives, and for how much longer',
+      lines.map(({ kind, label, text, value }) => [kind, text ?? label, value]),
+      [
+        ['heading', 'With the Greeks', undefined],
+        ['fact', 'We give', '5 gold each turn, for 12 more turns'],
+        ['fact', 'They give', '2 gold each turn, for 1 more turn'],
+        ['command', 'Break off this agreement', undefined],
+      ]
+    );
+    lines.at(-1).run();
+    expect('it breaks off the one asked for', broken, ['Agreement-1']);
+    expect(
+      'it asks first',
+      lines.at(-1).confirm.body.includes('agreement with the Greeks ends'),
+      true
+    );
+    expect(
+      'with none, it says so',
+      agreementLines([], () => {}).map(({ kind }) => kind),
+      ['text']
+    );
+    expect(
+      'where none can be broken off, it says when, and has no way to',
+      agreementLines([agreed], null).map(({ kind }) => kind),
+      ['text', 'heading', 'fact', 'fact']
+    );
+
+    // Pressed, it's only sent where it would be heard, and where it wouldn't the report comes back saying so.
+    //  Once the game has been left, nothing more is heard of it.
+    for (const heard of [true, false, null, 'left']) {
+      const sent: any[] = [],
+        transport = {
+          request: async () => {
+            if (heard === 'left') {
+              pageLeft();
+            }
+
+            if (heard === null || heard === 'left') {
+              throw new Error('A watcher is not answered.');
+            }
+
+            return heard;
+          },
+          send: (...args: any[]) => sent.push(args),
+        } as any,
+        said = () =>
+          document.body.textContent.split('on your own turn.').length,
+        before = said(),
+        report = agreementsReport({ agreements: [agreed] }, transport) as any;
+
+      let closed = false;
+
+      report.on('close', () => {
+        closed = true;
+      });
+
+      // A window that's closed may still be in the page: the last is the newest.
+      const press = (label: string) =>
+        (
+          [...document.querySelectorAll('button')]
+            .filter((button) => button.textContent.trim() === label)
+            .at(-1) as any
+        ).click();
+
+      press('Break off this agreement');
+      await settled();
+      expect(
+        'nothing is sent before they are sure',
+        [sent.length, closed],
+        [0, false]
+      );
+      press('OK');
+      await settled();
+      await settled();
+
+      expect(
+        `broken off where it is heard (${heard})`,
+        [sent.length, closed, said() - before],
+        heard === true ? [1, true, 0] : [0, true, heard === 'left' ? 0 : 1]
+      );
+      closeOpened();
+    }
+
+    expect(
+      'what they come to is one figure, and none where it is nothing',
+      [
+        agreementsGold([agreed, { gold: -4 }]),
+        agreementsGold([]),
+        agreementsGold([{ gold: 2 }, { gold: -2 }]),
+      ],
+      [{ label: 'Agreements', perTurn: -7 }, null, null]
+    );
+
+    const ours = {} as any,
+      theirs = {} as any,
+      said = (reason: string, brokenBy: unknown) => {
+        const notification = {
+          key: 'Deals.ended',
+          data: endingOf(agreed, { brokenBy, reason } as any, ours),
+        };
+
+        return (['title', 'body'] as const).map((part) =>
+          noticeText(notification, part, true)
+        );
+      },
+      gave = ' We gave 5 gold each turn. They gave 2 gold each turn.',
+      everyEnding = (
+        [
+          ['done', null],
+          ['defeated', null],
+          ['uncovered', null],
+          ['war', null],
+          ['war', ours],
+          ['war', theirs],
+          ['not-given', ours],
+          ['not-given', theirs],
+          ['broken-off', ours],
+          ['broken-off', theirs],
+          ['of-another-kind', null],
+          ['of-another-kind', theirs],
+        ] as [string, unknown][]
+      ).map(([reason, brokenBy]) => said(reason, brokenBy));
+
+    expect('a done one has run its course', everyEnding[0], [
+      'An agreement is complete',
+      `Our agreement with the Greeks has run its course.${gave}`,
+    ]);
+    expect('one they broke off says who did', everyEnding[9], [
+      'An agreement is broken',
+      `The Greeks broke off our agreement.${gave}`,
+    ]);
+    expect('one ended for a reason with no words of its own', everyEnding[11], [
+      'An agreement is over',
+      `Our agreement with the Greeks is over.${gave}`,
+    ]);
+    expect(
+      'every ending has words, with nothing left to fill in',
+      everyEnding.filter(
+        ([title, body]) =>
+          !title ||
+          !body.includes('Greeks') ||
+          !body.endsWith(gave) ||
+          /[{}$]|_|undefined/.test(title + body)
+      ),
+      []
+    );
+    expect(
+      'and each its own',
+      new Set(everyEnding.slice(0, 11).map(([, body]) => body)).size,
+      11
+    );
   }
 
   finished = true;

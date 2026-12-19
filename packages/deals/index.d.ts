@@ -5,6 +5,13 @@ export { aboutOf, amountOf, withAmount } from './amounts';
 export { counterTo } from './counter';
 export { Judgement, judge } from './judge';
 export { trustIn, worthOf } from './worth';
+export {
+  Agreed,
+  BreakOffAgreement,
+  agreedBy,
+  agreedFor,
+  breakOffById,
+} from './agreed';
 export { AGREED, TableTalks, registerTable } from './table';
 export { blankIn, replyWith } from './reply';
 export { sameDeal } from './same';

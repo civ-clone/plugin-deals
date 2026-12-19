@@ -70,6 +70,9 @@ const list = (rows: Row[]): string => {
       });
 };
 
+/** `rows`, whoever gives them, one after another: "5 gold each turn and the loan of Iron (2)". */
+export const listWords = (rows: Row[]): string => list(rows);
+
 /** What whoever put `rows` says of them: what they give, what they ask for, and what both agree to. */
 export const dealWords = (rows: Row[]): string => {
   const given = list(rows.filter(({ from }) => from === 'own')),

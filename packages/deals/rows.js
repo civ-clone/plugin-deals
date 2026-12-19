@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.putOn = exports.tableOf = exports.rowsOf = exports.rowOf = void 0;
+exports.putOn = exports.tableOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
@@ -64,12 +64,14 @@ const rowOf = (term, player) => {
     };
 };
 exports.rowOf = rowOf;
-/** What is on `deal` as `player` is told of it: a treaty once, and nothing for what's still to be picked. */
-const rowsOf = (deal, player) => deal
-    .terms()
+/** `terms` as `player` is told of them: a treaty once, and nothing for what's still to be picked. */
+const rowsOfTerms = (terms, player) => terms
     .filter((term) => !(term instanceof OpenTerm_1.default) &&
     (!term.isTreaty() || term.from() === player))
     .map((term) => (0, exports.rowOf)(term, player));
+exports.rowsOfTerms = rowsOfTerms;
+/** What is on `deal` as `player` is told of it. */
+const rowsOf = (deal, player) => (0, exports.rowsOfTerms)(deal.terms(), player);
 exports.rowsOf = rowsOf;
 const dealOf = (step) => {
     const proposal = step instanceof Resolution_1.default ? step.proposal() : step;
