@@ -9,6 +9,7 @@ one of their own, and trade with each other.
 | ------------ | ------------------------------------------------------------------------------------------------- |
 | `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
+| `deals-civ1` | Civilization: the audience a person with an embassy may ask a leader for, with the table in it.   |
 
 What a deal is, and how one is checked and carried out, are
 [`core-deal`](https://github.com/civ-clone/core-deal). What runs over time is
@@ -44,6 +45,17 @@ each turn, or an advance.
 - Each deal put costs patience, as a proposal does.
 - A worse attitude or reputation means a wider margin, and promises that count for less. Being given more than it wanted
   warms a computer player, as a gift does.
+
+## Under Civilization
+
+- A person with an embassy may ask a leader for an audience, from the Intelligence Report. The table is all there is in it.
+  Leaders still come to them as they always have.
+- A leader hears 4 deals before it has had enough, and gets over one each turn.
+- Two who have met are at war until they make peace. One that means to fight wants the tribute it would have demanded for
+  that, and any other makes peace for nothing.
+- A leader hands nothing to someone it is fighting unless peace comes with it, and nothing at all to one it holds a
+  grudge against. An aggressive one has a wider margin.
+- Promises over time are only made at peace, and end with it.
 
 ## Trading between computer players
 
