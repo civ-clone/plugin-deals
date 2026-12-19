@@ -82,7 +82,7 @@ const shareBacked = (game, deal, player) => {
         : Math.min(1, (0, exports.backingOf)(game, deal, player) / promised);
 };
 exports.shareBacked = shareBacked;
-/** Whether `term` is gold each turn, which only its giver's gold stands behind. */
+/** Whether `term` costs its giver gold each turn, whatever it pays for: only their gold stands behind that. */
 const isGoldPromised = (term) => (0, owed_1.eachTurn)([term]) > 0;
 exports.isGoldPromised = isGoldPromised;
 /**
@@ -90,7 +90,8 @@ exports.isGoldPromised = isGoldPromised;
  *  that owes gold each turn isn't bought out of it. A deal on which it pays no gold changes nothing.
  *
  * `itself` is for a player asking about its own promises. With joint research on `deal`, or under way, it must have the
- *  gold now for all it owes and promises, as what it has put in is lost unless it sees it through.
+ *  gold now for all it owes and promises, whichever of them puts it in: what is paid for research is lost unless it is
+ *  seen through.
  */
 const couldKeep = (game, deal, player, itself = false) => {
     const promised = (0, owed_1.eachTurn)(deal.terms(player)), paid = paidOn(deal, player);
@@ -100,11 +101,12 @@ const couldKeep = (game, deal, player, itself = false) => {
     return (goldOf(game, player) - paid >=
         ((0, owed_1.default)(game, player) + promised) * exports.TURNS_IN_HAND &&
         (!itself ||
-            !(isResearching(deal.terms(player)) ||
+            !(isResearching(deal.terms()) ||
                 game
                     .extension(Agreement_1.agreements)
                     .getByPlayer(player)
-                    .some((agreement) => isResearching(agreement.running(player)))) ||
+                    .some((agreement) => (0, owed_1.eachTurn)(agreement.running(player)) > 0 &&
+                    isResearching(agreement.terms()))) ||
             promised * (0, agreeing_1.lengthOf)(game, deal) <= leftOver(game, deal, player)));
 };
 exports.couldKeep = couldKeep;

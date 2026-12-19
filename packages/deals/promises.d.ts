@@ -23,14 +23,15 @@ export declare const shareBacked: (
   deal: Deal | null,
   player: Player
 ) => number;
-/** Whether `term` is gold each turn, which only its giver's gold stands behind. */
+/** Whether `term` costs its giver gold each turn, whatever it pays for: only their gold stands behind that. */
 export declare const isGoldPromised: (term: Term) => boolean;
 /**
  * Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed: so one
  *  that owes gold each turn isn't bought out of it. A deal on which it pays no gold changes nothing.
  *
  * `itself` is for a player asking about its own promises. With joint research on `deal`, or under way, it must have the
- *  gold now for all it owes and promises, as what it has put in is lost unless it sees it through.
+ *  gold now for all it owes and promises, whichever of them puts it in: what is paid for research is lost unless it is
+ *  seen through.
  */
 export declare const couldKeep: (
   game: Game,

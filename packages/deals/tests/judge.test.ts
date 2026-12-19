@@ -505,6 +505,48 @@ describe('judge', (): void => {
       expect([pays(10), pays(11)]).eql(['agreed', 'refused']);
     });
 
+    it('is kept enough for where the other puts it in, and it pays them for that', async (): Promise<void> => {
+      const paid = (gold: number) => {
+        const set = together([500, gold], 3, 0),
+          { person, computer } = set;
+
+        return {
+          ...set,
+          deal: new Deal(
+            person,
+            computer,
+            new JointResearchTerm(person, computer, 3),
+            new GoldEachTurnTerm(computer, person, 2)
+          ),
+        };
+      };
+
+      expect(
+        [59, 60].map((gold) => {
+          const { game, computer, deal } = paid(gold);
+
+          return judge(game, deal, computer).answer;
+        })
+      ).eql(['refused', 'agreed']);
+
+      const { game, person, computer, deal } = paid(70),
+        pays = (gold: number) =>
+          judge(
+            game,
+            new Deal(
+              person,
+              computer,
+              new AdvanceTerm(person, computer, Pottery),
+              new GoldTerm(computer, person, gold)
+            ),
+            computer
+          ).answer;
+
+      game.playerResearch.getByPlayer(person).addAdvance(Pottery);
+      await carryOut(deal, game.rules);
+      expect([pays(10), pays(11)]).eql(['agreed', 'refused']);
+    });
+
     it('is worth less from one who catches up by it, so gold each turn isn’t a way round that', (): void => {
       const learnt = [Pottery, Bronze, Writing, Alphabet, Currency],
         answers = [[], learnt].map((known) => {
