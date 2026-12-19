@@ -4,6 +4,7 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Player from '@civ-clone/core-player/Player';
 import { TermType } from '@civ-clone/core-deal/Term';
@@ -26,10 +27,10 @@ export const askedRules = (game: Game): TermAsked[] => {
     );
 
   return [
-    // Any amount of gold, and with an embassy how much they have.
+    // Any amount of gold, for them or for research together, and with an embassy how much they have.
     new TermAsked(
       'deals:term/asked/gold',
-      asking(GoldTerm, GoldEachTurnTerm) as any,
+      asking(GoldTerm, GoldEachTurnTerm, JointResearchTerm) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] => {
         if (!knowsOf(to, from)) {
           return [{ term: new (kind as any)(from, to, 1), most: null }];

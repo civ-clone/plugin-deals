@@ -8,6 +8,7 @@ const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
+const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const carryOut_1 = require("@civ-clone/core-deal/carryOut");
@@ -16,6 +17,7 @@ const terms_1 = require("@civ-clone/core-deal/terms");
 const counter_1 = require("./counter");
 const judge_1 = require("./judge");
 const kinds_1 = require("./kinds");
+const promises_1 = require("./promises");
 const worth_1 = require("./worth");
 /** How many turns go by between one computer player's looks at what another has. */
 exports.EVERY = 10;
@@ -67,10 +69,12 @@ const advanceFor = (game, player, other, term) => {
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
- *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  instead, and `other` takes that or says what would even it up. Research together is put to them as it is, with as
+ *  much from each. Both come out ahead by what each thinks things worth,
  *  as with any deal a computer player agrees to.
  */
 const dealBetween = (game, player, other) => {
+    var _a;
     const answerTo = (...terms) => {
         const put = new Deal_1.default(player, other, ...terms);
         return (0, judge_1.judge)(game, put, other).answer === 'agreed'
@@ -78,6 +82,15 @@ const dealBetween = (game, player, other) => {
             : (0, counter_1.counterTo)(game, put, other);
     };
     for (const term of wantedFrom(game, player, other)) {
+        if (term instanceof JointResearchTerm_1.default) {
+            const [own] = (0, terms_1.choicesOf)(player, other, JointResearchTerm_1.default, game.rules), amount = Math.min(term.amount(), (_a = own === null || own === void 0 ? void 0 : own.amount()) !== null && _a !== void 0 ? _a : 0, (0, promises_1.seenThrough)(game, player, other), (0, promises_1.seenThrough)(game, other, player)), together = amount > 0
+                ? answerTo(new JointResearchTerm_1.default(other, player, amount), new JointResearchTerm_1.default(player, other, amount))
+                : null;
+            if (together !== null && suits(game, together, player)) {
+                return together;
+            }
+            continue;
+        }
         const priced = answerTo(term);
         if (priced !== null && suits(game, priced, player)) {
             return priced;

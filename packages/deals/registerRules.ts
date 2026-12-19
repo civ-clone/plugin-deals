@@ -6,6 +6,8 @@ import DealMargin from './Rules/DealMargin';
 import DealRefused, { Refusal } from './Rules/DealRefused';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
+import EachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import Low from '@civ-clone/core-rule/Priorities/Low';
@@ -45,6 +47,11 @@ export const register = (game: Game): void => {
       kindIs(GoldEachTurnTerm),
       new Effect((): boolean => true)
     ),
+    new TermInRules(
+      'deals:term/in-rules/joint-research',
+      kindIs(JointResearchTerm),
+      new Effect((): boolean => true)
+    ),
     new TrustIn(
       'deals:trust/broken-agreements',
       new Effect(
@@ -63,11 +70,13 @@ export const register = (game: Game): void => {
               .reverse()
               .find(
                 (term) =>
-                  term instanceof GoldEachTurnTerm ||
+                  term instanceof EachTurnTerm ||
                   (one === player && term instanceof GoldTerm)
               ),
           giver = [player, otherOn(deal, player)].find(
-            (one) => pays(one) !== undefined && !couldKeep(game, deal, one)
+            (one) =>
+              pays(one) !== undefined &&
+              !couldKeep(game, deal, one, one === player)
           );
 
         return giver === undefined

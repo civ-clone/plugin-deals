@@ -10,6 +10,8 @@ require("@civ-clone/base-agreement-ends-at-war/registerRules");
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const EachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm"));
+const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const Low_1 = __importDefault(require("@civ-clone/core-rule/Priorities/Low"));
@@ -34,14 +36,15 @@ exports.MARGIN = 0.1;
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 const register = (game) => {
     game.classes.register(TableDeal_1.default);
-    game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
+    game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/joint-research', (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
         exports.TRUST_LEFT ** game.extension(BrokenAgreement_1.brokenAgreements).brokenBy(other).length)), new DealMargin_1.default('deals:margin/default', new Effect_1.default(() => exports.MARGIN)), 
     // Neither what it couldn't keep itself, on this deal or an earlier one, nor what it can see the other couldn't.
     new DealRefused_1.default('deals:refused/could-not-keep', new Effect_1.default((deal, player) => {
         const pays = (one) => [...deal.terms(one)]
             .reverse()
-            .find((term) => term instanceof GoldEachTurnTerm_1.default ||
-            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined && !(0, promises_1.couldKeep)(game, deal, one));
+            .find((term) => term instanceof EachTurnTerm_1.default ||
+            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined &&
+            !(0, promises_1.couldKeep)(game, deal, one, one === player));
         return giver === undefined
             ? null
             : { reason: 'could-not-keep', term: pays(giver) };

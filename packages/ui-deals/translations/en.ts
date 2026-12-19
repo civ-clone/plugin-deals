@@ -57,6 +57,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
   'Deals.name.GoldEachTurnTerm': 'Gold each turn',
   'Deals.name.GoldTerm': 'Gold',
+  'Deals.name.JointResearchTerm': 'Gold each turn for joint research',
   'Deals.name.MapsTerm': 'World map',
   'Deals.name.PeaceTerm': 'Peace',
   'Deals.name.UnitTerm': '{{unit}}',
@@ -69,6 +70,8 @@ i18next.addResources('en', 'default', {
   'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',
+  'Deals.words.JointResearchTerm':
+    '{{count}} gold each turn towards research we both gain from',
   'Deals.words.MapsTerm': 'a map of the world',
   'Deals.words.PeaceTerm': 'peace',
   'Deals.words.UnitTerm': 'one of our units ({{unit}})',

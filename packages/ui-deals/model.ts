@@ -130,6 +130,7 @@ export class TableModel {
 const STARTS_AT: { [kind: string]: number } = {
   GoldEachTurnTerm: 2,
   GoldTerm: 50,
+  JointResearchTerm: 2,
 };
 
 export default TableModel;

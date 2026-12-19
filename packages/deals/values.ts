@@ -8,12 +8,16 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
+import { shareBacked } from './promises';
+import { trustIn } from './worth';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import { nextCost } from '@civ-clone/base-deal-term-joint-research/research';
 import { termIs } from '@civ-clone/core-deal/criteria';
 
 /**
@@ -155,6 +159,39 @@ export const valueRules = (game: Game): TermValue[] => [
       term.amount() * lengthOf(game, new Deal(term.from(), term.to(), term));
 
     return { given: total, got: total };
+  }),
+  // Whoever puts it in gets it back as research with the rest, as far as the other can be counted on to see it through.
+  rule('joint-research', JointResearchTerm, (term, deal) => {
+    const total =
+        term.amount() * lengthOf(game, new Deal(term.from(), term.to(), term)),
+      own = nextCost(game, term.from()),
+      theirs = nextCost(game, term.to()),
+      back =
+        own === null
+          ? 0
+          : total *
+            trustIn(game, term.from(), term.to()) *
+            shareBacked(game, deal, term.to()),
+      // The other catches up, by the part of an advance they get. To one who is ahead, that's as bad as losing as much
+      //  of an advance of their own, as it is with an advance (`ADVANCE_KEPT`).
+      caughtUp =
+        theirs === null
+          ? 0
+          : total * ADVANCE_KEPT * Math.max(1, (own ?? 0) / theirs),
+      // So does whoever puts it in, by their own part: to one who is ahead it's worth less, down to nothing, or they'd
+      //  pay for it with gold each turn and get round that.
+      behind =
+        own === null || theirs === null ? 0 : Math.max(0, theirs / own - 1);
+
+    return {
+      given: Math.round(total - back + caughtUp),
+      got:
+        theirs === null
+          ? 0
+          : total *
+            shareBacked(game, deal, term.from()) *
+            Math.max(0, 1 - ADVANCE_KEPT * behind),
+    };
   }),
   rule('advance', AdvanceTerm, (term, deal) => {
     // Each makes the next cost more to research, so one after another on a deal is worth as much as in deals of their own.
