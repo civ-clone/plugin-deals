@@ -286,7 +286,7 @@ export const register = (game: Game): void => {
       new Criterion(
         (term: Term, player: Player): boolean => heldWith(player) !== null
       ),
-      new Effect((term: Term, player: Player): number => {
+      new Effect((term: Term, player: Player, deal: Deal | null): number => {
         if (term.from() === player) {
           const price = priceOf(held!, term);
 
@@ -294,18 +294,29 @@ export const register = (game: Game): void => {
         }
 
         // Help against someone it is fighting, or means to, is worth what it would pay an ally for it, and little from
-        //  anyone else: all they need do is say so. Neither is worth most of what it has.
-        return term instanceof WarTerm &&
-          (atWar(dependencies, player, term.against()) ||
-            heldWith(player)!.warTarget === term.against())
-          ? Math.trunc(
-              Math.min(
-                helpBonus(dependencies, player, term.against()),
-                goldOf(game, player) * (1 - KEPT)
-              ) *
-                (allied(dependencies, player, term.from()) ? 1 : HELP_FOR_HIRE)
-            )
-          : 0;
+        //  anyone else: all they need do is say so. However many wars they join, they're worth no more than half of what
+        //  it has between them, so each is worth what the ones before it on the deal leave of that.
+        if (!(term instanceof WarTerm)) {
+          return 0;
+        }
+
+        const terms = deal?.terms(term.from()) ?? [],
+          at = terms.indexOf(term),
+          help = (one: WarTerm): number =>
+            atWar(dependencies, player, one.against()) ||
+            heldWith(player)!.warTarget === one.against()
+              ? helpBonus(dependencies, player, one.against())
+              : 0,
+          before = terms
+            .slice(0, Math.max(at, 0))
+            .filter((one): one is WarTerm => one instanceof WarTerm)
+            .reduce((total, one) => total + help(one), 0),
+          left = Math.max(0, goldOf(game, player) * (1 - KEPT) - before);
+
+        return Math.trunc(
+          Math.min(help(term), left) *
+            (allied(dependencies, player, term.from()) ? 1 : HELP_FOR_HIRE)
+        );
       })
     ),
 
@@ -353,8 +364,12 @@ export const register = (game: Game): void => {
           const against = price?.against ?? null,
             { person } = heldWith(player)!.sides;
 
-          if (term instanceof AllianceTerm && against !== null) {
-            enemies.set(held!, against);
+          if (term instanceof AllianceTerm) {
+            if (against === null) {
+              enemies.delete(held!);
+            } else {
+              enemies.set(held!, against);
+            }
           }
 
           if (

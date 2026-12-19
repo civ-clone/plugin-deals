@@ -138,19 +138,27 @@ const register = (game) => {
         !(0, standing_1.atWar)(dependencies, from, player))
         .map((player) => new WarTerm_1.default(from, to, player)))), 
     // What it would ask for a treaty, a war or a withdrawal is what that costs it.
-    new TermValue_1.default(`${PREFIX}:term/value/talks`, only(AllianceTerm_1.default, CeasefireTerm_1.default, PeaceTerm_1.default, WarTerm_1.default, WithdrawalTerm_1.default), new Criterion_1.default((term, player) => heldWith(player) !== null), new Effect_1.default((term, player) => {
+    new TermValue_1.default(`${PREFIX}:term/value/talks`, only(AllianceTerm_1.default, CeasefireTerm_1.default, PeaceTerm_1.default, WarTerm_1.default, WithdrawalTerm_1.default), new Criterion_1.default((term, player) => heldWith(player) !== null), new Effect_1.default((term, player, deal) => {
+        var _a;
         if (term.from() === player) {
             const price = priceOf(held, term);
             return (price === null || price === void 0 ? void 0 : price.answer) === 'yes' ? 0 - price.gold : 0;
         }
         // Help against someone it is fighting, or means to, is worth what it would pay an ally for it, and little from
-        //  anyone else: all they need do is say so. Neither is worth most of what it has.
-        return term instanceof WarTerm_1.default &&
-            ((0, standing_1.atWar)(dependencies, player, term.against()) ||
-                heldWith(player).warTarget === term.against())
-            ? Math.trunc(Math.min((0, talks_1.helpBonus)(dependencies, player, term.against()), (0, trade_1.goldOf)(game, player) * (1 - trade_1.KEPT)) *
-                ((0, standing_1.allied)(dependencies, player, term.from()) ? 1 : exports.HELP_FOR_HIRE))
-            : 0;
+        //  anyone else: all they need do is say so. However many wars they join, they're worth no more than half of what
+        //  it has between them, so each is worth what the ones before it on the deal leave of that.
+        if (!(term instanceof WarTerm_1.default)) {
+            return 0;
+        }
+        const terms = (_a = deal === null || deal === void 0 ? void 0 : deal.terms(term.from())) !== null && _a !== void 0 ? _a : [], at = terms.indexOf(term), help = (one) => (0, standing_1.atWar)(dependencies, player, one.against()) ||
+            heldWith(player).warTarget === one.against()
+            ? (0, talks_1.helpBonus)(dependencies, player, one.against())
+            : 0, before = terms
+            .slice(0, Math.max(at, 0))
+            .filter((one) => one instanceof WarTerm_1.default)
+            .reduce((total, one) => total + help(one), 0), left = Math.max(0, (0, trade_1.goldOf)(game, player) * (1 - trade_1.KEPT) - before);
+        return Math.trunc(Math.min(help(term), left) *
+            ((0, standing_1.allied)(dependencies, player, term.from()) ? 1 : exports.HELP_FOR_HIRE));
     })), 
     // What it won't do at any price.
     new DealRefused_1.default(`${PREFIX}:refused/hostile`, new Criterion_1.default((deal, player) => heldWith(player) !== null), new Effect_1.default((deal, player) => {
@@ -174,8 +182,13 @@ const register = (game) => {
                 return { reason: 'unwilling', term };
             }
             const against = (_a = price === null || price === void 0 ? void 0 : price.against) !== null && _a !== void 0 ? _a : null, { person } = heldWith(player).sides;
-            if (term instanceof AllianceTerm_1.default && against !== null) {
-                enemies.set(held, against);
+            if (term instanceof AllianceTerm_1.default) {
+                if (against === null) {
+                    enemies.delete(held);
+                }
+                else {
+                    enemies.set(held, against);
+                }
             }
             if (against !== null &&
                 !(0, standing_1.atWar)(dependencies, person, against) &&

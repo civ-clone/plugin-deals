@@ -127,7 +127,15 @@ export const registerTable = (
         const refusal = new Decline(computer, put, rules),
           counter = counterTo(game, deal, computer, least);
 
-        if (counter !== null) {
+        // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+        if (
+          counter !== null &&
+          checkDeal(
+            counter,
+            rules,
+            new TableDeal(computer, negotiation, { deal: counter }, rules)
+          ) === null
+        ) {
           counters.set(refusal, counter);
         }
 
