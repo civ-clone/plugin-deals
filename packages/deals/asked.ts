@@ -72,21 +72,6 @@ export const askedRules = (game: Game): TermAsked[] => {
         { term: new MapsTerm(from, to), most: null },
       ])
     ),
-    // A treaty is asked for with the same on the player's own side, so it says nothing of theirs.
-    new TermAsked(
-      'deals:term/asked/treaty',
-      new Criterion(
-        (from: Player, to: Player, kind: TermType): boolean =>
-          ![GoldTerm, GoldEachTurnTerm, AdvanceTerm, MapsTerm].includes(
-            kind as any
-          )
-      ) as any,
-      new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
-        choicesOf(from, to, kind, game.rules)
-          .filter((term) => term.isTreaty())
-          .map((term) => ({ term, most: null }))
-      )
-    ),
   ];
 };
 

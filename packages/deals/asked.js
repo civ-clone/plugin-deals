@@ -50,10 +50,6 @@ const askedRules = (game) => {
         new TermAsked_1.default('deals:term/asked/maps', asking(MapsTerm_1.default), new Effect_1.default((from, to) => [
             { term: new MapsTerm_1.default(from, to), most: null },
         ])),
-        // A treaty is asked for with the same on the player's own side, so it says nothing of theirs.
-        new TermAsked_1.default('deals:term/asked/treaty', new Criterion_1.default((from, to, kind) => ![GoldTerm_1.default, GoldEachTurnTerm_1.default, AdvanceTerm_1.default, MapsTerm_1.default].includes(kind)), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
-            .filter((term) => term.isTreaty())
-            .map((term) => ({ term, most: null })))),
     ];
 };
 exports.askedRules = askedRules;

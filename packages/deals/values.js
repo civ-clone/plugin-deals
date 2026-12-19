@@ -41,7 +41,8 @@ const knowing = (research, more) => more.length === 0
         complete: {
             value: () => [
                 ...research.complete(),
-                ...more.map((AdvanceType) => new AdvanceType()),
+                // Made without their constructors, which would use up ids that a saved game carries.
+                ...more.map((AdvanceType) => Object.create(AdvanceType.prototype)),
             ],
         },
         completed: {
