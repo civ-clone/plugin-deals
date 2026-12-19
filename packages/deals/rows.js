@@ -126,7 +126,8 @@ openIn = (choices, player) => {
 };
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
- *  nothing of the other player that `player` doesn't know: neither what they have, nor what they would make of it.
+ *  nothing of what the other player has without an embassy, but for advances: `player` can't offer them one they know,
+ *  as in a rule set's own talks, so one that isn't there to give is one they have.
  */
 const tableOf = (game, player, choices) => {
     var _a;
@@ -161,7 +162,6 @@ const tableOf = (game, player, choices) => {
                 accept: idOf((step) => step instanceof Accept_1.default),
                 decline: idOf((step) => step instanceof Decline_1.default),
             },
-        leave: idOf((step) => step instanceof Terminate_1.default),
         others: choices
             .filter(({ step }) => {
             var _a, _b;

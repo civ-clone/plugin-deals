@@ -74,7 +74,9 @@ const registerTable = (game, prefix, own, talks) => {
                 return new Accept_1.default(computer, put, rules);
             }
             const refusal = new Decline_1.default(computer, put, rules), counter = (0, counter_1.counterTo)(game, deal, computer, least);
-            if (counter !== null) {
+            // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+            if (counter !== null &&
+                (0, settle_1.checkDeal)(counter, rules, new TableDeal_1.default(computer, negotiation, { deal: counter }, rules)) === null) {
                 counters.set(refusal, counter);
             }
             return refusal;

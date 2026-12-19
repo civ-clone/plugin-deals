@@ -32,9 +32,10 @@ i18next.addResources('en', 'default', {
   'Deals.accept': 'Accept this deal',
 
   'Deals.failure.amount': 'Give a whole amount, no more than there is.',
+  'Deals.failure.closed': 'There is no table to put a deal on just now.',
   'Deals.failure.empty': 'There is nothing on the table.',
   'Deals.failure.gone':
-    'That can’t be put any more. Close the table and try again.',
+    'That can’t be put any more. Take it off the table and try again.',
   'Deals.failure.invalid': 'You can’t give that.',
   'Deals.failure.repeated': 'The same thing is on the table twice.',
   'Deals.failure.together':

@@ -51,8 +51,6 @@ export type TableData = {
     accept: string | null;
     decline: string | null;
   } | null;
-  // The answer that ends the talks, if they can be.
-  leave: string | null;
   // What else could be said that no deal on the table would come to.
   others: string[];
 };
@@ -234,7 +232,8 @@ const dealOf = (step: IAction): Deal | null => {
 
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
- *  nothing of the other player that `player` doesn't know: neither what they have, nor what they would make of it.
+ *  nothing of what the other player has without an embassy, but for advances: `player` can't offer them one they know,
+ *  as in a rule set's own talks, so one that isn't there to give is one they have.
  */
 export const tableOf = (
   game: Game,
@@ -293,7 +292,6 @@ export const tableOf = (
             accept: idOf((step) => step instanceof Accept),
             decline: idOf((step) => step instanceof Decline),
           },
-    leave: idOf((step) => step instanceof Terminate),
     others: choices
       .filter(
         ({ step }) =>

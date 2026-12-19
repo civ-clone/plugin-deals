@@ -38,8 +38,8 @@ each turn, or an advance.
 
 - A person can put a deal on the table wherever the talks' menu is, and in place of a yes or a no to most of what the
   computer player raises. That stands until a deal settles it or they answer it.
-- Help in a war it is fighting, or means to, is worth what its talks would pay an ally for it, up to half of its gold, and a
-  quarter of that from anyone else.
+- Help in a war it is fighting, or means to, is worth what its talks would pay an ally for it, and a quarter of
+  that from anyone else. However many wars are on a deal, they're worth no more than half of its gold between them.
 - A treaty, a war or a withdrawal costs what the talks would ask for it put on its own, and what they would refuse is
   refused, so the table is no way round them. A deal that is just one of the menu's own proposals is that proposal.
 - Each deal put costs patience, as a proposal does.

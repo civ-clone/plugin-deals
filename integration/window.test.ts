@@ -82,7 +82,6 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       both: [row('PeaceTerm', 'both')],
       start: [],
       standing: null,
-      leave: 'leave',
       others: ['war'],
     },
     step = (id: string, _: string) => ({ id, value: { _, __: [_] } }),
@@ -92,33 +91,38 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       leads = true,
       replies = [] as unknown[],
       table = data as unknown,
+      kept = undefined as any,
     } = {}) => {
       const asked: any[] = [],
         answered: string[] = [],
-        shown = new TableWindow({
-          choice: step(choiceId, 'TableDeal'),
-          choices: [
-            step(choiceId, 'TableDeal'),
-            ...(leads ? [step('leave', 'Terminate')] : []),
-            step('war', 'JoinWar'),
-            step('no', 'Decline'),
-          ],
-          negotiation: { players: [us, them], interactions: [] },
-          us,
-          transport: {
-            request: async ({ data }: any) => {
-              asked.push(data);
+        shown = new TableWindow(
+          {
+            choice: step(choiceId, 'TableDeal'),
+            choices: [
+              step(choiceId, 'TableDeal'),
+              ...(leads ? [step('leave', 'Terminate')] : []),
+              step('war', 'JoinWar'),
+              step('no', 'Decline'),
+              step('yes', 'Accept'),
+            ],
+            negotiation: { players: [us, them], interactions: [] },
+            us,
+            transport: {
+              request: async ({ data }: any) => {
+                asked.push(data);
 
-              const [, name] = [data, data?.name];
+                const [, name] = [data, data?.name];
 
-              return asked.length === 1 ? table : replies.shift() ?? name;
+                return asked.length === 1 ? table : replies.shift() ?? name;
+              },
             },
-          },
-          answer: (id: string) => {
-            answered.push(id);
-            shown.close();
-          },
-        } as any),
+            answer: (id: string) => {
+              answered.push(id);
+              shown.close();
+            },
+          } as any,
+          kept
+        ),
         element = shown.element(),
         find = (text: string): HTMLButtonElement =>
           [...element.querySelectorAll('button')].find((button) =>
@@ -261,7 +265,9 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   await settled();
   expect('put, it answers with the step', refused.answered, ['deal']);
 
-  const behind = open({ choiceId: 'third', leads: false });
+  // What a game keeps, as `page.ts` does.
+  const kept = { last: null },
+    behind = open({ choiceId: 'third', leads: false, kept });
 
   await settled();
   behind.press('Gold');
@@ -269,17 +275,173 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   behind.escape();
   expect('closed, it answers nothing', behind.answered, []);
 
-  const again = open({ choiceId: 'third', leads: false });
+  const again = open({ choiceId: 'third', leads: false, kept });
 
   await settled();
   expect('opened again, it has what it had', again.input()?.value, '70');
   again.shown.close();
 
-  const other = open({ choiceId: 'fourth', leads: false });
+  const afresh = open({
+    choiceId: 'third',
+    leads: false,
+    kept: { last: null },
+  });
+
+  await settled();
+  expect('in another game, it has nothing', afresh.input(), null);
+  afresh.shown.close();
+
+  const agreed = open({
+    choiceId: 'answered',
+    kept,
+    replies: [{ answer: 'deal' }],
+  });
+
+  await settled();
+  agreed.press('Gold');
+  agreed.press('Propose');
+  await settled();
+  expect('put, nothing is kept for another time', kept.last, null);
+
+  const other = open({ choiceId: 'fourth', leads: false, kept });
 
   await settled();
   expect('another step’s starts as it should', other.input(), null);
   other.shown.close();
+
+  // A deal of the other's, as it stands.
+  const standing = { own: 'GoldTerm:own', both: 'PeaceTerm:both' },
+    theirs = {
+      ...data,
+      start: [{ id: standing.own, amount: 88 }, { id: standing.both }],
+      standing: {
+        accept: 'yes',
+        decline: 'no',
+        put: [{ id: standing.own, amount: 88 }, { id: standing.both }],
+      },
+    },
+    texts = ({ element }: { element: Element }) =>
+      [...element.querySelectorAll('.deals-actions button')].map(
+        (one) => one.textContent
+      ),
+    stands = open({
+      choiceId: 'standing',
+      table: theirs,
+      replies: [{ answer: 'yes' }],
+    });
+
+  expect(
+    'leading the talks, it has no close button, as leaving is an answer',
+    stands.element.querySelector('.close'),
+    null
+  );
+  stands.escape();
+  expect('Escape answers nothing before it is there', stands.answered, []);
+  await settled();
+
+  const [accept, , leave] = texts(stands);
+
+  expect(
+    'a deal that stands is there to accept, as a whole, or turn down',
+    [accept, texts(stands).length, stands.input().value],
+    ['Accept this deal', 4, '88']
+  );
+  stands.type('80');
+  expect(
+    'changed, it is proposed, and the one that stood can still be accepted',
+    [texts(stands)[0], texts(stands).length, texts(stands).includes(leave)],
+    ['Propose this deal', 5, true]
+  );
+  stands.type('88');
+  stands.press('Accept this deal');
+  await settled();
+  expect('as it stood, it is accepted', stands.answered, ['yes']);
+
+  const declines = open({ choiceId: 'declines', table: theirs });
+
+  await settled();
+  // The second: the first accepts it.
+  [
+    ...declines.element.querySelectorAll('.deals-actions button'),
+  ][1].dispatchEvent(new Event('click', { bubbles: true }));
+  expect('or turned down', declines.answered, ['no']);
+
+  const elsewhere = open({ choiceId: 'elsewhere' });
+
+  await settled();
+  expect(
+    'what else there is to say is under a heading of its own',
+    [
+      elsewhere.element.querySelector('.deals-actions summary')?.textContent,
+      elsewhere.element.querySelectorAll('.deals-actions details button')
+        .length,
+    ],
+    ['Something else…', 1]
+  );
+  elsewhere.element
+    .querySelector('.deals-actions details button')!
+    .dispatchEvent(new Event('click', { bubbles: true }));
+  expect('and answers', elsewhere.answered, ['war']);
+
+  const marked = open({
+    choiceId: 'marked',
+    table: {
+      ...data,
+      own: [row('UnitTerm', 'own', { about: { unit: '<b>Legion</b>' } })],
+    },
+  });
+
+  await settled();
+  marked.press('Legion');
+  expect(
+    'names from the game are text, never markup',
+    [
+      marked.element.querySelector('b'),
+      marked.element.querySelector('li span')!.textContent,
+    ],
+    [null, '<b>Legion</b>']
+  );
+
+  const wrong = open({
+    choiceId: 'wrong',
+    replies: [{ failure: 'invalid', id: 'GoldTerm:own' }],
+  });
+
+  await settled();
+  wrong.press('Gold');
+  wrong.press('Propose');
+  await settled();
+
+  const marks = () => [
+    wrong.element.querySelectorAll('.deals-wrong').length,
+    wrong.input().getAttribute('aria-invalid'),
+    wrong.element.querySelector(
+      `#${wrong.input().getAttribute('aria-describedby') ?? 'none'}`
+    ) !== null,
+  ];
+
+  expect('what was refused is marked, and says why', marks(), [
+    1,
+    'true',
+    true,
+  ]);
+  wrong.type('20');
+  expect('until it is changed', marks(), [0, null, false]);
+
+  const empty = open({
+    choiceId: 'empty',
+    table: { ...data, own: [], other: [], both: [row('PeaceTerm', 'both')] },
+  });
+
+  await settled();
+  empty.press('Peace');
+  focused = null;
+  empty.press('Take Peace off');
+  expect(
+    'the keys go back to what was taken off',
+    focused?.textContent,
+    'Peace'
+  );
 
   const gone = open({ choiceId: 'fifth', table: null });
 
@@ -292,7 +454,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   expect(
     'with no table, every other answer is there, once',
     [...gone.element.querySelectorAll('.deals-actions button')].length,
-    3
+    4
   );
 
   expect(

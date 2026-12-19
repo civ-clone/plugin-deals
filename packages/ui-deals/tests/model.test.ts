@@ -27,7 +27,6 @@ const row = (
     both: [row('PeaceTerm', '', 'both')],
     start: [],
     standing: null,
-    leave: null,
     others: [],
     ...changes,
   });
