@@ -80,8 +80,8 @@ export type CouldPut = {
   terms: Term[];
 };
 /**
- * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the player may ask for by what
- *  they know. `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
+ * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the rules say may be asked
+ *  for (`TermAsked`). `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
  *  which can be put back to them. `mayAsk` leaves out what could never be given to what it's put as, whoever has it.
  */
 export declare const offersOf: (

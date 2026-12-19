@@ -92,6 +92,7 @@ import { replyWith } from '@civ-clone/deals/reply';
 
 class Bronze extends Advance {}
 class Writing extends Advance {}
+class Pottery extends Advance {}
 
 class Greek extends Civilization {}
 class English extends Civilization {}
@@ -1558,7 +1559,7 @@ describe('deals between two people', (): void => {
     );
   });
 
-  it('has a table of its own, which says nothing a player doesn’t know', async (): Promise<void> => {
+  it('has a table of its own, which doesn’t say how much gold the other has', async (): Promise<void> => {
     const set = setUp({
         people: [0, 1],
         known: [[Bronze], [Writing], []],
@@ -1571,7 +1572,8 @@ describe('deals between two people', (): void => {
         ...new Set(rows.map(({ kind }) => kind)),
       ];
 
-    game.advances.register(Bronze, Writing);
+    // One that either could learn next.
+    game.advances.register(Bronze, Writing, Pottery);
 
     const table = tableBetween(game, ann, 'English')!;
 

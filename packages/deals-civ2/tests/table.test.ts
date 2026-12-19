@@ -1986,7 +1986,7 @@ describe('what the person is told of the table', (): void => {
         .map((step, index) => ({ id: `choice-${index}`, step })),
     ids = (rows: { id: string }[]): string[] => rows.map(({ id }) => id).sort();
 
-  it('is what they could give, and only what they know they may ask for', async (): Promise<void> => {
+  it('is what they could give, and what they may ask for, but not how much gold it has', async (): Promise<void> => {
     const set = named({
         gold: [500, 737, 0],
         known: [[Writing], [Bronze], []],

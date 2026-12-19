@@ -10,8 +10,9 @@ import { TermType } from '@civ-clone/core-deal/Term';
 export type Asked = { term: Term; most: number | null };
 
 /**
- * What `to` may ask `from` for of one kind of term, going by what `to` knows of them and no more: what is asked for may
- *  turn out not to be theirs to give. A kind that no rule answers for can't be asked for.
+ * What `to` may ask `from` for of one kind of term. What `to` sees of it, they're told, so anything it would give away that
+ *  they shouldn't know, such as how much gold `from` has, is left out: it may then turn out not to be theirs to give. A
+ *  kind that no rule answers for can't be asked for.
  */
 export class TermAsked extends Rule<
   [from: Player, to: Player, kind: TermType],
