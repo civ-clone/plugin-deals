@@ -18,10 +18,15 @@ const choicesOf = (asking: Asking, choiceId: unknown): Choice[] =>
 //  offered, so there's nothing to ask outside their own talks.
 contribute('@civ-clone/ui-deals', {
   requests: {
-    'deals:table': ({ choiceId } = {}, { player, asking }) =>
-      tableOf(defaultGame, player, choicesOf(asking, choiceId)) as any,
-    'deals:put': ({ choiceId, put } = {}, { player, asking }) =>
-      putOn(defaultGame, player, choicesOf(asking, choiceId), put) as any,
+    'deals:table': (asked, { player, asking }) =>
+      tableOf(defaultGame, player, choicesOf(asking, asked?.choiceId)) as any,
+    'deals:put': (asked, { player, asking }) =>
+      putOn(
+        defaultGame,
+        player,
+        choicesOf(asking, asked?.choiceId),
+        asked?.put
+      ) as any,
   },
 });
 

@@ -64,6 +64,7 @@ const named = (
 export class TableWindow extends Window {
   #answer: TalksChoiceContext['answer'];
   #answered = false;
+  #closed = false;
   #body: HTMLElement;
   #context: TalksChoiceContext;
   #kept: Kept;
@@ -72,7 +73,8 @@ export class TableWindow extends Window {
   // The kinds whose lists are open, kept as the table is drawn again.
   #open = new Set<string>();
   // Why a deal couldn't be put, or that there's no table to put one on.
-  #failure: PutFailure | { failure: 'closed'; id: null } | null = null;
+  #failure: PutFailure | { failure: 'closed' | 'failed'; id: null } | null =
+    null;
   // A second press while the first is being answered does nothing. The button isn't disabled, which would lose the focus.
   #putting = false;
 
@@ -113,6 +115,11 @@ export class TableWindow extends Window {
         })
       )
       .then((data) => {
+        // What was kept is for the next that's opened.
+        if (this.#closed) {
+          return;
+        }
+
         if (data === null) {
           throw new TypeError('There is no table at this point in the talks.');
         }
@@ -150,6 +157,7 @@ export class TableWindow extends Window {
       };
     }
 
+    this.#closed = true;
     super.close();
   }
 
@@ -168,6 +176,10 @@ export class TableWindow extends Window {
   }
 
   #say(choiceId: string): void {
+    if (this.#answered) {
+      return;
+    }
+
     this.#answered = true;
     this.#answer(choiceId);
   }
@@ -492,6 +504,10 @@ export class TableWindow extends Window {
     }
 
     this.#putting = true;
+    // What's being answered is what was on it.
+    this.#body
+      .querySelectorAll('.deals-side')
+      .forEach((side) => side.setAttribute('inert', ''));
 
     try {
       const reply = await this.#context.transport.request(
@@ -501,16 +517,29 @@ export class TableWindow extends Window {
         })
       );
 
+      if (this.#closed) {
+        return;
+      }
+
       if ('answer' in reply) {
         this.#say(reply.answer);
 
         return;
       }
 
-      this.#failure = reply;
+      // The table itself has gone, and nothing on it is to blame.
+      this.#failure =
+        reply.failure === 'gone' && reply.id === null
+          ? { failure: 'closed', id: null }
+          : reply;
     } catch (error) {
       console.error(error);
-      this.#failure = { failure: 'gone', id: null };
+
+      if (this.#closed) {
+        return;
+      }
+
+      this.#failure = { failure: 'failed', id: null };
     }
 
     this.#putting = false;

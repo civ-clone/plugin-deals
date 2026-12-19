@@ -36,6 +36,7 @@ i18next.addResources('en', 'default', {
   'Deals.failure.amount': 'Give a whole amount, no more than there is.',
   'Deals.failure.closed': 'There is no table to put a deal on just now.',
   'Deals.failure.empty': 'There is nothing on the table.',
+  'Deals.failure.failed': 'That couldn’t be put. Try again.',
   'Deals.failure.gone':
     'That can’t be put any more. Take it off the table and try again.',
   'Deals.failure.invalid': 'You can’t give that.',
@@ -52,7 +53,7 @@ i18next.addResources('en', 'default', {
 
   'Deals.name.AdvanceTerm': '{{advance}}',
   'Deals.name.AllianceTerm': 'An alliance',
-  'Deals.name.CeasefireTerm': 'A cease-fire',
+  'Deals.name.CeasefireTerm': 'A ceasefire',
   'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
   'Deals.name.GoldEachTurnTerm': 'Gold each turn',
   'Deals.name.GoldTerm': 'Gold',
@@ -64,7 +65,7 @@ i18next.addResources('en', 'default', {
 
   'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
   'Deals.words.AllianceTerm': 'an alliance',
-  'Deals.words.CeasefireTerm': 'a cease-fire',
+  'Deals.words.CeasefireTerm': 'a ceasefire',
   'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',

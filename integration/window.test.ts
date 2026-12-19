@@ -108,12 +108,16 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
             negotiation: { players: [us, them], interactions: [] },
             us,
             transport: {
-              request: async ({ data }: any) => {
-                asked.push(data);
+              request: async (request: any) => {
+                asked.push(request.args()[0]);
 
-                const [, name] = [data, data?.name];
+                const reply = asked.length === 1 ? table : replies.shift();
 
-                return asked.length === 1 ? table : replies.shift() ?? name;
+                if (reply instanceof Error) {
+                  throw reply;
+                }
+
+                return reply;
               },
             },
             answer: (id: string) => {
@@ -261,9 +265,77 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     ],
     [2, 1, true, []]
   );
+  expect('it asks for its own table, then puts what is on it', refused.asked, [
+    { name: 'deals:table', data: { choiceId: 'second' } },
+    {
+      name: 'deals:put',
+      data: {
+        choiceId: 'second',
+        put: [{ id: 'GoldTerm:own', amount: 50 }],
+      },
+    },
+  ]);
+  refused.type('60');
   refused.press('Propose');
+  expect(
+    'nothing on it can be changed while it is being answered',
+    refused.element.querySelectorAll('.deals-side:not([inert])').length,
+    0
+  );
   await settled();
+  expect('changed, it puts that', refused.asked[2].data.put, [
+    { id: 'GoldTerm:own', amount: 60 },
+  ]);
   expect('put, it answers with the step', refused.answered, ['deal']);
+
+  const logged = console.error;
+
+  console.error = () => {};
+
+  const dropped = open({
+      choiceId: 'dropped',
+      replies: [
+        new Error('gone'),
+        { failure: 'gone', id: null },
+        { failure: 'gone', id: 'GoldTerm:own' },
+        { answer: 'deal' },
+      ],
+    }),
+    says = () => dropped.element.querySelector('.deals-failure')?.textContent;
+
+  await settled();
+  dropped.press('Gold');
+
+  const reasons = [];
+
+  for (let i = 0; i < 3; i++) {
+    dropped.press('Propose');
+    await settled();
+    reasons.push(says());
+  }
+
+  console.error = logged;
+  expect('it says what went wrong', reasons, [
+    'That couldn’t be put. Try again.',
+    'There is no table to put a deal on just now.',
+    'That can’t be put any more. Take it off the table and try again.',
+  ]);
+  dropped.press('Propose');
+  await settled();
+  expect('and can be tried again', dropped.answered, ['deal']);
+
+  const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
+
+  await settled();
+  left.press('Gold');
+  left.press('Propose');
+  left.element
+    .querySelector('[data-key="leave"]')!
+    .dispatchEvent(new Event('click', { bubbles: true }));
+  await settled();
+  expect('left while it is being answered, it is only left', left.answered, [
+    'leave',
+  ]);
 
   // What a game keeps, as `page.ts` does.
   const kept = { last: null },
@@ -274,6 +346,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   behind.type('70');
   behind.escape();
   expect('closed, it answers nothing', behind.answered, []);
+
+  // Closed again before it is laid.
+  open({ choiceId: 'third', leads: false, kept }).escape();
+  await settled();
 
   const again = open({ choiceId: 'third', leads: false, kept });
 
@@ -479,6 +555,85 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       'We offer you 3 IncenseTerm and an end to the treaty with the Greeks.',
     ]
   );
+
+  // The page's part.
+  {
+    const { GameScope } = await import('@civ-clone/ui-platform/lib/registry'),
+      { talksChoices } = await import('@civ-clone/ui-client/lib/talksChoices'),
+      { interactionWords } = await import(
+        '@civ-clone/ui-client/lib/interactionWords'
+      ),
+      { default: page } = await import('@civ-clone/ui-deals/page'),
+      scope = new GameScope();
+
+    page(scope);
+
+    const { opensFirst } = talksChoices.get('TableDeal')!,
+      first = (last: object | null, ...choices: string[]) =>
+        opensFirst!({
+          choices: choices.map((name) => step(name, name)),
+          negotiation: { interactions: last === null ? [] : [last] },
+        } as any);
+
+    expect(
+      'it opens at once leading the talks, and where they are about a deal of the table’s',
+      [
+        first({ _: 'Accept' }, 'TableDeal', 'Terminate'),
+        first({ _: 'TableDeal' }, 'Accept', 'TableDeal'),
+        first({ _: 'Decline', proposal: { _: 'TableDeal' } }, 'TableDeal'),
+      ],
+      [true, true, true]
+    );
+    expect(
+      'and not where the other raises something, which is shown as they say it',
+      [first({ _: 'DemandTribute' }, 'Accept', 'TableDeal'), first(null)],
+      [false, false]
+    );
+
+    const words = interactionWords.get('TableDeal')!;
+
+    expect(
+      'a deal is worded by what is on it, and one not put yet by what it is for',
+      [
+        words({ rows: [row('GoldTerm', 'own', { amount: 5 })] } as any, true),
+        words({ rows: null } as any, true),
+      ],
+      ['We offer you 5 gold.', 'Let us put a deal together…']
+    );
+    scope.dispose();
+  }
+
+  // The worker's part: each request is answered by the steps the player is being asked about, and no others.
+  {
+    const { answerPluginRequest } = await import(
+        '@civ-clone/ui-worker-client/contributions'
+      ),
+      asked: string[] = [],
+      context = {
+        player: us,
+        asking: (id: string) => {
+          asked.push(id);
+
+          return null;
+        },
+      } as any;
+
+    await import('@civ-clone/ui-deals/worker');
+    expect(
+      'with nothing being asked, there is no table, and nothing can be put',
+      [
+        await answerPluginRequest('deals:table', { choiceId: 'a' }, context),
+        await answerPluginRequest(
+          'deals:put',
+          { choiceId: 'b', put: [{ id: 'GoldTerm:own', amount: 1 }] },
+          context
+        ),
+        await answerPluginRequest('deals:table', null, context),
+      ],
+      [null, { failure: 'gone', id: null }, null]
+    );
+    expect('it asks by the id it was given', asked.slice(0, 2), ['a', 'b']);
+  }
 
   finished = true;
   opened.forEach((one) => one.close());

@@ -10,6 +10,7 @@ one of their own, and trade with each other.
 | `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
 | `deals-civ1` | Civilization: the audience a person with an embassy may ask a leader for, with the table in it.   |
+| `ui-deals`   | The table on the page: its window, its words, and what the page asks of the game for it.          |
 
 What a deal is, and how one is checked and carried out, are
 [`core-deal`](https://github.com/civ-clone/core-deal). What runs over time is
