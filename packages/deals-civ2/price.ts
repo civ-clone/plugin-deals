@@ -12,7 +12,6 @@ import {
 } from '@civ-clone/library-diplomacy/Proposals';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import AllianceTerm from '@civ-clone/base-deal-term-alliance/AllianceTerm';
-import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
 import Game from '@civ-clone/core-game/Game';
 import { IProposal } from '@civ-clone/core-diplomacy/Negotiation/Proposal';
@@ -134,11 +133,6 @@ export const priced = (game: Game, talks: Talks) => {
       return ask(negotiation, meeting, ProposeAlliance.name, (person) =>
         put.alliance(person, negotiation)
       );
-    }
-
-    // Nobody but a computer player raises a ceasefire.
-    if (term instanceof CeasefireTerm) {
-      return NO;
     }
 
     // It takes no unit it wouldn't take as a gift.

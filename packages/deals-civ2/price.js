@@ -8,7 +8,6 @@ const talks_1 = require("@civ-clone/civ2-diplomacy/lib/talks");
 const Proposals_1 = require("@civ-clone/library-diplomacy/Proposals");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const AllianceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance/AllianceTerm"));
-const CeasefireTerm_1 = __importDefault(require("@civ-clone/base-deal-term-ceasefire/CeasefireTerm"));
 const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Proposals/DemandTribute"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
@@ -71,10 +70,6 @@ const priced = (game, talks) => {
         }
         if (term instanceof AllianceTerm_1.default) {
             return ask(negotiation, meeting, Proposals_1.ProposeAlliance.name, (person) => put.alliance(person, negotiation));
-        }
-        // Nobody but a computer player raises a ceasefire.
-        if (term instanceof CeasefireTerm_1.default) {
-            return NO;
         }
         // It takes no unit it wouldn't take as a gift.
         if (term instanceof UnitTerm_1.default && term.to() === computer) {

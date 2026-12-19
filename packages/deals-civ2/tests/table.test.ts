@@ -94,12 +94,14 @@ const setUp = ({
   ranks = [4, 4, 4],
   feeling = 30,
   peace = true,
+  strength = 0,
 }: {
   gold?: number[];
   known?: (typeof Advance)[][];
   ranks?: number[];
   feeling?: number;
   peace?: boolean;
+  strength?: number;
 } = {}) => {
   const game = new Game();
 
@@ -118,7 +120,9 @@ const setUp = ({
 
   game.rules.register(
     new Cost(new Effect((): number => COST) as any),
-    new MilitaryStrength(new Effect(() => ({ attack: 0, defence: 0 })) as any),
+    new MilitaryStrength(
+      new Effect(() => ({ attack: strength, defence: 0 })) as any
+    ),
     new Rank(new Effect((player: Player) => ranks[players.indexOf(player)]))
   );
   game.turn.set(100);
@@ -980,6 +984,34 @@ describe('what the computer player has raised', (): void => {
     ).equal(false);
   });
 
+  it('a treaty its own Senate makes the person accept, isn’t haggled over', async (): Promise<void> => {
+    const offers = async (forced: boolean): Promise<string[]> => {
+      const set = setUp({ peace: false, feeling: 10 });
+
+      game(set, forced);
+
+      return names(
+        (
+          await raise(set, (make, talks) => make.ceasefire(set.computer, talks))
+        ).nextSteps()
+      );
+    };
+
+    const game = (set: ReturnType<typeof setUp>, forced: boolean): void =>
+      set.game.rules.register(
+        new SenateIntervenes(
+          new Criterion(
+            (player: Player, other: Player | null, context: any): boolean =>
+              context?.reason === 'refuse-offer'
+          ) as any,
+          new Effect((): boolean => forced) as any
+        )
+      );
+
+    expect(await offers(false)).include('TableDeal');
+    expect(await offers(true)).eql(['Accept OfferCeasefire']);
+  });
+
   it('a demand to withdraw, lets the person withdraw and not ask it to', async (): Promise<void> => {
     const set = setUp(),
       { game, person, computer } = set,
@@ -1060,6 +1092,43 @@ describe('what a deal on the table does besides', (): void => {
     expect(hasFlag(dependencies, computer, third, AGGRESSOR)).equal(false);
     await say(negotiation, only(negotiation));
     expect(hasFlag(dependencies, computer, third, AGGRESSOR)).equal(true);
+  });
+
+  it('help against whoever threatens it is worth what it would pay for it', async (): Promise<void> => {
+    const answers = [];
+
+    for (const threatened of [true, false]) {
+      const set = setUp({ strength: 10 }),
+        { game, person, computer, third, dependencies } = set,
+        negotiation = await open(set, person, computer),
+        tile = {};
+
+      declareWarQuietly(dependencies, computer, third);
+
+      // Its one city on the same land as the other's army.
+      Object.assign(game.landMasses, {
+        entries: () => [{ tiles: () => [tile] }],
+      });
+      Object.assign(game.cities, {
+        getByPlayer: (player: Player) =>
+          player === computer ? [{ tile: () => tile }] : [],
+      });
+      Object.assign(game.units, {
+        getByPlayer: (player: Player) =>
+          threatened && player === third ? [{ tile: () => tile }] : [],
+      });
+      await put(
+        negotiation,
+        game,
+        person,
+        computer,
+        new WarTerm(person, computer, third),
+        new GoldTerm(computer, person, 100)
+      );
+      answers.push(names([only(negotiation)])[0]);
+    }
+
+    expect(answers).eql(['Accept TableDeal', 'Decline TableDeal']);
   });
 
   it('its map costs the patience it does in its talks, and goes to nobody it would refuse', async (): Promise<void> => {
