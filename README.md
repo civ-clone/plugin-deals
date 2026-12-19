@@ -18,9 +18,11 @@ What a deal is, and how one is checked and carried out, are
 
 Every term is worth something to each side, in gold (`TermValue`, whose answers are added up):
 
-- **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see.
-- **An advance** is what it would cost to research, up to half less as more players know it. Giving one away costs 0.6 of
-  that.
+- **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see. It only
+  pays for something given over time too: what is handed over now is paid for now, as a promise can be broken.
+- **An advance** is what it would cost to research, up to half less as more players know it. Each one on a deal counts
+  towards what the next would cost, as if they were learnt one after another. Giving one away costs 0.6 of that, and no
+  less than 0.3 of what the giver's own next advance would cost.
 - **Maps** are a quarter of a gold for each tile the other hasn't seen, and half that to give.
 - **A unit** is its cost, and half as much again to give.
 
@@ -35,6 +37,8 @@ each turn, or an advance.
 
 - A person can put a deal on the table wherever the talks' menu is, and in place of a yes or a no to most of what the
   computer player raises. That stands until a deal settles it or they answer it.
+- Help in a war it is fighting, or means to, is worth what its talks would pay an ally for it, and a quarter of
+  that from anyone else. However many wars are on a deal, they're worth no more than half of its gold between them.
 - A treaty, a war or a withdrawal costs what the talks would ask for it put on its own, and what they would refuse is
   refused, so the table is no way round them. A deal that is just one of the menu's own proposals is that proposal.
 - Each deal put costs patience, as a proposal does.
@@ -44,5 +48,11 @@ each turn, or an advance.
 ## Trading between computer players
 
 Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
-its price, and the first takes it if it's worth it and leaves it half of its gold. A rule set has to say who trades
-(`MayTrade`).
+its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold. A
+rule set has to say who trades (`MayTrade`).
+
+## Checking it in a game
+
+`node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, then plays
+games from the same seeds with and without the add-on, saves and loads them, and reports what was traded. Use a checkout
+that is only for this.

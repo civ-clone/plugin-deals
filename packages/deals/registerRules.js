@@ -1,0 +1,57 @@
+"use strict";
+var __importDefault = (this && this.__importDefault) || function (mod) {
+    return (mod && mod.__esModule) ? mod : { "default": mod };
+};
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.register = exports.MARGIN = exports.TRUST_LEFT = exports.TRUSTED = void 0;
+// What they owe is paid before they look for another deal: its rule has to be there first.
+require("@civ-clone/core-agreement/registerRules");
+require("@civ-clone/base-agreement-ends-at-war/registerRules");
+const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
+const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
+const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
+const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const Low_1 = __importDefault(require("@civ-clone/core-rule/Priorities/Low"));
+const TableDeal_1 = __importDefault(require("./TableDeal"));
+const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
+const TurnStart_1 = __importDefault(require("@civ-clone/core-player/Rules/TurnStart"));
+const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
+const BrokenAgreement_1 = require("@civ-clone/core-agreement/BrokenAgreement");
+const promises_1 = require("./promises");
+const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
+const trade_1 = require("./trade");
+const criteria_1 = require("@civ-clone/core-deal/criteria");
+const worth_1 = require("./worth");
+const values_1 = __importDefault(require("./values"));
+/** What part of a promise over time a player expects to be kept by one who has broken none. */
+exports.TRUSTED = 0.8;
+/** What each agreement broken, with them or anyone else, leaves of that. */
+exports.TRUST_LEFT = 0.5;
+/** How much more than it gives a player wants, whoever it is dealing with. */
+exports.MARGIN = 0.1;
+/** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
+const register = (game) => {
+    game.classes.register(TableDeal_1.default);
+    game.rules.register(...(0, values_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TrustIn_1.default('deals:trust/broken-agreements', new Effect_1.default((player, other) => exports.TRUSTED *
+        exports.TRUST_LEFT ** game.extension(BrokenAgreement_1.brokenAgreements).brokenBy(other).length)), new DealMargin_1.default('deals:margin/default', new Effect_1.default(() => exports.MARGIN)), 
+    // Neither what it couldn't keep itself, on this deal or an earlier one, nor what it can see the other couldn't.
+    new DealRefused_1.default('deals:refused/could-not-keep', new Effect_1.default((deal, player) => {
+        const pays = (one) => [...deal.terms(one)]
+            .reverse()
+            .find((term) => term instanceof GoldEachTurnTerm_1.default ||
+            (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined && !(0, promises_1.couldKeep)(game, deal, one));
+        return giver === undefined
+            ? null
+            : { reason: 'could-not-keep', term: pays(giver) };
+    })), 
+    // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.
+    new TurnStart_1.default('deals:player/turn-start/look-for-deals', new Low_1.default(), new Effect_1.default((player) => {
+        (0, trade_1.lookForDeals)(game, player).catch((error) => console.error(error));
+    })));
+};
+exports.register = register;
+// The plugin loader imports each package for this side effect.
+(0, exports.register)(defaultGame_1.defaultGame);
+exports.default = exports.register;
+//# sourceMappingURL=registerRules.js.map

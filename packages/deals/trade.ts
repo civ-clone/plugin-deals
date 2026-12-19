@@ -1,0 +1,172 @@
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import Deal from '@civ-clone/core-deal/Deal';
+import Game from '@civ-clone/core-game/Game';
+import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import MayTrade from './Rules/MayTrade';
+import Player from '@civ-clone/core-player/Player';
+import Term from '@civ-clone/core-deal/Term';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { choicesOf } from '@civ-clone/core-deal/terms';
+import { counterTo } from './counter';
+import { judge } from './judge';
+import { kindsIn } from './kinds';
+import { termWorth } from './worth';
+
+/** How many turns go by between one computer player's looks at what another has. */
+export const EVERY = 10;
+
+/** How many of the things it would most like a player asks another the price of. */
+export const ASKED_FOR = 3;
+
+/** What part of its gold a player keeps back from a deal it went looking for. */
+export const KEPT = 0.5;
+
+/** Whether a computer player may look for a deal with another. */
+export const mayTrade = (
+  game: Game,
+  player: Player,
+  other: Player
+): boolean => {
+  const answers = game.rules.process(MayTrade, player, other);
+
+  return answers.length > 0 && answers.every((answer) => answer);
+};
+
+/** What gold `player` has. */
+export const goldOf = (game: Game, player: Player): number =>
+  game.playerTreasuries
+    .getByPlayer(player)
+    .find((treasury) => treasury.yield() === Gold)
+    ?.value() ?? 0;
+
+// What it would most like, of all that `other` could give it. Gold is only ever the price.
+const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
+  kindsIn(game)
+    .filter((kind) => kind !== GoldTerm && kind !== GoldEachTurnTerm)
+    .flatMap((kind) => choicesOf(other, player, kind, game.rules))
+    .filter((term) => !term.isTreaty())
+    .map((term): [Term, number] => [term, termWorth(game, term, player)])
+    // Nor what its owner would want more for than it is worth, such as a unit.
+    .filter(
+      ([term, worth]) => worth > 0 && worth > 0 - termWorth(game, term, other)
+    )
+    .sort(([, worth], [, next]) => next - worth)
+    .slice(0, ASKED_FOR)
+    .map(([term]) => term);
+
+/** Whether `player` would make `deal`, and can spare what gold they would give for it. */
+const suits = (game: Game, deal: Deal, player: Player): boolean =>
+  deal
+    .terms(player)
+    .filter((term): term is GoldTerm => term instanceof GoldTerm)
+    .every((term) => term.amount() <= goldOf(game, player) * (1 - KEPT)) &&
+  judge(game, deal, player).answer === 'agreed' &&
+  checkDeal(deal, game.rules) === null;
+
+// The advance `player` could give for `term` that `other` would find nearest to what it costs them, at least that much if
+//  there is one.
+const advanceFor = (
+  game: Game,
+  player: Player,
+  other: Player,
+  term: Term
+): Term | null => {
+  const price = 0 - termWorth(game, term, other),
+    worths = choicesOf(player, other, AdvanceTerm, game.rules)
+      .map((choice): [Term, number] => [choice, termWorth(game, choice, other)])
+      .sort(([, a], [, b]) => a - b),
+    [best] = worths.find(([, worth]) => worth > price) ??
+      worths[worths.length - 1] ?? [null];
+
+  return best;
+};
+
+/**
+ * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
+ *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
+ *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  as with any deal a computer player agrees to.
+ */
+export const dealBetween = (
+  game: Game,
+  player: Player,
+  other: Player
+): Deal | null => {
+  const answerTo = (...terms: Term[]): Deal | null => {
+    const put = new Deal(player, other, ...terms);
+
+    return judge(game, put, other).answer === 'agreed'
+      ? put
+      : counterTo(game, put, other);
+  };
+
+  for (const term of wantedFrom(game, player, other)) {
+    const priced = answerTo(term);
+
+    if (priced !== null && suits(game, priced, player)) {
+      return priced;
+    }
+
+    const advance = advanceFor(game, player, other, term),
+      swapped = advance === null ? null : answerTo(term, advance);
+
+    if (swapped !== null && suits(game, swapped, player)) {
+      return swapped;
+    }
+  }
+
+  return null;
+};
+
+// The same deal put by whoever pays gold on it, gold first. What that player gives is handed over first, and only the
+//  first of it before anything waits, so it is paid before the turn goes on and they spend it.
+const paidFirst = (deal: Deal): Deal => {
+  const gold = deal.terms().find((term) => term instanceof GoldTerm);
+
+  return gold === undefined
+    ? deal
+    : new Deal(
+        gold.from(),
+        gold.to(),
+        gold,
+        ...deal.terms().filter((term) => term !== gold)
+      );
+};
+
+/**
+ * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`
+ *  turns, until it has made one. Nothing is remembered and nothing drawn by chance, so a saved game goes on as it would
+ *  have.
+ */
+export const lookForDeals = async (
+  game: Game,
+  player: Player
+): Promise<Deal | null> => {
+  const players = game.players.entries(),
+    index = players.indexOf(player),
+    due = players.filter(
+      (other, at) =>
+        other !== player && (game.turn.value() + index + at) % EVERY === 0
+    );
+
+  for (const other of due) {
+    const found = mayTrade(game, player, other)
+        ? dealBetween(game, player, other)
+        : null,
+      deal = found === null ? null : paidFirst(found);
+
+    if (deal !== null) {
+      await carryOut(deal, game.rules);
+      game.engine.emit('deals:traded', deal);
+
+      return deal;
+    }
+  }
+
+  return null;
+};
+
+export default lookForDeals;

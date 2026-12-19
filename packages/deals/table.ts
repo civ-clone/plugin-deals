@@ -1,0 +1,343 @@
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Deal from '@civ-clone/core-deal/Deal';
+import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
+import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
+import Lapsed from '@civ-clone/core-diplomacy/Proposal/Lapsed';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import Player from '@civ-clone/core-player/Player';
+import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
+import Resolved from '@civ-clone/core-diplomacy/Rules/Proposal/Resolved';
+import Rule from '@civ-clone/core-rule/Rule';
+import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
+import TableDeal from './TableDeal';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { counterTo } from './counter';
+import { judge } from './judge';
+
+/** What the computer player says once a deal has taken the place of what it raised, before it goes on. */
+export const AGREED = 'deals.agreed';
+
+/** As many of the table's steps as a meeting is ever at once offered: one `Step` rule each. */
+const STEPS = 3;
+
+/** What a rule set says about the table in its meetings between a computer player and a person. */
+export interface TableTalks {
+  /** Whose meeting it is, or `null` for one with no table. */
+  sides(negotiation: Negotiation): { computer: Player; person: Player } | null;
+  /** Whether the computer player will hear another deal. */
+  isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may answer what the computer player raised with a deal of their own. */
+  isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
+  /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */
+  leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
+  /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
+  settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /** Judges something with this meeting's circumstances in force, for the rules that need them. */
+  during<T>(negotiation: Negotiation, run: () => T): T;
+}
+
+// The deal a computer player would take in place of the one it refused.
+const counters = new WeakMap<Decline, Deal>(),
+  // What the computer player raised that a deal has settled, and the answer that agreed the deal.
+  settled = new WeakSet<ProposeDeal>(),
+  settledBy = new WeakSet<Resolution>();
+
+/**
+ * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
+ *  but the table's own deals can come after it.
+ */
+export const raisedIn = (
+  negotiation: Negotiation,
+  computer: Player
+): ProposeDeal | null => {
+  const raised = [...negotiation.interactions()]
+    .reverse()
+    .find(
+      (action) =>
+        action instanceof Proposal &&
+        !(action instanceof TableDeal) &&
+        !(action instanceof Dialogue) &&
+        action.by() === computer
+    );
+
+  return raised instanceof ProposeDeal &&
+    raised.deal() !== null &&
+    !raised.resolved() &&
+    !settled.has(raised)
+    ? raised
+    : null;
+};
+
+type Steps = {
+  /** Whether the rule set's own steps wait while the table has these. */
+  alone: boolean;
+  steps: IAction[];
+};
+
+const NONE: Steps = { alone: false, steps: [] };
+
+/**
+ * Puts the table in a rule set's meetings between a computer player and a person. `own` is the ids of its `Step` rules,
+ *  which are kept for everything else.
+ *
+ * - The person may put a deal on the table whenever they could propose something, and in place of a yes or a no to most
+ *   of what the computer player raises.
+ * - The computer player agrees, or refuses and may then put back a deal it would take.
+ * - What it raised stands, unanswered, until a deal settles it or the person answers it. Settled, the rule set hears it
+ *   as accepted, and nothing but the deal is given.
+ */
+export const registerTable = (
+  game: Game,
+  prefix: string,
+  own: string[],
+  talks: TableTalks
+): void => {
+  const { rules } = game,
+    blank = (person: Player, negotiation: Negotiation): TableDeal =>
+      new TableDeal(person, negotiation, {}, rules),
+    // The computer player's answer to a deal the person put.
+    answerTo = (
+      negotiation: Negotiation,
+      computer: Player,
+      put: TableDeal
+    ): Resolution => {
+      const deal = put.deal(),
+        raised = raisedIn(negotiation, computer);
+
+      return talks.during(negotiation, () => {
+        // It can't be made, for want of something the person wasn't told of (`replyWith`): a plain no.
+        if (deal === null || checkDeal(deal, rules, put) !== null) {
+          return new Decline(computer, put, rules);
+        }
+
+        const least = raised === null ? 0 : talks.leastFor(negotiation, raised);
+
+        if (judge(game, deal, computer, least).answer === 'agreed') {
+          return new Accept(computer, put, rules);
+        }
+
+        const refusal = new Decline(computer, put, rules),
+          counter = counterTo(game, deal, computer, least);
+
+        // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+        if (
+          counter !== null &&
+          checkDeal(
+            counter,
+            rules,
+            new TableDeal(computer, negotiation, { deal: counter }, rules)
+          ) === null
+        ) {
+          counters.set(refusal, counter);
+        }
+
+        return refusal;
+      });
+    },
+    // The person's answers to a deal of the computer player's, or another of their own.
+    answers = (
+      negotiation: Negotiation,
+      person: Player,
+      proposal: ProposeDeal
+    ): IAction[] => [
+      new Decline(person, proposal, rules),
+      // One they can no longer make is only refused.
+      ...(checkDeal(proposal.deal()!, rules, proposal) === null
+        ? [new Accept(person, proposal, rules)]
+        : []),
+      ...(talks.isPatient(negotiation) ? [blank(person, negotiation)] : []),
+    ],
+    ownRules = own.map((id) => {
+      const rule = rules.getById(id) as Step | null;
+
+      if (rule === null) {
+        throw new TypeError(
+          `There is no rule '${id}' to put the table beside.`
+        );
+      }
+
+      return rule;
+    }),
+    ownSteps = (negotiation: Negotiation): IAction[] =>
+      ownRules
+        .filter((rule) => rule.enabled() && rule.validate(negotiation))
+        .map((rule) => rule.process(negotiation) as IAction),
+    work = (negotiation: Negotiation): Steps => {
+      const sides = talks.sides(negotiation),
+        last = negotiation.lastInteraction();
+
+      if (sides === null || last === null || negotiation.terminated()) {
+        return NONE;
+      }
+
+      const { computer, person } = sides;
+
+      if (last instanceof TableDeal && !last.resolved()) {
+        return {
+          alone: true,
+          steps:
+            last.by() === person
+              ? [answerTo(negotiation, computer, last)]
+              : answers(negotiation, person, last),
+        };
+      }
+
+      if (
+        last instanceof Resolution &&
+        !(last instanceof Lapsed) &&
+        last.proposal() instanceof TableDeal
+      ) {
+        const counter = counters.get(last as Decline);
+
+        if (counter !== undefined) {
+          return {
+            alone: true,
+            steps: [
+              new TableDeal(computer, negotiation, { deal: counter }, rules),
+            ],
+          };
+        }
+
+        if (settledBy.has(last)) {
+          return {
+            alone: true,
+            steps: [new Dialogue(computer, AGREED, negotiation, rules)],
+          };
+        }
+
+        const raised = raisedIn(negotiation, computer);
+
+        if (raised !== null) {
+          return { alone: true, steps: answers(negotiation, person, raised) };
+        }
+      }
+
+      const offered = ownSteps(negotiation).filter(
+          (step) => step.by() === person
+        ),
+        mayPropose = offered.some((step) => step instanceof Terminate),
+        mayNegotiate =
+          last instanceof ProposeDeal &&
+          last.deal() !== null &&
+          last.by() === computer &&
+          // What a Senate makes them accept can't be bargained over.
+          offered.some((step) => step instanceof Decline) &&
+          talks.isPatient(negotiation) &&
+          talks.isNegotiable(negotiation, last);
+
+      return mayPropose || mayNegotiate
+        ? { alone: false, steps: [blank(person, negotiation)] }
+        : NONE;
+    },
+    worked = new WeakMap<Negotiation, { key: string; steps: Steps }>(),
+    // Worked out once for each point in the meeting: every rule asks, in its criteria and again in its effect.
+    stepsOf = (negotiation: Negotiation): Steps => {
+      const last = negotiation.lastInteraction(),
+        key = `${negotiation.interactions().length}:${
+          last instanceof Resolution
+            ? last.proposal().resolved()
+            : last instanceof Proposal && last.resolved()
+        }`,
+        kept = worked.get(negotiation);
+
+      if (kept !== undefined && kept.key === key) {
+        return kept.steps;
+      }
+
+      const steps = work(negotiation);
+
+      worked.set(negotiation, { key, steps });
+
+      return steps;
+    },
+    raisedWith = (
+      resolution: Resolution,
+      proposal: Proposal
+    ): ProposeDeal | null => {
+      const negotiation = proposal.negotiation() as Negotiation,
+        sides =
+          resolution instanceof Accept && proposal instanceof TableDeal
+            ? talks.sides(negotiation)
+            : null,
+        raised = sides === null ? null : raisedIn(negotiation, sides.computer),
+        agreed = (proposal as TableDeal).settled?.() ?? null;
+
+      return raised !== null &&
+        agreed !== null &&
+        talks.settles(negotiation, raised, agreed)
+        ? raised
+        : null;
+    };
+
+  ownRules.forEach((rule) =>
+    rules.replace(
+      rule.id()!,
+      Object.assign(
+        new Step(
+          rule.id()!,
+          rule.priority(),
+          new Criterion(
+            (negotiation: Negotiation): boolean =>
+              rule.enabled() &&
+              !stepsOf(negotiation).alone &&
+              rule.validate(negotiation)
+          ),
+          new Effect(
+            (negotiation: Negotiation): IAction =>
+              rule.process(negotiation) as IAction
+          )
+        ),
+        // It still says what it does.
+        { descriptions: () => (rule as Rule).descriptions() }
+      )
+    )
+  );
+
+  rules.register(
+    ...Array.from(
+      { length: STEPS },
+      (_, index) =>
+        new Step(
+          `${prefix}:negotiation/step/table/${index}`,
+          new Criterion(
+            (negotiation: Negotiation): boolean =>
+              stepsOf(negotiation).steps[index] !== undefined
+          ),
+          new Effect(
+            (negotiation: Negotiation): IAction =>
+              stepsOf(negotiation).steps[index]
+          )
+        )
+    ),
+    new Resolved(
+      `${prefix}:proposal/resolved/settles-raised`,
+      new Criterion(
+        (resolution, proposal): boolean =>
+          raisedWith(resolution as Resolution, proposal as Proposal) !== null
+      ),
+      new Effect(async (resolution, proposal): Promise<void> => {
+        const raised = raisedWith(
+          resolution as Resolution,
+          proposal as Proposal
+        )!;
+
+        settled.add(raised);
+        settledBy.add(resolution as Resolution);
+
+        const { person } = talks.sides(raised.negotiation() as Negotiation)!,
+          accept = new Accept(person, raised, rules);
+
+        await Promise.all(rules.process(Resolved, accept, raised));
+        await Promise.all(rules.process(Accepted, raised));
+      })
+    )
+  );
+};

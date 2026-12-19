@@ -1,0 +1,11 @@
+import './registerRules';
+export * from './Rules';
+export { TableDeal } from './TableDeal';
+export { counterTo } from './counter';
+export { Judgement, judge } from './judge';
+export { trustIn, worthOf } from './worth';
+export { AGREED, TableTalks, registerTable } from './table';
+export { blankIn, replyWith } from './reply';
+export { sameDeal } from './same';
+export { dealBetween, lookForDeals } from './trade';
+export { kindsIn } from './kinds';

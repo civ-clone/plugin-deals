@@ -1,0 +1,49 @@
+import Deal from '@civ-clone/core-deal/Deal';
+import Game from '@civ-clone/core-game/Game';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import Player from '@civ-clone/core-player/Player';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+/** What the computer player says once a deal has taken the place of what it raised, before it goes on. */
+export declare const AGREED = 'deals.agreed';
+/** What a rule set says about the table in its meetings between a computer player and a person. */
+export interface TableTalks {
+  /** Whose meeting it is, or `null` for one with no table. */
+  sides(negotiation: Negotiation): {
+    computer: Player;
+    person: Player;
+  } | null;
+  /** Whether the computer player will hear another deal. */
+  isPatient(negotiation: Negotiation): boolean;
+  /** Whether the person may answer what the computer player raised with a deal of their own. */
+  isNegotiable(negotiation: Negotiation, raised: ProposeDeal): boolean;
+  /** What a deal must leave the computer player ahead by while `raised` stands, such as most of what it demanded. */
+  leastFor(negotiation: Negotiation, raised: ProposeDeal): number;
+  /** Whether agreeing `deal` settles what the computer player raised, so it needn't be answered. */
+  settles(negotiation: Negotiation, raised: ProposeDeal, deal: Deal): boolean;
+  /** Judges something with this meeting's circumstances in force, for the rules that need them. */
+  during<T>(negotiation: Negotiation, run: () => T): T;
+}
+/**
+ * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
+ *  but the table's own deals can come after it.
+ */
+export declare const raisedIn: (
+  negotiation: Negotiation,
+  computer: Player
+) => ProposeDeal | null;
+/**
+ * Puts the table in a rule set's meetings between a computer player and a person. `own` is the ids of its `Step` rules,
+ *  which are kept for everything else.
+ *
+ * - The person may put a deal on the table whenever they could propose something, and in place of a yes or a no to most
+ *   of what the computer player raises.
+ * - The computer player agrees, or refuses and may then put back a deal it would take.
+ * - What it raised stands, unanswered, until a deal settles it or the person answers it. Settled, the rule set hears it
+ *   as accepted, and nothing but the deal is given.
+ */
+export declare const registerTable: (
+  game: Game,
+  prefix: string,
+  own: string[],
+  talks: TableTalks
+) => void;
