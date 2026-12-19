@@ -126,7 +126,7 @@ describe('computer players', (): void => {
     const { game, players } = setUp([500, 0], [[], []]),
       [buyer, seller] = players;
 
-    // Two are worth 50 each, any more only what they cost.
+    // Two are worth 50 each, any more only what they cost once it's counted that their lender may stop.
     class LoanTerm extends Term {
       private _amount: number;
 
@@ -161,7 +161,7 @@ describe('computer players', (): void => {
           const amount = (term as LoanTerm).amount();
 
           return player === buyer
-            ? Math.min(amount, 2) * 50 + Math.max(0, amount - 2) * 10
+            ? Math.min(amount, 2) * 50 + Math.max(0, amount - 2) * 12.5
             : amount * -10;
         })
       )

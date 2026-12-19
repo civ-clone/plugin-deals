@@ -7,6 +7,7 @@ exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth =
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
+const CityGiven_1 = require("./CityGiven");
 const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const agreeing_1 = require("@civ-clone/core-agreement/agreeing");
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
@@ -172,12 +173,14 @@ const valueRules = (game) => [
         const worth = (0, exports.unitWorth)(game, term);
         return { given: Math.round(worth * exports.UNIT_GIVEN), got: worth };
     }),
-    // As far as its giver can be counted on not to come back for it.
+    // As far as its giver can be counted on not to come back for it: not at all, if it is one they gave away before.
     rule('city', CityTerm_1.default, (term) => {
         const worth = (0, exports.cityWorth)(game, term.city());
         return {
             given: worth * exports.CITY_GIVEN,
-            got: Math.round(worth * (0, worth_1.trustIn)(game, term.to(), term.from())),
+            got: game.extension(CityGiven_1.citiesGiven).has(term.from(), term.city())
+                ? 0
+                : Math.round(worth * (0, worth_1.trustIn)(game, term.to(), term.from())),
         };
     }),
 ];

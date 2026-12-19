@@ -1,4 +1,5 @@
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
@@ -57,24 +58,35 @@ const asMuchAsSuits = (
     gain = (one: Term): number =>
       termWorth(game, one, player) + termWorth(game, one, other);
 
-  return most === null
-    ? term
-    : Array.from({ length: Math.max(0, most - 1) }, (_, index) =>
-        withAmount(term, index + 1)
-      ).reduce(
-        (best, less) =>
-          gain(less) > gain(best) ||
-          (gain(less) === gain(best) && amountOf(less)! < amountOf(best)!)
-            ? less
-            : best,
-        term
-      );
+  if (most === null) {
+    return term;
+  }
+
+  let best = term,
+    bestGain = gain(term);
+
+  // The least of any that come to the same.
+  for (let amount = most - 1; amount > 0; amount--) {
+    const less = withAmount(term, amount),
+      lessGain = gain(less);
+
+    if (lessGain >= bestGain) {
+      best = less;
+      bestGain = lessGain;
+    }
+  }
+
+  return best;
 };
 
-// What it would most like, of all that `other` could give it. Gold is only ever the price.
+// What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
+//  city.
 const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
   kindsIn(game)
-    .filter((kind) => kind !== GoldTerm && kind !== GoldEachTurnTerm)
+    .filter(
+      (kind) =>
+        kind !== GoldTerm && kind !== GoldEachTurnTerm && kind !== CityTerm
+    )
     .flatMap((kind) => choicesOf(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
     .map((term) => asMuchAsSuits(game, term, player, other))

@@ -29,7 +29,8 @@ export type Row = {
   id: string;
   kind: string;
   from: 'both' | 'other' | 'own';
-  // What it is, by the term's own keys: `{ advance: 'Bronze' }`, all by class name.
+  // What it is, by the term's own keys: `{ advance: 'Bronze' }`, all by class name. A city is by its name, with its
+  //  founder's civilization, whose list of names that is on, as `cityFounder`.
   about: { [key: string]: string };
   // How much, where it's an amount.
   amount: number | null;
@@ -100,7 +101,12 @@ export const rowOf = (term: Term, player: Player): Row => {
     kind: term.constructor.name,
     from,
     about: Object.fromEntries(
-      about.map(([key, value]) => [key, nameOf(value)])
+      about.flatMap(([key, value]) => [
+        [key, nameOf(value)],
+        ...(value instanceof City
+          ? [[`${key}Founder`, nameOf(value.originalPlayer())]]
+          : []),
+      ])
     ),
     amount: amountOf(term),
   };

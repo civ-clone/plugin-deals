@@ -3,6 +3,7 @@ import Advance from '@civ-clone/core-science/Advance';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import City from '@civ-clone/core-city/City';
+import { citiesGiven } from './CityGiven';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import { lengthOf } from '@civ-clone/core-agreement/agreeing';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -255,13 +256,15 @@ export const valueRules = (game: Game): TermValue[] => [
 
     return { given: Math.round(worth * UNIT_GIVEN), got: worth };
   }),
-  // As far as its giver can be counted on not to come back for it.
+  // As far as its giver can be counted on not to come back for it: not at all, if it is one they gave away before.
   rule('city', CityTerm, (term) => {
     const worth = cityWorth(game, term.city());
 
     return {
       given: worth * CITY_GIVEN,
-      got: Math.round(worth * trustIn(game, term.to(), term.from())),
+      got: game.extension(citiesGiven).has(term.from(), term.city())
+        ? 0
+        : Math.round(worth * trustIn(game, term.to(), term.from())),
     };
   }),
 ];

@@ -13,7 +13,9 @@ import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import City from '@civ-clone/core-city/City';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import CityImprovement from '@civ-clone/core-city-improvement/CityImprovement';
+import { CityGiven, citiesGiven } from '../CityGiven';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
+import Civilization from '@civ-clone/core-civilization/Civilization';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -26,6 +28,7 @@ import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import TermAsked from '../Rules/TermAsked';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo } from '../counter';
 import { expect } from 'chai';
@@ -40,6 +43,7 @@ import register from '../registerRules';
 import { rowOf } from '../rows';
 import { termWorth } from '../worth';
 
+class Greek extends Civilization {}
 class Pottery extends Advance {}
 class Temple extends CityImprovement {}
 
@@ -75,6 +79,7 @@ const setUp = async () => {
         );
 
       treasury.set(gold);
+      player.setCivilization(new Greek());
       game.players.register(player);
       game.playerTreasuries.register(treasury);
       game.playerResearch.register(
@@ -141,6 +146,26 @@ describe('cities', (): void => {
     expect([pays(65), pays(66)]).eql(['agreed', 'short']);
   });
 
+  it('are worth nothing from whoever gave the same one away before', async (): Promise<void> => {
+    const { a, b, city, game } = await setUp(),
+      [sold, kept] = [city(a, 5), city(a, 9)],
+      worth = (one: City, from = a, to = b): number =>
+        termWorth(game, new CityTerm(from, to, one), to);
+
+    // As after it was sold, and taken back, twice.
+    for (const _ of [1, 2]) {
+      await carryOut(new Deal(a, b, new CityTerm(a, b, sold)), game.rules);
+      expect(sold.player() === b).true;
+      sold.transfer(a);
+    }
+
+    expect([worth(sold), worth(kept)]).eql([0, 16]);
+    // Whoever took it hasn't given it.
+    expect(worth(sold, b, a)).equal(16);
+    expect(game.extension(citiesGiven).length).equal(1);
+    expect(game.classes.has('CityGiven')).true;
+  });
+
   it('are never given by one, nor asked of it', async (): Promise<void> => {
     const { a, b, city, game } = await setUp(),
       theirs = city(b, 5),
@@ -186,7 +211,7 @@ describe('cities', (): void => {
       row = rowOf(new CityTerm(a, b, given), a);
 
     expect([row.about, row.from, row.id]).eql([
-      { city: 'City 5' },
+      { city: 'City 5', cityFounder: 'Greek' },
       'own',
       `CityTerm:own:${given.id()}`,
     ]);

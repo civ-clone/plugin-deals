@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lookForDeals = exports.dealBetween = exports.goldOf = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
+const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
@@ -44,16 +45,24 @@ exports.goldOf = goldOf;
 //  more than they have a use for, as with a resource they are short of.
 const asMuchAsSuits = (game, term, player, other) => {
     const most = term instanceof JointResearchTerm_1.default ? null : (0, amounts_1.amountOf)(term), gain = (one) => (0, worth_1.termWorth)(game, one, player) + (0, worth_1.termWorth)(game, one, other);
-    return most === null
-        ? term
-        : Array.from({ length: Math.max(0, most - 1) }, (_, index) => (0, amounts_1.withAmount)(term, index + 1)).reduce((best, less) => gain(less) > gain(best) ||
-            (gain(less) === gain(best) && (0, amounts_1.amountOf)(less) < (0, amounts_1.amountOf)(best))
-            ? less
-            : best, term);
+    if (most === null) {
+        return term;
+    }
+    let best = term, bestGain = gain(term);
+    // The least of any that come to the same.
+    for (let amount = most - 1; amount > 0; amount--) {
+        const less = (0, amounts_1.withAmount)(term, amount), lessGain = gain(less);
+        if (lessGain >= bestGain) {
+            best = less;
+            bestGain = lessGain;
+        }
+    }
+    return best;
 };
-// What it would most like, of all that `other` could give it. Gold is only ever the price.
+// What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
+//  city.
 const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
-    .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default)
+    .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default && kind !== CityTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
     .map((term) => asMuchAsSuits(game, term, player, other))

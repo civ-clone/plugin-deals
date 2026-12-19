@@ -54,7 +54,12 @@ const rowOf = (term, player) => {
         ].join(':'),
         kind: term.constructor.name,
         from,
-        about: Object.fromEntries(about.map(([key, value]) => [key, nameOf(value)])),
+        about: Object.fromEntries(about.flatMap(([key, value]) => [
+            [key, nameOf(value)],
+            ...(value instanceof City_1.default
+                ? [[`${key}Founder`, nameOf(value.originalPlayer())]]
+                : []),
+        ])),
         amount: (0, amounts_1.amountOf)(term),
     };
 };

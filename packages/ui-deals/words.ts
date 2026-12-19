@@ -6,14 +6,17 @@ import { t } from 'i18next';
 const asText = { interpolation: { escapeValue: false } };
 
 // What each of a term's keys names, where the renderer has a name for it.
-const named: { [key: string]: (name: string) => string } = {
+const named: {
+  [key: string]: (name: string, about: Row['about']) => string;
+} = {
   advance: (name) => advanceName(name),
   against: (name) =>
     t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
   with: (name) =>
     t(`${name}.plural`, { defaultValue: name, ns: 'civilization' }),
   // As its name is said in the player's language.
-  city: (name) => t('Generic.city-name', { name, ...asText }),
+  city: (name, { cityFounder }) =>
+    t('Generic.city-name', { civilization: cityFounder, name, ...asText }),
   resource: (name) => t(`Civilopedia.name.${name}`, { defaultValue: name }),
   unit: (name) => t(`${name}.name`, { defaultValue: name, ns: 'unit' }),
 };
@@ -22,7 +25,7 @@ const aboutOf = (row: Pick<Row, 'about'>): { [key: string]: string } =>
   Object.fromEntries(
     Object.entries(row.about).map(([key, name]) => [
       key,
-      named[key]?.(name) ?? name,
+      named[key]?.(name, row.about) ?? name,
     ])
   );
 

@@ -1,4 +1,37 @@
 "use strict";
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
 var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
@@ -7,6 +40,7 @@ exports.register = exports.MARGIN = exports.TRUST_LEFT = exports.TRUSTED = void 
 // What they owe is paid before they look for another deal: its rule has to be there first.
 require("@civ-clone/core-agreement/registerRules");
 require("@civ-clone/base-agreement-ends-at-war/registerRules");
+const CityGiven_1 = __importStar(require("./CityGiven"));
 const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
@@ -17,6 +51,7 @@ const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-go
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const Low_1 = __importDefault(require("@civ-clone/core-rule/Priorities/Low"));
 const TableDeal_1 = __importDefault(require("./TableDeal"));
+const TermCarriedOut_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermCarriedOut"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
 const TurnStart_1 = __importDefault(require("@civ-clone/core-player/Rules/TurnStart"));
 const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
@@ -36,8 +71,15 @@ exports.TRUST_LEFT = 0.5;
 exports.MARGIN = 0.1;
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 const register = (game) => {
-    game.classes.register(TableDeal_1.default);
+    game.classes.register(TableDeal_1.default, CityGiven_1.default);
     game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/joint-research', (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/city', (0, criteria_1.kindIs)(CityTerm_1.default), new Effect_1.default(() => true)), 
+    // So that one taken back isn't paid for again.
+    new TermCarriedOut_1.default('deals:term/carried-out/city-given', (0, criteria_1.termIs)(CityTerm_1.default), new Effect_1.default((term) => {
+        const given = game.extension(CityGiven_1.citiesGiven), city = term.city();
+        if (!given.has(term.from(), city)) {
+            given.register(new CityGiven_1.default(term.from(), city));
+        }
+    })), 
     // It can't say what a city is for to it, such as holding a pass or a harbour, so it never parts with one.
     new DealRefused_1.default('deals:refused/keeps-its-cities', new Effect_1.default((deal, player) => {
         const city = deal
