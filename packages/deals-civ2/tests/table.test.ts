@@ -92,6 +92,7 @@ const setUp = ({
 
   (game as any).rng = Object.assign(() => 0.5, {
     calls: () => 0,
+    restore: () => {},
     seed: () => 1,
   });
   registerAgreements(game);
@@ -841,11 +842,25 @@ describe('a saved game', (): void => {
       ready = (one: Game): Game => {
         registerClasses(one);
         one.classes.register(Greek, English, Zulu, Gold);
+        // What a game's plugins bring, as everything said so far.
+        one.classes.register(
+          ...(new Set(
+            game.interactions
+              .entries()
+              .flatMap((said) =>
+                said instanceof Negotiation
+                  ? [said, ...said.interactions()]
+                  : [said]
+              )
+              .map((said) => said.constructor)
+              .filter((Type) => Type !== TableDeal)
+          ) as any)
+        );
         one.engine.registerPlugins({ '@civ-clone/core-save-game': 'test' });
 
         return one;
       },
-      loaded = ready(setUp({ gold: [], peace: false }).game);
+      loading = setUp({ gold: [], peace: false }).game;
 
     await put(
       negotiation,
@@ -860,6 +875,8 @@ describe('a saved game', (): void => {
       game.players.entries()[index].setCivilization(new Type())
     );
     game.interactions.register(negotiation);
+
+    const loaded = ready(loading);
 
     hydrate(JSON.parse(JSON.stringify(save(ready(game)))), loaded);
 
