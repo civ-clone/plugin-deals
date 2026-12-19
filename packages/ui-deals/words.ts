@@ -1,3 +1,4 @@
+import type { OfferedTold } from '@civ-clone/deals/between';
 import type { Row } from '@civ-clone/deals/rows';
 import { advanceName } from '@civ-clone/ui-client/lib/advances';
 import { t } from 'i18next';
@@ -41,12 +42,16 @@ export const rowName = (row: Pick<Row, 'about' | 'kind'>): string =>
     defaultValue: Object.values(aboutOf(row)).join(' ') || kindName(row.kind),
   });
 
-/** `row` as part of a sentence: "50 gold", "the secret of Bronze Working". */
-export const rowWords = (row: Row): string =>
+/**
+ * `row` as part of a sentence: "50 gold", "the secret of Bronze Working". What's the other player's is theirs where they
+ *  are spoken of, and yours where they are spoken to.
+ */
+export const rowWords = (row: Row, ofThem = false): string =>
   t(
     [
-      // Asked of the other player, it's theirs.
-      ...(row.from === 'other' ? [`Deals.words.${row.kind}-asked`] : []),
+      ...(row.from === 'other'
+        ? [`Deals.words.${row.kind}-${ofThem ? 'theirs' : 'asked'}`]
+        : []),
       `Deals.words.${row.kind}`,
     ],
     {
@@ -58,8 +63,8 @@ export const rowWords = (row: Row): string =>
     }
   );
 
-const list = (rows: Row[]): string => {
-  const words = rows.map(rowWords);
+const list = (rows: Row[], ofThem = false): string => {
+  const words = rows.map((row) => rowWords(row, ofThem));
 
   return words.length < 2
     ? words.join('')
@@ -70,23 +75,42 @@ const list = (rows: Row[]): string => {
       });
 };
 
+// `rows` by who gives them, said one of the ways there are by which of them there's anything from.
+const sayAs = (
+  how: string,
+  rows: Row[],
+  giver: 'other' | 'own',
+  ofThem = false
+): string => {
+  const asker = giver === 'own' ? 'other' : 'own',
+    said = (['given', 'asked', 'both'] as const).map(
+      (part): [string, string] => [
+        part,
+        list(
+          rows.filter(
+            ({ from }) =>
+              from === { given: giver, asked: asker, both: 'both' }[part]
+          ),
+          ofThem
+        ),
+      ]
+    );
+
+  return t(
+    `Deals.${how}.${said
+      .filter(([, words]) => words !== '')
+      .map(([part]) => part)
+      .join('-')}`,
+    { ...Object.fromEntries(said), ...asText }
+  );
+};
+
 /** `rows`, whoever gives them, one after another: "5 gold each turn and the loan of Iron (2)". */
 export const listWords = (rows: Row[]): string => list(rows);
 
 /** What whoever put `rows` says of them: what they give, what they ask for, and what both agree to. */
-export const dealWords = (rows: Row[]): string => {
-  const given = list(rows.filter(({ from }) => from === 'own')),
-    asked = list(rows.filter(({ from }) => from === 'other')),
-    both = list(rows.filter(({ from }) => from === 'both'));
+export const dealWords = (rows: Row[]): string => sayAs('say', rows, 'own');
 
-  return t(
-    `Deals.say.${[
-      given === '' ? null : 'given',
-      asked === '' ? null : 'asked',
-      both === '' ? null : 'both',
-    ]
-      .filter((part) => part !== null)
-      .join('-')}`,
-    { asked, both, given, ...asText }
-  );
-};
+/** What is on an offer, to go in a sentence about whoever sent it: "50 gold for the secret of Bronze Working". */
+export const offeredWords = ({ ours, rows }: OfferedTold): string =>
+  sayAs('offered', rows, ours ? 'own' : 'other', true);

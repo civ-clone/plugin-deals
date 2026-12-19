@@ -6,6 +6,12 @@ import {
   breakOffById,
 } from '@civ-clone/deals/agreed';
 import { Choice, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import {
+  dealPut,
+  failureOf,
+  tableBetween,
+  toldOf,
+} from '@civ-clone/deals/between';
 import type Agreement from '@civ-clone/core-agreement/Agreement';
 import type { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
@@ -26,8 +32,8 @@ const choicesOf = (asking: Asking, choiceId: unknown): Choice[] =>
     ?.choices()
     .map((choice) => ({ id: choice.id(), step: choice.value() })) ?? [];
 
-// Deals' worker part: what the table's window is told, and what it puts. Both go by the steps the player is being
-//  offered, so there's nothing to ask outside their own talks.
+// Deals' worker part: what the table's window is told, and what it puts. In talks, both go by the steps the player is
+//  being offered, so there's nothing to ask outside their own. Between two people, by what they may offer each other.
 contribute('@civ-clone/ui-deals', {
   // A player's agreements go as they change, to them alone.
   playerKeys: ['agreements'],
@@ -62,7 +68,18 @@ contribute('@civ-clone/ui-deals', {
       },
     ],
   ],
+  offers: {
+    deal: (put, player, other) => dealPut(defaultGame, player, other, put),
+    told: (offer, player) => toldOf(offer, player) as any,
+  },
   requests: {
+    // The table with another person, outside any talks, and why a deal can't be sent them or theirs accepted.
+    'deals:between': (asked, { player }) =>
+      tableBetween(defaultGame, player, asked?.civilization) as any,
+    'deals:sendable': (asked, { player, isOnTurn }) =>
+      isOnTurn()
+        ? failureOf(defaultGame, player, asked?.civilization, asked?.put)
+        : { failure: 'turn', id: null },
     // Whether an order of theirs would be heard now. A watcher isn't answered at all.
     'deals:heard': (_, { isOnTurn }) => isOnTurn(),
     'deals:table': (asked, { player, asking }) =>

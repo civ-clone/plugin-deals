@@ -9,7 +9,10 @@ import type Transport from '@civ-clone/ui-client/Transport';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { agreementLines, agreementsGold, noticeFormat } from './agreements';
-import { dealWords } from './words';
+import { dealWords, offeredWords } from './words';
+import { offerSession, talksSession } from './session';
+import type { OfferedTold } from '@civ-clone/deals/between';
+import { registerOfferDeals } from '@civ-clone/ui-client/lib/offerDeals';
 import {
   closeWithView,
   registerReport,
@@ -80,10 +83,12 @@ export const agreementsReport = (
 
 /** The table in the talks: its window, and what a deal put on it says. */
 export default (scope: GameScope): void => {
-  const kept: Kept = { last: null };
+  const kept: Kept = { last: null },
+    // What was left on the table with each other person.
+    keptBetween = new Map<string, Kept>();
 
   registerTalksChoice(scope, 'TableDeal', {
-    open: (context) => new TableWindow(context, kept),
+    open: (context) => new TableWindow(talksSession(context), kept),
     // Where the player leads the talks, the table is the talks. What the other raises is shown as they say it, unless
     //  it's a deal put back to the player's own.
     opensFirst: ({ choices, negotiation }) => {
@@ -99,6 +104,18 @@ export default (scope: GameScope): void => {
         // Refused, the player's own is there to be changed.
         nameOf(last?.proposal) === 'TableDeal'
       );
+    },
+  });
+  // The same table, with another person: theirs to answer on their own turn.
+  registerOfferDeals(scope, 'deals', {
+    words: (deal) => offeredWords(deal as OfferedTold),
+    open: (context) => {
+      const { civilization } = context,
+        left = keptBetween.get(civilization) ?? { last: null };
+
+      keptBetween.set(civilization, left);
+
+      return new TableWindow(offerSession(context), left);
     },
   });
   registerInteractionWords(scope, 'TableDeal', (interaction, own) => {

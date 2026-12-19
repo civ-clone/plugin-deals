@@ -4,15 +4,8 @@ import type {
   RowOffered,
   TableData,
 } from '@civ-clone/deals/rows';
-import {
-  interactionLabel,
-  negotiationLine,
-  playerName,
-} from '@civ-clone/ui-client/lib/interactionLabels';
-import type { Interactions } from '@civ-clone/ui-protocol/types';
-import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import TableModel from './model';
-import type { TalksChoiceContext } from '@civ-clone/ui-client/lib/talksChoices';
+import type { TableSession } from './session';
 import Window from '@civ-clone/ui-component-window/Window';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
@@ -22,14 +15,11 @@ import { t } from 'i18next';
 
 const asText = { interpolation: { escapeValue: false } };
 
-// How many of the last things said are shown over the table.
-const LINES = 3;
-
 /**
  * What was on the last table closed without an answer, for the same step's to start with when it's opened again. Each
  *  game has its own (`page.ts`), as another's steps may have the same ids.
  */
-export type Kept = { last: { choiceId: string; put: Put[] } | null };
+export type Kept = { last: { key: string; put: Put[] } | null };
 
 const element = <T extends HTMLElement = HTMLElement>(
   html: string,
@@ -62,11 +52,10 @@ const named = (
  *  worker's to say.
  */
 export class TableWindow extends Window {
-  #answer: TalksChoiceContext['answer'];
   #answered = false;
   #closed = false;
   #body: HTMLElement;
-  #context: TalksChoiceContext;
+  #session: TableSession;
   #kept: Kept;
   #data: TableData | null = null;
   #model: TableModel | null = null;
@@ -78,42 +67,25 @@ export class TableWindow extends Window {
   // A second press while the first is being answered does nothing. The button isn't disabled, which would lose the focus.
   #putting = false;
 
-  constructor(context: TalksChoiceContext, kept: Kept = { last: null }) {
-    const body = s('<div class="deals-table"></div>'),
-      { negotiation, us } = context,
-      them =
-        negotiation?.players?.find((player) => player.id !== us?.id) ?? null,
-      leaves = context.choices.some(
-        ({ value }) => (value as Interactions)._ === 'Terminate'
-      );
+  constructor(session: TableSession, kept: Kept = { last: null }) {
+    const body = s('<div class="deals-table"></div>');
 
-    super(
-      t('Deals.title', {
-        leader: them === null ? '' : playerName(them),
-      }),
-      body,
-      {
-        // With the rest of the talks behind it, it goes back to them. Leading the talks, it is them.
-        canClose: !leaves,
-        cancel: () => this.#escape(),
-        classes: ['negotiation', 'deals-window'],
-      }
-    );
+    super(session.title, body, {
+      // With something behind it, it goes back to that. Leading the talks, it is them.
+      canClose: session.leave === null,
+      cancel: () => this.#escape(),
+      classes: ['negotiation', 'deals-window'],
+    });
 
-    this.#answer = context.answer;
     this.#body = body;
-    this.#context = context;
+    this.#session = session;
     this.#kept = kept;
     this.#body.append(
       element('<p class="deals-waiting"></p>', t('Deals.waiting'))
     );
 
-    context.transport
-      .request(
-        new PluginRequest<TableData | null>('deals:table', {
-          choiceId: context.choice.id,
-        })
-      )
+    session
+      .table()
       .then((data) => {
         // What was kept is for the next that's opened.
         if (this.#closed) {
@@ -121,13 +93,13 @@ export class TableWindow extends Window {
         }
 
         if (data === null) {
-          throw new TypeError('There is no table at this point in the talks.');
+          throw new TypeError('There is no table to put a deal on.');
         }
 
         this.#data = data;
         this.#model = new TableModel(
           data,
-          kept.last?.choiceId === context.choice.id ? kept.last.put : data.start
+          kept.last?.key === session.key ? kept.last.put : data.start
         );
         kept.last = null;
         this.#changed(
@@ -152,7 +124,7 @@ export class TableWindow extends Window {
   override close(): void {
     if (this.#model !== null && !this.#answered) {
       this.#kept.last = {
-        choiceId: this.#context.choice.id,
+        key: this.#session.key,
         put: this.#model.put(),
       };
     }
@@ -164,7 +136,7 @@ export class TableWindow extends Window {
   // Where there's a step behind it, that's shown again. Leading the talks this would end them, which is too much for one
   //  key with something on the table, or before it's known what is: it goes to the button that does.
   #escape(): void {
-    const leave = this.#leaving();
+    const { leave } = this.#session;
 
     if (leave === null) {
       this.close();
@@ -175,13 +147,16 @@ export class TableWindow extends Window {
     }
   }
 
-  #say(choiceId: string): void {
+  #say(answer: string): void {
     if (this.#answered) {
       return;
     }
 
     this.#answered = true;
-    this.#answer(choiceId);
+
+    if (this.#session.answer(answer)) {
+      this.close();
+    }
   }
 
   // The first of these there is, or the window itself, so that its keys go on working.
@@ -194,22 +169,10 @@ export class TableWindow extends Window {
     (found ?? this.element()).focus();
   }
 
-  #leaving(): string | null {
-    return (
-      this.#context.choices.find(
-        ({ value }) => (value as Interactions)._ === 'Terminate'
-      )?.id ?? null
-    );
-  }
-
   #said(): HTMLElement {
-    const { negotiation, us } = this.#context;
-
     return s(
       '<div class="deals-said" aria-live="polite"></div>',
-      ...(negotiation?.interactions ?? []).slice(-LINES).map((interaction) => {
-        const { speaker, text } = negotiationLine(interaction, us);
-
+      ...this.#session.said().map(({ speaker, text }) => {
         return s(
           '<p></p>',
           ...(speaker === null
@@ -378,10 +341,7 @@ export class TableWindow extends Window {
 
   #draw(): void {
     const scrolled = this.#body.querySelector('.deals-talks')?.scrollTop ?? 0,
-      data = this.#data,
-      them = this.#context.negotiation?.players?.find(
-        (player) => player.id !== this.#context.us?.id
-      );
+      data = this.#data;
 
     const talks = s(
       '<div class="deals-talks"></div>',
@@ -392,13 +352,7 @@ export class TableWindow extends Window {
             s(
               '<div class="deals-sides"></div>',
               this.#side('own', t('Deals.own')),
-              this.#side(
-                'other',
-                t('Deals.other', {
-                  leader: them === undefined ? '' : playerName(them),
-                  ...asText,
-                })
-              )
+              this.#side('other', this.#session.theirs)
             ),
             ...(data.both.length === 0
               ? []
@@ -414,27 +368,20 @@ export class TableWindow extends Window {
   #drawActions(): void {
     const model = this.#model,
       data = this.#data,
-      { choices } = this.#context,
+      { answers, leave } = this.#session,
       standing = model?.isStanding() === true,
-      leave = this.#leaving(),
       said = (id: string): HTMLButtonElement[] =>
-        choices
-          .filter((choice) => choice.id === id)
-          .map((choice) =>
-            named(interactionLabel(choice.value as Interactions, true), () =>
-              this.#say(id)
-            )
-          ),
+        answers
+          .filter((answer) => answer.id === id)
+          .map(({ label }) => named(label, () => this.#say(id))),
       // With no table, every answer but the table itself is here.
       unplaced =
         data === null && this.#failure !== null
-          ? choices
-              .map(({ id }) => id)
-              .filter((id) => id !== this.#context.choice.id && id !== leave)
+          ? answers.map(({ id }) => id).filter((id) => id !== leave)
           : [],
       leaving = leave === null ? [] : said(leave),
       putting = named(
-        standing ? t('Deals.accept') : t('Deals.put'),
+        standing ? t('Deals.accept') : this.#session.put,
         () => void this.#put(),
         {
           variant: 'primary',
@@ -510,11 +457,9 @@ export class TableWindow extends Window {
       .forEach((side) => side.setAttribute('inert', ''));
 
     try {
-      const reply = await this.#context.transport.request(
-        new PluginRequest<PutFailure | { answer: string }>('deals:put', {
-          choiceId: this.#context.choice.id,
-          put: this.#model!.put(),
-        })
+      const reply = await this.#session.putOn(
+        this.#model!.put(),
+        this.#model!.isStanding()
       );
 
       if (this.#closed) {

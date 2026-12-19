@@ -7,6 +7,12 @@ import {
   WELCOMES_PEACE,
   register,
 } from '../registerRules';
+import {
+  dealPut,
+  failureOf,
+  tableBetween,
+  toldOf,
+} from '@civ-clone/deals/between';
 import { putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
@@ -1461,5 +1467,112 @@ describe('deals between two people', (): void => {
     expect(await trade(new UnitTerm(ann, bob, standIn(ann)))).equal(
       'deal not-in-rules'
     );
+  });
+
+  it('has a table of its own, which says nothing a player doesn’t know', async (): Promise<void> => {
+    const set = setUp({
+        people: [0, 1],
+        known: [[Bronze], [Writing], []],
+        peace: false,
+        embassy: false,
+      }),
+      { game } = set,
+      { ann, bob, dependencies } = others(set),
+      kinds = (rows: { kind: string }[]): string[] => [
+        ...new Set(rows.map(({ kind }) => kind)),
+      ];
+
+    game.advances.register(Bronze, Writing);
+
+    const table = tableBetween(game, ann, 'English')!;
+
+    expect(kinds(table.own)).include.members(['AdvanceTerm', 'GoldTerm']);
+    expect(kinds(table.other)).include.members(['AdvanceTerm', 'GoldTerm']);
+    expect(kinds(table.both)).eql(['PeaceTerm']);
+    expect(
+      [...table.own, ...table.other].filter(({ kind }) =>
+        /War|EndTreaty|Withdrawal|Unit/.test(kind)
+      )
+    ).eql([]);
+    // Without an embassy, how much they have isn't said.
+    expect(table.other.find(({ kind }) => kind === 'GoldTerm')!.most).equal(
+      null
+    );
+    expect([table.start, table.standing]).eql([[], null]);
+
+    // Only with another person they've met.
+    for (const name of ['Zulu', 'Greek', 'Nobody', null, { name: 'English' }]) {
+      if (name !== 'Zulu') {
+        expect(tableBetween(game, ann, name)).equal(null);
+      }
+    }
+
+    const [gold, theirs] = [table.own, table.other].map(
+        (rows) => rows.find(({ kind }) => kind === 'GoldTerm')!.id
+      ),
+      failure = (put: unknown) => failureOf(game, ann, 'English', put);
+
+    expect(failure([{ id: gold, amount: 40 }])).equal(null);
+    expect(failure([{ id: gold, amount: 5000 }])).eql({
+      failure: 'invalid',
+      id: gold,
+    });
+    // That they haven't so much is theirs to say.
+    expect(failure([{ id: theirs, amount: 5000 }])).equal(null);
+    expect(failure([])).eql({ failure: 'empty', id: null });
+    expect(failure([{ id: 'WarTerm:own' }])).eql({
+      failure: 'gone',
+      id: 'WarTerm:own',
+    });
+    expect(failure('all of it')).eql({ failure: 'gone', id: null });
+    expect(failureOf(game, ann, 'Nobody', [{ id: gold, amount: 1 }])).eql({
+      failure: 'gone',
+      id: null,
+    });
+    expect(dealPut(game, ann, bob, [{ id: 'nothing' }])).equal(null);
+
+    // Sent, it's theirs to see from their side, and to change.
+    const offer = makeOffer(
+      dependencies,
+      dealPut(game, ann, bob, [
+        { id: gold, amount: 40 },
+        { id: table.both[0].id },
+      ])!
+    ) as Offer;
+
+    expect(tableBetween(game, ann, 'English')!.start).eql([
+      { id: gold, amount: 40 },
+      { id: table.both[0].id },
+    ]);
+    endTurn(dependencies, ann);
+    expect(tableBetween(game, bob, 'Greek')!.standing).equal(null);
+    await startTurn(dependencies, bob);
+
+    const answered = tableBetween(game, bob, 'Greek')!;
+
+    expect(answered.start).eql([
+      { id: 'GoldTerm:other', amount: 40 },
+      { id: 'PeaceTerm:both' },
+    ]);
+    expect(answered.standing).eql({
+      put: answered.start,
+      accept: 'accept',
+      decline: 'decline',
+    });
+    expect(toldOf(offer, ann)!.ours).equal(true);
+    expect(toldOf(offer, bob)).deep.include({ ours: false });
+    expect(toldOf(offer, bob)!.rows.map(({ from }) => from)).eql([
+      'other',
+      'both',
+    ]);
+
+    // A treaty alone has no need of one.
+    const peace = new Offer(
+      new Deal(ann, bob, new PeaceTerm(ann, bob), new PeaceTerm(bob, ann)),
+      game.rules,
+      game.turn
+    );
+
+    expect(toldOf(peace, bob)).equal(null);
   });
 });

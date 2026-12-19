@@ -1,0 +1,43 @@
+import { PutFailure, Row, TableData } from './rows';
+import Deal from '@civ-clone/core-deal/Deal';
+import Game from '@civ-clone/core-game/Game';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import Player from '@civ-clone/core-player/Player';
+/** What is on an offer, as one of its two players is told of it. `ours`: whether they sent it. */
+export type OfferedTold = {
+  ours: boolean;
+  rows: Row[];
+};
+export declare const ACCEPT = 'accept',
+  DECLINE = 'decline';
+/**
+ * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
+ *  offer. It starts with what they have put to the player, or with what the player has sent them.
+ */
+export declare const tableBetween: (
+  game: Game,
+  player: Player,
+  civilization: unknown
+) => TableData | null;
+/** The deal `player` is offering `other`, or `null` if what their page sent isn't one. */
+export declare const dealPut: (
+  game: Game,
+  player: Player,
+  other: Player,
+  put: unknown
+) => Deal | null;
+/**
+ * Why `player` couldn't send or accept `put`, or `null` if they could, as far as they may know: that the other player can't
+ *  give something isn't said.
+ */
+export declare const failureOf: (
+  game: Game,
+  player: Player,
+  civilization: unknown,
+  put: unknown
+) => PutFailure | null;
+/** What `player` is told is on `offer`, or `null` for a treaty alone, which needs no table. */
+export declare const toldOf: (
+  offer: Offer,
+  player: Player
+) => OfferedTold | null;

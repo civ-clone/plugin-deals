@@ -28,7 +28,7 @@
     "@civ-clone/base-deal-term-unit": "^0.1.0",
     "@civ-clone/base-deal-term-war": "^0.1.0",
     "@civ-clone/base-deal-term-withdrawal": "^0.1.0",
-    "@civ-clone/base-diplomacy": "^0.1.12",
+    "@civ-clone/base-diplomacy": "^0.1.14",
     "@civ-clone/base-diplomacy-declaration-peace": "^0.1.0",
     "@civ-clone/base-diplomacy-interaction-contact": "^0.1.0",
     "@civ-clone/base-government-senate": "^0.1.0",

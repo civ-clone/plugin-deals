@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.putOn = exports.tableOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
+exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
@@ -73,18 +73,12 @@ exports.rowsOfTerms = rowsOfTerms;
 /** What is on `deal` as `player` is told of it. */
 const rowsOf = (deal, player) => (0, exports.rowsOfTerms)(deal.terms(), player);
 exports.rowsOf = rowsOf;
-const dealOf = (step) => {
-    const proposal = step instanceof Resolution_1.default ? step.proposal() : step;
-    return proposal instanceof ProposeDeal_1.default ? proposal.deal() : null;
-}, isClosed = (deal) => deal !== null && !deal.terms().some((term) => term instanceof OpenTerm_1.default), 
-// The deal of the other player's that the steps answer.
-standingIn = (steps) => {
-    var _a;
-    const answer = steps.find((step) => step instanceof Resolution_1.default && step.proposal() instanceof ProposeDeal_1.default);
-    return (_a = answer === null || answer === void 0 ? void 0 : answer.proposal()) !== null && _a !== void 0 ? _a : null;
-}, 
-// Everything that could be put. Of the other player's, only what the player may ask for by what they know.
-offersOf = (game, player, other, blank, standing) => {
+/**
+ * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the player may ask for by what
+ *  they know. `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
+ *  which can be put back to them. `mayAsk` leaves out what could never be given to what it's put as, whoever has it.
+ */
+const offersOf = (game, player, other, { mayAsk = () => true, putAs, standing, }) => {
     const offers = new Map(), add = (terms, most) => {
         const row = (0, exports.rowOf)(terms[0], player);
         if (!offers.has(row.id)) {
@@ -94,12 +88,10 @@ offersOf = (game, player, other, blank, standing) => {
     // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
     //  between two at war, who may end it in the same deal, is for when it's put.
     reason = (term) => {
-        const failure = (0, settle_1.checkDeal)(new Deal_1.default(player, other, ...(term.isTreaty()
+        const deal = new Deal_1.default(player, other, ...(term.isTreaty()
             ? [term, new term.constructor(other, player)]
-            : [term])), game.rules, blank);
-        return failure === null || failure.term === null
-            ? null
-            : failure.reason;
+            : [term])), failure = (0, settle_1.checkDeal)(deal, game.rules, putAs(deal));
+        return failure === null || failure.term === null ? null : failure.reason;
     };
     (0, kinds_1.kindsIn)(game).forEach((kind) => {
         (0, terms_1.choicesOf)(player, other, kind, game.rules)
@@ -112,15 +104,29 @@ offersOf = (game, player, other, blank, standing) => {
             .flat()
             // A treaty is there already, from the player's own side. That the other can't give something isn't said: they
             //  refuse it.
-            .filter(({ term }) => !term.isTreaty())
+            .filter(({ term }) => !term.isTreaty() && mayAsk(term))
             .forEach(({ term, most }) => add([term], most));
     });
     // What they have put themselves can be put back to them.
     standing === null || standing === void 0 ? void 0 : standing.terms().filter((term) => !(term instanceof OpenTerm_1.default) && !term.isTreaty()).forEach((term) => add([term], null));
     return offers;
-}, putOf = (deal, player, offers) => (0, exports.rowsOf)(deal, player)
+};
+exports.offersOf = offersOf;
+/** `deal` as what a page puts, for whatever of it could be put. */
+const putOf = (deal, player, offers) => (0, exports.rowsOf)(deal, player)
     .filter(({ id }) => offers.has(id))
-    .map(({ id, amount }) => (amount === null ? { id } : { id, amount })), 
+    .map(({ id, amount }) => (amount === null ? { id } : { id, amount }));
+exports.putOf = putOf;
+const dealOf = (step) => {
+    const proposal = step instanceof Resolution_1.default ? step.proposal() : step;
+    return proposal instanceof ProposeDeal_1.default ? proposal.deal() : null;
+}, isClosed = (deal) => deal !== null && !deal.terms().some((term) => term instanceof OpenTerm_1.default), 
+// The deal of the other player's that the steps answer.
+standingIn = (steps) => {
+    var _a;
+    const answer = steps.find((step) => step instanceof Resolution_1.default && step.proposal() instanceof ProposeDeal_1.default);
+    return (_a = answer === null || answer === void 0 ? void 0 : answer.proposal()) !== null && _a !== void 0 ? _a : null;
+}, 
 // The table the player's steps have, if they have one: theirs, and not put yet.
 openIn = (choices, player) => {
     const steps = choices.map(({ step }) => step), blank = (0, reply_1.blankIn)(steps);
@@ -143,7 +149,7 @@ const tableOf = (game, player, choices) => {
     if (open === null) {
         return null;
     }
-    const { blank, negotiation, other, steps } = open, proposal = standingIn(steps), standing = (_a = proposal === null || proposal === void 0 ? void 0 : proposal.deal()) !== null && _a !== void 0 ? _a : null, offers = offersOf(game, player, other, blank, standing), rows = [...offers.values()].map(({ row }) => row), idOf = (matches) => { var _a, _b; return (_b = (_a = choices.find(({ step }) => matches(step))) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : null; }, 
+    const { blank, negotiation, other, steps } = open, proposal = standingIn(steps), standing = (_a = proposal === null || proposal === void 0 ? void 0 : proposal.deal()) !== null && _a !== void 0 ? _a : null, offers = (0, exports.offersOf)(game, player, other, { putAs: () => blank, standing }), rows = [...offers.values()].map(({ row }) => row), idOf = (matches) => { var _a, _b; return (_b = (_a = choices.find(({ step }) => matches(step))) === null || _a === void 0 ? void 0 : _a.id) !== null && _b !== void 0 ? _b : null; }, 
     // The last deal the player put, if it was refused.
     refused = [...negotiation.interactions()]
         .reverse()
@@ -167,11 +173,11 @@ const tableOf = (game, player, choices) => {
         own: rows.filter(({ from }) => from === 'own'),
         other: rows.filter(({ from }) => from === 'other'),
         both: rows.filter(({ from }) => from === 'both'),
-        start: start === null ? [] : putOf(start, player, offers),
+        start: start === null ? [] : (0, exports.putOf)(start, player, offers),
         standing: proposal === null
             ? null
             : {
-                put: isClosed(standing) ? putOf(standing, player, offers) : [],
+                put: isClosed(standing) ? (0, exports.putOf)(standing, player, offers) : [],
                 accept: idOf((step) => step instanceof Accept_1.default),
                 decline: idOf((step) => step instanceof Decline_1.default),
             },
@@ -190,19 +196,14 @@ const tableOf = (game, player, choices) => {
 };
 exports.tableOf = tableOf;
 /**
- * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
- *  as `player` may know. What a page sends is only ever taken as ids of what it could put, and whole amounts.
+ * The terms `put` is, out of what could be put, or why it isn't any. What a page sends is only ever taken as ids of what it
+ *  could put, and whole amounts.
  */
-const putOn = (game, player, choices, put) => {
-    var _a, _b;
-    const open = openIn(choices, player);
-    if (open === null || !Array.isArray(put)) {
-        return { failure: 'gone', id: null };
-    }
+const termsPut = (offers, put) => {
     if (put.length === 0) {
         return { failure: 'empty', id: null };
     }
-    const { blank, other, steps } = open, offers = offersOf(game, player, other, blank, (_b = (_a = standingIn(steps)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null), terms = [], seen = new Set();
+    const terms = [], seen = new Set();
     for (const entry of put) {
         const id = typeof (entry === null || entry === void 0 ? void 0 : entry.id) === 'string' ? entry.id : '', offer = offers.get(id);
         if (offer === undefined) {
@@ -221,6 +222,26 @@ const putOn = (game, player, choices, put) => {
             return { failure: 'invalid', id };
         }
         terms.push((0, amounts_1.withAmount)(term, amount));
+    }
+    return terms;
+};
+exports.termsPut = termsPut;
+/**
+ * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
+ *  as `player` may know.
+ */
+const putOn = (game, player, choices, put) => {
+    var _a, _b;
+    const open = openIn(choices, player);
+    if (open === null || !Array.isArray(put)) {
+        return { failure: 'gone', id: null };
+    }
+    const { blank, other, steps } = open, terms = (0, exports.termsPut)((0, exports.offersOf)(game, player, other, {
+        putAs: () => blank,
+        standing: (_b = (_a = standingIn(steps)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null,
+    }), put);
+    if ('failure' in terms) {
+        return terms;
     }
     const reply = (0, reply_1.replyWith)(new Deal_1.default(player, other, ...terms), steps, game.rules);
     if ('reason' in reply) {

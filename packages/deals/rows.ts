@@ -1,6 +1,7 @@
 import { DealFailureReason, checkDeal } from '@civ-clone/core-deal/settle';
 import { aboutOf, amountOf, withAmount } from './amounts';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import DataObject from '@civ-clone/core-data-object/DataObject';
 import Deal from '@civ-clone/core-deal/Deal';
 import City from '@civ-clone/core-city/City';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
@@ -126,7 +127,89 @@ export const rowsOfTerms = (terms: Term[], player: Player): Row[] =>
 export const rowsOf = (deal: Deal, player: Player): Row[] =>
   rowsOfTerms(deal.terms(), player);
 
-type Offer = { row: RowOffered; terms: Term[] };
+/** Something that could be put, and the terms it is: a treaty is two. */
+export type CouldPut = { row: RowOffered; terms: Term[] };
+
+/**
+ * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the player may ask for by what
+ *  they know. `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
+ *  which can be put back to them. `mayAsk` leaves out what could never be given to what it's put as, whoever has it.
+ */
+export const offersOf = (
+  game: Game,
+  player: Player,
+  other: Player,
+  {
+    mayAsk = () => true,
+    putAs,
+    standing,
+  }: {
+    mayAsk?: (term: Term) => boolean;
+    putAs: (deal: Deal) => DataObject;
+    standing: Deal | null;
+  }
+): Map<string, CouldPut> => {
+  const offers = new Map<string, CouldPut>(),
+    add = (terms: Term[], most: number | null): void => {
+      const row = rowOf(terms[0], player);
+
+      if (!offers.has(row.id)) {
+        offers.set(row.id, { row: { ...row, most }, terms });
+      }
+    },
+    // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
+    //  between two at war, who may end it in the same deal, is for when it's put.
+    reason = (term: Term): string | null => {
+      const deal = new Deal(
+          player,
+          other,
+          ...(term.isTreaty()
+            ? [term, new (term.constructor as any)(other, player)]
+            : [term])
+        ),
+        failure = checkDeal(deal, game.rules, putAs(deal));
+
+      return failure === null || failure.term === null ? null : failure.reason;
+    };
+
+  kindsIn(game).forEach((kind) => {
+    choicesOf(player, other, kind, game.rules)
+      .filter((term) => reason(term) === null)
+      .forEach((term) =>
+        add(
+          term.isTreaty()
+            ? [term, new (term.constructor as any)(other, player)]
+            : [term],
+          amountOf(term)
+        )
+      );
+    game.rules
+      .process(TermAsked, other, player, kind)
+      .flat()
+      // A treaty is there already, from the player's own side. That the other can't give something isn't said: they
+      //  refuse it.
+      .filter(({ term }) => !term.isTreaty() && mayAsk(term))
+      .forEach(({ term, most }) => add([term], most));
+  });
+
+  // What they have put themselves can be put back to them.
+  standing
+    ?.terms()
+    .filter((term) => !(term instanceof OpenTerm) && !term.isTreaty())
+    .forEach((term) => add([term], null));
+
+  return offers;
+};
+
+/** `deal` as what a page puts, for whatever of it could be put. */
+export const putOf = (
+  deal: Deal,
+  player: Player,
+  offers: Map<string, CouldPut>
+): Put[] =>
+  rowsOf(deal, player)
+    .filter(({ id }) => offers.has(id))
+    .map(({ id, amount }) => (amount === null ? { id } : { id, amount }));
 
 const dealOf = (step: IAction): Deal | null => {
     const proposal = step instanceof Resolution ? step.proposal() : step;
@@ -144,74 +227,6 @@ const dealOf = (step: IAction): Deal | null => {
 
     return (answer?.proposal() as ProposeDeal | undefined) ?? null;
   },
-  // Everything that could be put. Of the other player's, only what the player may ask for by what they know.
-  offersOf = (
-    game: Game,
-    player: Player,
-    other: Player,
-    blank: TableDeal,
-    standing: Deal | null
-  ): Map<string, Offer> => {
-    const offers = new Map<string, Offer>(),
-      add = (terms: Term[], most: number | null): void => {
-        const row = rowOf(terms[0], player);
-
-        if (!offers.has(row.id)) {
-          offers.set(row.id, { row: { ...row, most }, terms });
-        }
-      },
-      // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
-      //  between two at war, who may end it in the same deal, is for when it's put.
-      reason = (term: Term): string | null => {
-        const failure = checkDeal(
-          new Deal(
-            player,
-            other,
-            ...(term.isTreaty()
-              ? [term, new (term.constructor as any)(other, player)]
-              : [term])
-          ),
-          game.rules,
-          blank
-        );
-
-        return failure === null || failure.term === null
-          ? null
-          : failure.reason;
-      };
-
-    kindsIn(game).forEach((kind) => {
-      choicesOf(player, other, kind, game.rules)
-        .filter((term) => reason(term) === null)
-        .forEach((term) =>
-          add(
-            term.isTreaty()
-              ? [term, new (term.constructor as any)(other, player)]
-              : [term],
-            amountOf(term)
-          )
-        );
-      game.rules
-        .process(TermAsked, other, player, kind)
-        .flat()
-        // A treaty is there already, from the player's own side. That the other can't give something isn't said: they
-        //  refuse it.
-        .filter(({ term }) => !term.isTreaty())
-        .forEach(({ term, most }) => add([term], most));
-    });
-
-    // What they have put themselves can be put back to them.
-    standing
-      ?.terms()
-      .filter((term) => !(term instanceof OpenTerm) && !term.isTreaty())
-      .forEach((term) => add([term], null));
-
-    return offers;
-  },
-  putOf = (deal: Deal, player: Player, offers: Map<string, Offer>): Put[] =>
-    rowsOf(deal, player)
-      .filter(({ id }) => offers.has(id))
-      .map(({ id, amount }) => (amount === null ? { id } : { id, amount })),
   // The table the player's steps have, if they have one: theirs, and not put yet.
   openIn = (
     choices: Choice[],
@@ -256,7 +271,7 @@ export const tableOf = (
   const { blank, negotiation, other, steps } = open,
     proposal = standingIn(steps),
     standing = proposal?.deal() ?? null,
-    offers = offersOf(game, player, other, blank, standing),
+    offers = offersOf(game, player, other, { putAs: () => blank, standing }),
     rows = [...offers.values()].map(({ row }) => row),
     idOf = (matches: (step: IAction) => boolean): string | null =>
       choices.find(({ step }) => matches(step))?.id ?? null,
@@ -321,34 +336,18 @@ export const tableOf = (
 };
 
 /**
- * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
- *  as `player` may know. What a page sends is only ever taken as ids of what it could put, and whole amounts.
+ * The terms `put` is, out of what could be put, or why it isn't any. What a page sends is only ever taken as ids of what it
+ *  could put, and whole amounts.
  */
-export const putOn = (
-  game: Game,
-  player: Player,
-  choices: Choice[],
-  put: unknown
-): PutFailure | { answer: string } => {
-  const open = openIn(choices, player);
-
-  if (open === null || !Array.isArray(put)) {
-    return { failure: 'gone', id: null };
-  }
-
+export const termsPut = (
+  offers: Map<string, CouldPut>,
+  put: unknown[]
+): PutFailure | Term[] => {
   if (put.length === 0) {
     return { failure: 'empty', id: null };
   }
 
-  const { blank, other, steps } = open,
-    offers = offersOf(
-      game,
-      player,
-      other,
-      blank,
-      standingIn(steps)?.deal() ?? null
-    ),
-    terms: Term[] = [],
+  const terms: Term[] = [],
     seen = new Set<string>();
 
   for (const entry of put as Put[]) {
@@ -379,6 +378,38 @@ export const putOn = (
     }
 
     terms.push(withAmount(term, amount!));
+  }
+
+  return terms;
+};
+
+/**
+ * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
+ *  as `player` may know.
+ */
+export const putOn = (
+  game: Game,
+  player: Player,
+  choices: Choice[],
+  put: unknown
+): PutFailure | { answer: string } => {
+  const open = openIn(choices, player);
+
+  if (open === null || !Array.isArray(put)) {
+    return { failure: 'gone', id: null };
+  }
+
+  const { blank, other, steps } = open,
+    terms = termsPut(
+      offersOf(game, player, other, {
+        putAs: () => blank,
+        standing: standingIn(steps)?.deal() ?? null,
+      }),
+      put
+    );
+
+  if ('failure' in terms) {
+    return terms;
   }
 
   const reply = replyWith(new Deal(player, other, ...terms), steps, game.rules);

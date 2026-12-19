@@ -1,4 +1,5 @@
 import { DealFailureReason } from '@civ-clone/core-deal/settle';
+import DataObject from '@civ-clone/core-data-object/DataObject';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
@@ -50,6 +51,36 @@ export declare const rowOf: (term: Term, player: Player) => Row;
 export declare const rowsOfTerms: (terms: Term[], player: Player) => Row[];
 /** What is on `deal` as `player` is told of it. */
 export declare const rowsOf: (deal: Deal, player: Player) => Row[];
+/** Something that could be put, and the terms it is: a treaty is two. */
+export type CouldPut = {
+  row: RowOffered;
+  terms: Term[];
+};
+/**
+ * Everything `player` could put to `other`, by its row's id. Of the other player's, only what the player may ask for by what
+ *  they know. `putAs` is what a deal is put as, for the rules, and `standing` a deal of the other player's, anything on
+ *  which can be put back to them. `mayAsk` leaves out what could never be given to what it's put as, whoever has it.
+ */
+export declare const offersOf: (
+  game: Game,
+  player: Player,
+  other: Player,
+  {
+    mayAsk,
+    putAs,
+    standing,
+  }: {
+    mayAsk?: (term: Term) => boolean;
+    putAs: (deal: Deal) => DataObject;
+    standing: Deal | null;
+  }
+) => Map<string, CouldPut>;
+/** `deal` as what a page puts, for whatever of it could be put. */
+export declare const putOf: (
+  deal: Deal,
+  player: Player,
+  offers: Map<string, CouldPut>
+) => Put[];
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
  *  nothing of what the other player has without an embassy, but for advances: `player` can't offer them one they know,
@@ -61,8 +92,16 @@ export declare const tableOf: (
   choices: Choice[]
 ) => TableData | null;
 /**
+ * The terms `put` is, out of what could be put, or why it isn't any. What a page sends is only ever taken as ids of what it
+ *  could put, and whole amounts.
+ */
+export declare const termsPut: (
+  offers: Map<string, CouldPut>,
+  put: unknown[]
+) => PutFailure | Term[];
+/**
  * Puts `put` on the table, at a step with these `choices`: the id of the choice to answer with, or why it can't be, as far
- *  as `player` may know. What a page sends is only ever taken as ids of what it could put, and whole amounts.
+ *  as `player` may know.
  */
 export declare const putOn: (
   game: Game,
