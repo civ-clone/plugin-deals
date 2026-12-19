@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.counterTo = void 0;
+exports.counterTo = exports.wantedBy = void 0;
 const judge_1 = require("./judge");
 const worth_1 = require("./worth");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
@@ -19,6 +19,15 @@ const terms_1 = require("@civ-clone/core-deal/terms");
 const ROUNDED_TO = 5;
 /** How many things may be asked for at once to make up for what gold can't. */
 const PUT_TOGETHER = 4;
+/** Asked for more things than this, they don't look at going without each in turn until the dearest are off it. */
+const LOOKED_AT = 8;
+/** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
+const wantedBy = (refusals) => refusals.flatMap(({ wants }) => wants === undefined
+    ? []
+    : wants.isTreaty()
+        ? [wants, new wants.constructor(wants.to(), wants.from())]
+        : [wants]);
+exports.wantedBy = wantedBy;
 const half = (amount) => Math.floor(amount / 2);
 const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
 /** `terms` with no gold but the difference, where both pay some. */
@@ -47,17 +56,15 @@ const netted = (terms, player, other) => {
  * `further` is for one that a person is waiting on: where none of that is enough it puts several things together, and then
  *  gives less of what they asked for. Computer players looking for deals with each other don't go so far.
  */
-const counterTo = (game, deal, player, least = 0, further = false) => {
-    var _a, _b;
+const counterTo = (game, deal, player, least = 0, further = false, 
+// What they have already said they want on it.
+before = []) => {
+    var _a, _b, _c;
     const other = (0, worth_1.otherOn)(deal, player), first = (0, judge_1.judge)(game, deal, player, least);
     if (first.answer === 'agreed') {
         return null;
     }
-    const refusals = first.answer === 'refused' ? first.refusals : [], wanted = refusals.flatMap(({ wants }) => wants === undefined
-        ? []
-        : wants.isTreaty()
-            ? [wants, new wants.constructor(wants.to(), wants.from())]
-            : [wants]), unwanted = refusals
+    const refusals = first.answer === 'refused' ? first.refusals : [], wanted = (0, exports.wantedBy)(refusals), unwanted = refusals
         .filter(({ atMost, wants }) => wants === undefined && atMost === undefined)
         .map(({ term }) => term), lowered = new Map(refusals.flatMap(({ atMost, term }) => atMost === undefined || term === null ? [] : [[term, atMost]])), 
     // No more is put into research by one than by the other, where it was that much only to match them.
@@ -69,7 +76,10 @@ const counterTo = (game, deal, player, least = 0, further = false) => {
             ? new JointResearchTerm_1.default(term.from(), term.to(), together.amount())
             : term);
     };
-    if (unwanted.includes(null)) {
+    if (unwanted.includes(null) ||
+        // What they want on it is something they won't agree to either, so there's nothing that would do.
+        unwanted.some((one) => before.some((term) => term === one ||
+            (one.isTreaty() && term.constructor === one.constructor)))) {
         return null;
     }
     const terms = [...deal.terms(), ...wanted]
@@ -100,10 +110,12 @@ const counterTo = (game, deal, player, least = 0, further = false) => {
         }
     }
     const made = (0, judge_1.judge)(game, make(...terms), player, least);
-    // There was more they won't agree to, each of which comes off, or down, in turn.
-    if (made.answer === 'refused' &&
-        (terms.length < deal.terms().length || lowered.size > 0)) {
-        return (0, exports.counterTo)(game, make(...terms), player, least, further);
+    // There was more they won't agree to, each of which comes off, or down, in turn, or more that they want for it.
+    if (made.answer === 'refused' && refusals.length > 0) {
+        return (0, exports.counterTo)(game, make(...terms), player, least, further, [
+            ...before,
+            ...wanted,
+        ]);
     }
     if (made.answer !== 'short') {
         return null;
@@ -270,18 +282,21 @@ const counterTo = (game, deal, player, least = 0, further = false) => {
     const dearest = given
         .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
         .sort(([, a], [, b]) => b - a)
-        .map(([term]) => term);
+        .map(([term]) => term), cheapest = dearest[dearest.length - 1], lookAt = (less, more = false) => (0, judge_1.judge)(game, less, player, least).answer === 'agreed'
+        ? offer(less.terms())
+        : (0, exports.counterTo)(game, less, player, least, more);
+    // Looking at each of so many would take too long.
+    if (dearest.length > LOOKED_AT) {
+        const kept = Math.max(LOOKED_AT, half(dearest.length));
+        return lookAt(make(...without(...dearest.slice(0, dearest.length - kept))), true);
+    }
     for (const term of dearest) {
-        const less = make(...without(term));
-        if ((0, judge_1.judge)(game, less, player, least).answer === 'agreed') {
-            return offer(less.terms());
-        }
-        const some = (0, exports.counterTo)(game, less, player, least);
-        if (some !== null) {
-            return some;
+        const found = lookAt(make(...without(term)));
+        if (found !== null) {
+            return found;
         }
     }
-    return (0, exports.counterTo)(game, make(...without(dearest[dearest.length - 1])), player, least, true);
+    return ((_c = lookAt(make(...without(cheapest)), true)) !== null && _c !== void 0 ? _c : lookAt(make(...without(...dearest.filter((term) => term !== cheapest))), true));
 };
 exports.counterTo = counterTo;
 exports.default = exports.counterTo;

@@ -15,6 +15,9 @@ import {
   DemandTribute,
   Gift,
   OfferCeasefire,
+  OfferPeace,
+  ProposeAlliance,
+  ShareMaps,
 } from '@civ-clone/library-diplomacy/Proposals';
 import {
   Meeting,
@@ -131,15 +134,35 @@ export const register = (game: Game): void => {
   // The meeting a deal is being judged in. A treaty or a war is only worth something in one.
   let held: Negotiation | null = null;
 
-  const during = <T>(negotiation: Negotiation, run: () => T): T => {
-      const before = held;
+  const during = <T>(
+      negotiation: Negotiation,
+      run: () => T,
+      asked: boolean = false
+    ): T => {
+      const before = held,
+        meeting = meetingOf(negotiation),
+        patienceBefore = meeting?.patienceBefore;
 
       held = negotiation;
+
+      // The talks answer a proposal by the patience spent before it was made, which they note as it is: one only asked
+      //  about hasn't been.
+      if (asked && meeting !== null) {
+        meeting.patienceBefore = patience(
+          dependencies,
+          meeting.sides.computer,
+          meeting.sides.person
+        ).spent();
+      }
 
       try {
         return run();
       } finally {
         held = before;
+
+        if (asked && meeting !== null) {
+          meeting.patienceBefore = patienceBefore!;
+        }
       }
     },
     heldWith = (player: Player): Meeting | null => {
@@ -632,6 +655,32 @@ export const register = (game: Game): void => {
                     (term instanceof CeasefireTerm && one instanceof PeaceTerm)
                 )
           ),
+      wouldSay: (negotiation, proposal) => {
+        if (
+          ![OfferPeace, ProposeAlliance, ShareMaps, Gift].some(
+            (kind) => proposal instanceof kind
+          )
+        ) {
+          return null;
+        }
+
+        const answer = talks.answerTo(
+          negotiation,
+          meetingOf(negotiation)!,
+          proposal
+        );
+
+        if (!answer.accept) {
+          return 'refused';
+        }
+
+        // It may still ask for something that it wouldn't call it off without.
+        return answer.asks.every(
+          (ask, index) => ask() === null || answer.off(index) === null
+        )
+          ? 'agreed'
+          : null;
+      },
       during,
     }
   );

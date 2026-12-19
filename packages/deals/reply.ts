@@ -56,6 +56,18 @@ export const ownFailure = (
   return own !== null && (own.term === null || isOwn(own)) ? own : null;
 };
 
+/** The step out of `steps` that the rule set itself offers and that comes to the same as `deal`, or `null`. */
+export const sameIn = (deal: Deal, steps: IAction[]): IAction | null =>
+  steps.find((step) => {
+    const other = dealOf(step);
+
+    return (
+      other !== null &&
+      (step as ProposeDeal).manner?.() !== 'demand' &&
+      sameDeal(deal, other)
+    );
+  }) ?? null;
+
 /**
  * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
@@ -68,17 +80,9 @@ export const replyWith = (
   steps: IAction[],
   ruleRegistry: RuleRegistry
 ): IAction | DealFailure => {
-  const same = steps.find((step) => {
-    const other = dealOf(step);
+  const same = sameIn(deal, steps);
 
-    return (
-      other !== null &&
-      (step as ProposeDeal).manner?.() !== 'demand' &&
-      sameDeal(deal, other)
-    );
-  });
-
-  if (same !== undefined) {
+  if (same !== null) {
     return same;
   }
 

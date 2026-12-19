@@ -43,15 +43,13 @@ const priced = (game, talks) => {
             against: (_a = war === null || war === void 0 ? void 0 : war.against()) !== null && _a !== void 0 ? _a : null,
         };
     }, ask = (negotiation, meeting, about, make) => {
-        var _a;
-        const said = negotiation.interactions().length;
-        const kept = (_a = asked.get(negotiation)) === null || _a === void 0 ? void 0 : _a.said, last = negotiation.lastInteraction();
+        const said = negotiation.interactions().length, spent = meeting.patienceBefore, kept = asked.get(negotiation), last = negotiation.lastInteraction();
         // What it said when it was asked what would do holds for the deal put next, or it could go back on its word.
-        if (kept !== said &&
-            !(kept === said - 1 &&
+        if (((kept === null || kept === void 0 ? void 0 : kept.said) !== said || kept.spent !== spent) &&
+            !((kept === null || kept === void 0 ? void 0 : kept.said) === said - 1 &&
                 last instanceof TableDeal_1.default &&
                 last.by() === meeting.sides.person)) {
-            asked.set(negotiation, { said, prices: new Map() });
+            asked.set(negotiation, { said, spent, prices: new Map() });
         }
         const { prices } = asked.get(negotiation);
         if (!prices.has(about)) {

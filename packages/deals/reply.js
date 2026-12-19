@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.replyWith = exports.ownFailure = exports.blankIn = void 0;
+exports.replyWith = exports.sameIn = exports.ownFailure = exports.blankIn = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
@@ -40,6 +40,18 @@ const ownFailure = (deal, blank, ruleRegistry) => {
     return own !== null && (own.term === null || isOwn(own)) ? own : null;
 };
 exports.ownFailure = ownFailure;
+/** The step out of `steps` that the rule set itself offers and that comes to the same as `deal`, or `null`. */
+const sameIn = (deal, steps) => {
+    var _a;
+    return (_a = steps.find((step) => {
+        var _a, _b;
+        const other = dealOf(step);
+        return (other !== null &&
+            ((_b = (_a = step).manner) === null || _b === void 0 ? void 0 : _b.call(_a)) !== 'demand' &&
+            (0, same_1.sameDeal)(deal, other));
+    })) !== null && _a !== void 0 ? _a : null;
+};
+exports.sameIn = sameIn;
 /**
  * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
@@ -48,14 +60,8 @@ exports.ownFailure = ownFailure;
  * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
  */
 const replyWith = (deal, steps, ruleRegistry) => {
-    const same = steps.find((step) => {
-        var _a, _b;
-        const other = dealOf(step);
-        return (other !== null &&
-            ((_b = (_a = step).manner) === null || _b === void 0 ? void 0 : _b.call(_a)) !== 'demand' &&
-            (0, same_1.sameDeal)(deal, other));
-    });
-    if (same !== undefined) {
+    const same = (0, exports.sameIn)(deal, steps);
+    if (same !== null) {
         return same;
     }
     const blank = (0, exports.blankIn)(steps);

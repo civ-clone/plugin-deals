@@ -16,6 +16,8 @@ export declare const ownFailure: (
   blank: TableDeal,
   ruleRegistry: RuleRegistry
 ) => DealFailure | null;
+/** The step out of `steps` that the rule set itself offers and that comes to the same as `deal`, or `null`. */
+export declare const sameIn: (deal: Deal, steps: IAction[]) => IAction | null;
 /**
  * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a

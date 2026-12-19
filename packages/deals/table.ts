@@ -3,8 +3,10 @@ import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Deal from '@civ-clone/core-deal/Deal';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
+import EachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm';
 import Dialogue from '@civ-clone/core-diplomacy/Negotiation/Dialogue';
 import Effect from '@civ-clone/core-rule/Effect';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
@@ -19,7 +21,7 @@ import TableDeal from './TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import { checkDeal } from '@civ-clone/core-deal/settle';
-import { counterTo } from './counter';
+import { counterTo, wantedBy } from './counter';
 import { judge } from './judge';
 import { knowsOf } from './knows';
 
@@ -54,8 +56,20 @@ export interface TableTalks {
   ): Promise<void> | void;
   /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
   agreed?(raised: ProposeDeal): string;
-  /** Judges something with this meeting's circumstances in force, for the rules that need them. */
-  during<T>(negotiation: Negotiation, run: () => T): T;
+  /**
+   * What the rule set's own talks would say to `proposal`, one from its menu that comes to the same as a deal the person
+   *  asks about: `agreed` where that is all there is to it, `refused`, or `null` where the table judges it as it would any
+   *  other.
+   */
+  wouldSay?(
+    negotiation: Negotiation,
+    proposal: ProposeDeal
+  ): 'agreed' | 'refused' | null;
+  /**
+   * Judges something with this meeting's circumstances in force, for the rules that need them. Where it's only `asked`
+   *  about, they are what they would be if it were put now.
+   */
+  during<T>(negotiation: Negotiation, run: () => T, asked?: boolean): T;
 }
 
 /**
@@ -75,7 +89,8 @@ export type Would =
 type Ask = (
   negotiation: Negotiation,
   deal: Deal,
-  blank: TableDeal
+  blank: TableDeal,
+  same: IAction | null
 ) => Would | null;
 
 // Who answers for the computer players in each game.
@@ -83,16 +98,18 @@ const asks = new WeakMap<Game, Ask[]>();
 
 /**
  * What the computer player in `negotiation` would say to `deal`, if the person put it on `blank`, or `null` where there is
- *  nobody to say. Nothing is said in the talks, so it costs no patience.
+ *  nobody to say. Nothing is said in the talks, so it costs no patience. `same` is the step of the rule set's own that
+ *  putting it would take instead, if there is one (`sameIn`).
  */
 export const wouldTake = (
   game: Game,
   negotiation: Negotiation,
   deal: Deal,
-  blank: TableDeal
+  blank: TableDeal,
+  same: IAction | null = null
 ): Would | null => {
   for (const ask of asks.get(game) ?? []) {
-    const would = ask(negotiation, deal, blank);
+    const would = ask(negotiation, deal, blank, same);
 
     if (would !== null) {
       return would;
@@ -161,59 +178,137 @@ export const registerTable = (
   const { rules } = game,
     blank = (person: Player, negotiation: Negotiation): TableDeal =>
       new TableDeal(person, negotiation, {}, rules),
+    // Why nothing the person could add to `deal` would do.
+    whyNot = (
+      negotiation: Negotiation,
+      computer: Player,
+      deal: Deal,
+      least: number
+    ): Would => {
+      const added: Term[] = [],
+        person = deal.by();
+
+      // What it wants on it first may be wanting something itself, such as a war before peace.
+      for (let tries = 0; tries <= deal.terms().length + STEPS; tries++) {
+        const now = new Deal(person, computer, ...deal.terms(), ...added),
+          judged = judge(game, now, computer, least);
+
+        if (
+          added.length > 0 &&
+          checkDeal(
+            now,
+            rules,
+            new TableDeal(computer, negotiation, { deal: now }, rules)
+          ) !== null
+        ) {
+          break;
+        }
+
+        const refusals = judged.answer === 'refused' ? judged.refusals : [],
+          stopping = refusals.filter(
+            ({ atMost, wants }) => atMost === undefined && wants === undefined
+          ),
+          wanted = wantedBy(refusals);
+
+        if (stopping.length > 0) {
+          return {
+            would: 'never',
+            terms: stopping.flatMap(({ reason, term }) =>
+              term === null ||
+              !deal.terms().includes(term) ||
+              // That it hasn't the gold is only for someone with an embassy to hear.
+              (reason === 'could-not-keep' &&
+                term.from() === computer &&
+                !knowsOf(game, person, computer))
+                ? []
+                : [term]
+            ),
+          };
+        }
+
+        if (wanted.length > 0) {
+          added.push(...wanted);
+
+          continue;
+        }
+
+        // As much as it would agree to still has to be paid for. That this is what is wrong would say that it has the
+        //  gold it's asked for.
+        return judged.answer === 'agreed' ||
+          (!knowsOf(game, person, computer) &&
+            deal
+              .terms(computer)
+              .some(
+                (term) =>
+                  term instanceof GoldTerm || term instanceof EachTurnTerm
+              ))
+          ? { would: 'never', terms: [] }
+          : { would: 'short' };
+      }
+
+      return { would: 'never', terms: [] };
+    },
     // What the computer player makes of `deal`, which the person has put as `put`, or could.
     would = (
       negotiation: Negotiation,
       computer: Player,
       deal: Deal,
-      put: TableDeal
+      put: TableDeal,
+      same: IAction | null = null
     ): Would => {
-      const raised = raisedIn(negotiation, computer);
+      const raised = raisedIn(negotiation, computer),
+        isAsked = negotiation.lastInteraction() !== put;
 
-      return talks.during(negotiation, (): Would => {
-        // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
-        if (checkDeal(deal, rules, put) !== null) {
-          return { would: 'never', terms: [] };
-        }
+      // Agreeing to what it put itself.
+      if (same instanceof Accept) {
+        return { would: 'agreed' };
+      }
 
-        const least = raised === null ? 0 : talks.leastFor(negotiation, raised),
-          judged = judge(game, deal, computer, least);
+      return talks.during(
+        negotiation,
+        (): Would => {
+          const said =
+            same instanceof ProposeDeal
+              ? talks.wouldSay?.(negotiation, same) ?? null
+              : null;
 
-        if (judged.answer === 'agreed') {
-          return { would: 'agreed' };
-        }
+          if (said === 'agreed') {
+            return { would: 'agreed' };
+          }
 
-        const counter = counterTo(game, deal, computer, least, true);
+          // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
+          if (checkDeal(deal, rules, put) !== null) {
+            return { would: 'never', terms: [] };
+          }
 
-        // Not one that the person couldn't agree to, such as a war on someone they haven't met.
-        if (
-          counter !== null &&
-          checkDeal(
-            counter,
-            rules,
-            new TableDeal(computer, negotiation, { deal: counter }, rules)
-          ) === null
-        ) {
-          return { would: 'instead', deal: counter };
-        }
+          const least =
+              raised === null ? 0 : talks.leastFor(negotiation, raised),
+            judged = judge(game, deal, computer, least);
 
-        // As much as it would agree to still has to be paid for.
-        return judged.answer === 'short' ||
-          judged.refusals.every(({ atMost }) => atMost !== undefined)
-          ? { would: 'short' }
-          : {
-              would: 'never',
-              terms: judged.refusals.flatMap(({ reason, term }) =>
-                term === null ||
-                // That it hasn't the gold is only for someone with an embassy to hear.
-                (reason === 'could-not-keep' &&
-                  term.from() === computer &&
-                  !knowsOf(game, deal.by(), computer))
-                  ? []
-                  : [term]
-              ),
-            };
-      });
+          if (judged.answer === 'agreed') {
+            return said === 'refused'
+              ? { would: 'never', terms: [] }
+              : { would: 'agreed' };
+          }
+
+          const counter = counterTo(game, deal, computer, least, true);
+
+          // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+          if (
+            counter !== null &&
+            checkDeal(
+              counter,
+              rules,
+              new TableDeal(computer, negotiation, { deal: counter }, rules)
+            ) === null
+          ) {
+            return { would: 'instead', deal: counter };
+          }
+
+          return whyNot(negotiation, computer, deal, least);
+        },
+        isAsked
+      );
     },
     // The computer player's answer to a deal the person put.
     answerTo = (
@@ -380,12 +475,12 @@ export const registerTable = (
 
   asks.set(game, [
     ...(asks.get(game) ?? []),
-    (negotiation, deal, blank) => {
+    (negotiation, deal, blank, same) => {
       const sides = talks.sides(negotiation);
 
       return sides === null
         ? null
-        : would(negotiation, sides.computer, deal, blank);
+        : would(negotiation, sides.computer, deal, blank, same);
     },
   ]);
 

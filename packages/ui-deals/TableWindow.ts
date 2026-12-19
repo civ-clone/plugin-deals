@@ -512,7 +512,8 @@ export class TableWindow extends Window {
     try {
       const reply = await ask();
 
-      if (this.#closed) {
+      // They may have left, or answered, while it was being asked.
+      if (this.#closed || this.#answered) {
         return;
       }
 
@@ -531,7 +532,7 @@ export class TableWindow extends Window {
     } catch (error) {
       console.error(error);
 
-      if (this.#closed) {
+      if (this.#closed || this.#answered) {
         return;
       }
 
@@ -566,6 +567,10 @@ export class TableWindow extends Window {
       (reply: WouldReply) => {
         const instead = reply.would === 'instead' ? reply.put : put,
           wrong = reply.would === 'never' ? reply.ids : [],
+          // What they'd never take is said otherwise than what they'd never give, or sign.
+          asked = wrong.filter(
+            (id) => !this.#model!.on('own').some((row) => row.id === id)
+          ),
           gone = put
             .filter(({ id }) => !instead.some((one) => one.id === id))
             .map(({ id }) => id),
@@ -575,8 +580,13 @@ export class TableWindow extends Window {
                   names: namesOf(gone),
                   ...asText,
                 })
+              : asked.length > 0
+              ? t('Deals.would.never-to', { names: namesOf(asked), ...asText })
               : wrong.length > 0
-              ? t('Deals.would.never-to', { names: namesOf(wrong), ...asText })
+              ? t('Deals.would.never-take', {
+                  names: namesOf(wrong),
+                  ...asText,
+                })
               : t(`Deals.would.${reply.would}`);
 
         this.#failure = null;

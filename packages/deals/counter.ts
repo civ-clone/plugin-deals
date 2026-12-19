@@ -1,3 +1,4 @@
+import { Refusal } from './Rules/DealRefused';
 import { judge } from './judge';
 import { marginWith, otherOn, termWorth, trustIn } from './worth';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
@@ -18,6 +19,19 @@ const ROUNDED_TO = 5;
 
 /** How many things may be asked for at once to make up for what gold can't. */
 const PUT_TOGETHER = 4;
+
+/** Asked for more things than this, they don't look at going without each in turn until the dearest are off it. */
+const LOOKED_AT = 8;
+
+/** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
+export const wantedBy = (refusals: Refusal[]): Term[] =>
+  refusals.flatMap(({ wants }) =>
+    wants === undefined
+      ? []
+      : wants.isTreaty()
+      ? [wants, new (wants.constructor as any)(wants.to(), wants.from())]
+      : [wants]
+  );
 
 const half = (amount: number): number => Math.floor(amount / 2);
 
@@ -64,7 +78,9 @@ export const counterTo = (
   deal: Deal,
   player: Player,
   least: number = 0,
-  further: boolean = false
+  further: boolean = false,
+  // What they have already said they want on it.
+  before: Term[] = []
 ): Deal | null => {
   const other = otherOn(deal, player),
     first = judge(game, deal, player, least);
@@ -74,13 +90,7 @@ export const counterTo = (
   }
 
   const refusals = first.answer === 'refused' ? first.refusals : [],
-    wanted = refusals.flatMap(({ wants }) =>
-      wants === undefined
-        ? []
-        : wants.isTreaty()
-        ? [wants, new (wants.constructor as any)(wants.to(), wants.from())]
-        : [wants]
-    ),
+    wanted = wantedBy(refusals),
     unwanted = refusals
       .filter(
         ({ atMost, wants }) => wants === undefined && atMost === undefined
@@ -103,7 +113,17 @@ export const counterTo = (
         ? new JointResearchTerm(term.from(), term.to(), together.amount())
         : term);
 
-  if (unwanted.includes(null)) {
+  if (
+    unwanted.includes(null) ||
+    // What they want on it is something they won't agree to either, so there's nothing that would do.
+    unwanted.some((one) =>
+      before.some(
+        (term) =>
+          term === one ||
+          (one!.isTreaty() && term.constructor === one!.constructor)
+      )
+    )
+  ) {
     return null;
   }
 
@@ -148,12 +168,12 @@ export const counterTo = (
 
   const made = judge(game, make(...terms), player, least);
 
-  // There was more they won't agree to, each of which comes off, or down, in turn.
-  if (
-    made.answer === 'refused' &&
-    (terms.length < deal.terms().length || lowered.size > 0)
-  ) {
-    return counterTo(game, make(...terms), player, least, further);
+  // There was more they won't agree to, each of which comes off, or down, in turn, or more that they want for it.
+  if (made.answer === 'refused' && refusals.length > 0) {
+    return counterTo(game, make(...terms), player, least, further, [
+      ...before,
+      ...wanted,
+    ]);
   }
 
   if (made.answer !== 'short') {
@@ -417,30 +437,39 @@ export const counterTo = (
   }
 
   const dearest = given
-    .map((term): [Term, number] => [term, termWorth(game, term, player)])
-    .sort(([, a], [, b]) => b - a)
-    .map(([term]) => term);
+      .map((term): [Term, number] => [term, termWorth(game, term, player)])
+      .sort(([, a], [, b]) => b - a)
+      .map(([term]) => term),
+    cheapest = dearest[dearest.length - 1],
+    lookAt = (less: Deal, more: boolean = false): Deal | null =>
+      judge(game, less, player, least).answer === 'agreed'
+        ? offer(less.terms())
+        : counterTo(game, less, player, least, more);
+
+  // Looking at each of so many would take too long.
+  if (dearest.length > LOOKED_AT) {
+    const kept = Math.max(LOOKED_AT, half(dearest.length));
+
+    return lookAt(
+      make(...without(...dearest.slice(0, dearest.length - kept))),
+      true
+    );
+  }
 
   for (const term of dearest) {
-    const less = make(...without(term));
+    const found = lookAt(make(...without(term)));
 
-    if (judge(game, less, player, least).answer === 'agreed') {
-      return offer(less.terms());
-    }
-
-    const some = counterTo(game, less, player, least);
-
-    if (some !== null) {
-      return some;
+    if (found !== null) {
+      return found;
     }
   }
 
-  return counterTo(
-    game,
-    make(...without(dearest[dearest.length - 1])),
-    player,
-    least,
-    true
+  return (
+    lookAt(make(...without(cheapest)), true) ??
+    lookAt(
+      make(...without(...dearest.filter((term) => term !== cheapest))),
+      true
+    )
   );
 };
 

@@ -77,14 +77,22 @@ const register = (game) => {
     const dependencies = (0, dependenciesOf_1.dependenciesOf)(game), talks = (0, talks_1.talks)({ dependencies, random: game.rng }), priceOf = (0, price_1.default)(game, talks), { rules } = game;
     // The meeting a deal is being judged in. A treaty or a war is only worth something in one.
     let held = null;
-    const during = (negotiation, run) => {
-        const before = held;
+    const during = (negotiation, run, asked = false) => {
+        const before = held, meeting = (0, talks_1.meetingOf)(negotiation), patienceBefore = meeting === null || meeting === void 0 ? void 0 : meeting.patienceBefore;
         held = negotiation;
+        // The talks answer a proposal by the patience spent before it was made, which they note as it is: one only asked
+        //  about hasn't been.
+        if (asked && meeting !== null) {
+            meeting.patienceBefore = (0, patience_1.patience)(dependencies, meeting.sides.computer, meeting.sides.person).spent();
+        }
         try {
             return run();
         }
         finally {
             held = before;
+            if (asked && meeting !== null) {
+                meeting.patienceBefore = patienceBefore;
+            }
         }
     }, heldWith = (player) => {
         const meeting = held === null ? null : (0, talks_1.meetingOf)(held);
@@ -328,6 +336,19 @@ const register = (game) => {
                 : deal.terms().some((one) => one.isSameAs(term) ||
                     // Peace is more than the ceasefire it was asked for.
                     (term instanceof CeasefireTerm_1.default && one instanceof PeaceTerm_1.default))),
+        wouldSay: (negotiation, proposal) => {
+            if (![Proposals_1.OfferPeace, Proposals_1.ProposeAlliance, Proposals_1.ShareMaps, Proposals_1.Gift].some((kind) => proposal instanceof kind)) {
+                return null;
+            }
+            const answer = talks.answerTo(negotiation, (0, talks_1.meetingOf)(negotiation), proposal);
+            if (!answer.accept) {
+                return 'refused';
+            }
+            // It may still ask for something that it wouldn't call it off without.
+            return answer.asks.every((ask, index) => ask() === null || answer.off(index) === null)
+                ? 'agreed'
+                : null;
+        },
         during,
     });
 };

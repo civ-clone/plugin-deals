@@ -426,6 +426,21 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   await settled();
   expect('then it can be proposed', asks.answered, ['deal']);
 
+  const taken = open({
+    choiceId: 'taken',
+    replies: [{ would: 'never', ids: ['MapsTerm:own'] }],
+  });
+
+  await settled();
+  taken.press('World map');
+  taken.press(work);
+  await settled();
+  expect(
+    'what they would never take is said as that',
+    taken.element.querySelector('.deals-told')?.textContent,
+    'Frederick: We would not accept a map of the world, whatever came with it.'
+  );
+
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
 
   await settled();

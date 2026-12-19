@@ -1,6 +1,10 @@
+import { Refusal } from './Rules/DealRefused';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import Player from '@civ-clone/core-player/Player';
+import Term from '@civ-clone/core-deal/Term';
+/** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
+export declare const wantedBy: (refusals: Refusal[]) => Term[];
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
@@ -18,6 +22,7 @@ export declare const counterTo: (
   deal: Deal,
   player: Player,
   least?: number,
-  further?: boolean
+  further?: boolean,
+  before?: Term[]
 ) => Deal | null;
 export default counterTo;

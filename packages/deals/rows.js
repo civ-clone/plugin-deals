@@ -282,7 +282,8 @@ const askedOn = (game, player, choices, put) => {
             id: failure.term === null ? null : (0, exports.rowOf)(failure.term, player).id,
         };
     }
-    const would = (0, table_1.wouldTake)(game, negotiation, deal, blank);
+    // As putting it would go: to the rule set's own talks, where it comes to the same as something on their menu.
+    const askAbout = (asked) => (0, table_1.wouldTake)(game, negotiation, asked, blank, (0, reply_1.sameIn)(asked, steps)), would = askAbout(deal);
     if (would === null) {
         return { failure: 'gone', id: null };
     }
@@ -301,7 +302,7 @@ const askedOn = (game, player, choices, put) => {
     // Something it wants isn't the player's to put, or it wouldn't do put by them.
     if ('failure' in made ||
         made.length !== would.deal.terms().length ||
-        ((_c = (0, table_1.wouldTake)(game, negotiation, new Deal_1.default(player, other, ...made), blank)) === null || _c === void 0 ? void 0 : _c.would) !== 'agreed') {
+        ((_c = askAbout(new Deal_1.default(player, other, ...made))) === null || _c === void 0 ? void 0 : _c.would) !== 'agreed') {
         return { would: 'never', ids: [] };
     }
     return { would: 'instead', put: instead };

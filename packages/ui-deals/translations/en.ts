@@ -41,6 +41,8 @@ i18next.addResources('en', 'default', {
   'Deals.would.never': 'Nothing you could add would make us agree to this.',
   'Deals.would.never-to':
     'We would not agree to {{names}}, whatever you gave us.',
+  'Deals.would.never-take':
+    'We would not accept {{names}}, whatever came with it.',
   'Deals.would.short':
     'You have nothing more to offer that would make this worth our while.',
 

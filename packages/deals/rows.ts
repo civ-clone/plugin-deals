@@ -17,10 +17,10 @@ import Term from '@civ-clone/core-deal/Term';
 import TermAsked from './Rules/TermAsked';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
-import { blankIn, ownFailure, replyWith } from './reply';
+import { blankIn, ownFailure, replyWith, sameIn } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { kindsIn } from './kinds';
-import { wouldTake } from './table';
+import { Would, wouldTake } from './table';
 
 /** A step the player may take, by the id their page answers with. */
 export type Choice = { id: string; step: IAction };
@@ -477,7 +477,10 @@ export const askedOn = (
     };
   }
 
-  const would = wouldTake(game, negotiation, deal, blank);
+  // As putting it would go: to the rule set's own talks, where it comes to the same as something on their menu.
+  const askAbout = (asked: Deal): Would | null =>
+      wouldTake(game, negotiation, asked, blank, sameIn(asked, steps)),
+    would = askAbout(deal);
 
   if (would === null) {
     return { failure: 'gone', id: null };
@@ -503,8 +506,7 @@ export const askedOn = (
   if (
     'failure' in made ||
     made.length !== would.deal.terms().length ||
-    wouldTake(game, negotiation, new Deal(player, other, ...made), blank)
-      ?.would !== 'agreed'
+    askAbout(new Deal(player, other, ...made))?.would !== 'agreed'
   ) {
     return { would: 'never', ids: [] };
   }
