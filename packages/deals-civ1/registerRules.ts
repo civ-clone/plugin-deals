@@ -385,9 +385,17 @@ export const register = (game: Game): void => {
         if (deal?.terms().some((term) => term instanceof PeaceTerm)) {
           withdrawOnPeace(dependencies, computer, person);
 
-          // It needn't offer one later in its own meeting.
+          // In its own meeting, it needn't offer one later. One that came to fight was paid not to, so it has nothing left
+          //  to demand, whatever it had raised.
           if (meeting !== null) {
-            meeting.stance.atPeace = true;
+            const { stance } = meeting;
+
+            stance.atPeace = true;
+
+            if (stance.hostile) {
+              stance.hostile = false;
+              stance.mode = 0;
+            }
           }
         }
       })

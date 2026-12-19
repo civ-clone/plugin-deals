@@ -865,4 +865,46 @@ describe('a leader’s own meeting under Civilization', (): void => {
       'Decline OfferPeace',
     ]);
   });
+
+  it('fights over nothing, and demands nothing, once it has sold peace while it asked for something else', async (): Promise<void> => {
+    const set = setUp({
+        hostile: true,
+        peace: false,
+        known: [[Writing], [Bronze], []],
+      }),
+      { person, computer } = set,
+      { negotiation } = await raise(set, ExchangeKnowledge);
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person),
+        new GoldTerm(person, computer, 400)
+      )
+    ).to.equal('Accept TableDeal');
+
+    const said: string[] = [];
+
+    await say(
+      negotiation,
+      negotiation
+        .nextSteps()
+        .find((step) => nameOf(step) === 'Decline ExchangeKnowledge')!
+    );
+
+    while (!negotiation.terminated()) {
+      const [step] = negotiation.nextSteps();
+
+      said.push(step instanceof Dialogue ? `${step.key()}` : nameOf(step));
+      await say(negotiation, step);
+    }
+
+    expect(
+      said.some((one) => /DemandTribute|declare-war/.test(one)),
+      `${said}`
+    ).false;
+    expect(said.at(-1)).to.equal('Terminate');
+  });
 });
