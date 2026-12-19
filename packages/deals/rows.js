@@ -139,8 +139,13 @@ const tableOf = (game, player, choices) => {
     // The last deal the player put, if it was refused.
     refused = [...negotiation.interactions()]
         .reverse()
-        .find((action) => action instanceof TableDeal_1.default && action.by() === player), said = negotiation.interactions(), wasRefused = refused !== undefined &&
-        said.some((action) => action instanceof Decline_1.default && action.proposal() === refused), 
+        .find((action) => action instanceof TableDeal_1.default && action.by() === player), said = negotiation.interactions(), 
+    // Unless one has been agreed to since, which is an end of it.
+    wasRefused = refused !== undefined &&
+        said.some((action) => action instanceof Decline_1.default && action.proposal() === refused) &&
+        !said
+            .slice(said.indexOf(refused))
+            .some((action) => action instanceof Accept_1.default && action.proposal() instanceof TableDeal_1.default), 
     // Whichever was put last, so that a deal refused is there to be changed.
     start = wasRefused &&
         (!isClosed(standing) ||

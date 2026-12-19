@@ -1833,6 +1833,26 @@ describe('what the person is told of the table', (): void => {
     ]);
   });
 
+  it('starts afresh once a deal is agreed, whatever was refused before it', async (): Promise<void> => {
+    const set = named({ known: [[], [Bronze], []] }),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer);
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 10),
+      new AdvanceTerm(computer, person, Bronze)
+    );
+    await say(negotiation, only(negotiation));
+    await say(negotiation, only(negotiation));
+    await say(negotiation, answerIn(negotiation, Accept));
+
+    expect(tableOf(game, person, choicesIn(negotiation))!.start).eql([]);
+  });
+
   it('at war, has what only peace would allow', async (): Promise<void> => {
     const set = named({ feeling: 10, gold: [500, 737, 0], peace: false }),
       { dependencies, game, person, computer } = set;
