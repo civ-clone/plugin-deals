@@ -68,6 +68,7 @@ import registerAgreements from '@civ-clone/core-agreement/registerRules';
 import registerCiv1 from '@civ-clone/civ1-diplomacy/registerRules';
 import registerDeals from '@civ-clone/deals/registerRules';
 import registerEachTurn from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import registerJointResearch from '@civ-clone/base-deal-term-joint-research/registerRules';
 import { replyWith } from '@civ-clone/deals/reply';
 
 class Bronze extends Advance {}
@@ -109,6 +110,7 @@ const setUp = ({
   });
   registerAgreements(game);
   registerEachTurn(game);
+  registerJointResearch(game);
   registerCiv1(game);
 
   if (deals) {

@@ -9,6 +9,7 @@ const worth_1 = require("./worth");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
+const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const settle_1 = require("@civ-clone/core-deal/settle");
 const terms_1 = require("@civ-clone/core-deal/terms");
@@ -32,7 +33,7 @@ const netted = (terms, player, other) => {
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
- *  is made up by what suits them least badly to ask for: giving less gold, then more gold each turn where that was
+ *  is made up by what suits them least badly to ask for: as much from the other in research together, giving less gold, then more gold each turn where that was
  *  offered, then more gold, then an advance.
  *
  * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
@@ -89,6 +90,15 @@ const counterTo = (game, deal, player, least = 0) => {
     }, 
     // Each worked out only if the one before won't do.
     ways = [
+        // Research together is for both to put into.
+        () => {
+            var _a;
+            const asked = terms.find((term) => term instanceof JointResearchTerm_1.default && term.from() === player), amount = Math.min((_a = asked === null || asked === void 0 ? void 0 : asked.amount()) !== null && _a !== void 0 ? _a : 0, most(JointResearchTerm_1.default));
+            return amount > 0 &&
+                !terms.some((term) => term instanceof JointResearchTerm_1.default && term.from() === other)
+                ? [...terms, new JointResearchTerm_1.default(other, player, amount)]
+                : null;
+        },
         () => {
             const given = goldFrom(player);
             if (given === undefined || terms.length === 1) {

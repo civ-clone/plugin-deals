@@ -33,6 +33,8 @@ import register from '../registerRules';
 import { register as registerAdvance } from '@civ-clone/base-deal-term-advance/registerRules';
 import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
 import { register as registerEachTurn } from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
+import { register as registerJointResearch } from '@civ-clone/base-deal-term-joint-research/registerRules';
 import { register as registerGold } from '@civ-clone/base-deal-term-gold/registerRules';
 
 class Pottery extends Advance {}
@@ -59,6 +61,7 @@ const setUp = (
   registerAgreements(game);
   registerGold(game);
   registerEachTurn(game);
+  registerJointResearch(game);
   registerAdvance(game);
   register(game);
   game.rules.register(
@@ -107,6 +110,8 @@ const say = (deal: Deal | null): string[] | null =>
             `${term.from() === deal.by() ? 'computer' : 'person'}: ${
               term instanceof AdvanceTerm
                 ? term.advance().name
+                : term instanceof JointResearchTerm
+                ? `${term.amount()} for research`
                 : term instanceof GoldEachTurnTerm
                 ? `${term.amount()} each turn`
                 : (term as GoldTerm).amount()
@@ -365,6 +370,90 @@ describe('judge', (): void => {
     );
     expect(game.extension(agreements).length).equal(1);
     expect([asks(5), asks(6)]).eql(['agreed', 'refused']);
+  });
+
+  describe('joint research', (): void => {
+    const together = (
+      gold: number[],
+      fromPerson: number,
+      fromComputer: number
+    ) => {
+      const set = setUp(gold),
+        { game, person, computer } = set;
+
+      game.advances.register(Pottery, Bronze);
+
+      return {
+        ...set,
+        deal: new Deal(
+          person,
+          computer,
+          ...[fromPerson]
+            .filter(Boolean)
+            .map((amount) => new JointResearchTerm(person, computer, amount)),
+          ...[fromComputer]
+            .filter(Boolean)
+            .map((amount) => new JointResearchTerm(computer, person, amount))
+        ),
+      };
+    };
+
+    it('is worth what the other puts in, less what it doubts it will get back of its own', (): void => {
+      const { game, person, computer, deal } = together([500, 500], 4, 4),
+        [theirs, own] = deal.terms();
+
+      expect([
+        termWorth(game, theirs, computer),
+        termWorth(game, own, computer),
+      ]).eql([96, -24]);
+      expect(judge(game, deal, computer).answer).equal('agreed');
+
+      // From someone who has broken an agreement, both are worse.
+      game
+        .extension(brokenAgreements)
+        .register(new BrokenAgreement(person, computer, 'broken-off', 1));
+      expect([
+        termWorth(game, theirs, computer),
+        termWorth(game, own, computer),
+      ]).eql([48, -72]);
+      expect(judge(game, deal, computer).answer).equal('short');
+    });
+
+    it('is worth nothing to one with nothing left to research', (): void => {
+      const { game, computer, deal } = together([500, 500], 4, 4),
+        [theirs, own] = deal.terms(),
+        research = game.playerResearch.getByPlayer(computer);
+
+      research.addAdvance(Pottery);
+      research.addAdvance(Bronze);
+      expect([
+        termWorth(game, theirs, computer),
+        termWorth(game, own, computer),
+      ]).eql([0, -120]);
+    });
+
+    it('is something it won’t pay for alone, and asks the other to put as much into', (): void => {
+      const { game, computer, deal } = together([500, 500], 0, 3),
+        poor = together([2, 500], 0, 4);
+
+      expect(judge(game, deal, computer).answer).equal('short');
+      expect(say(counterTo(game, deal, computer))).eql([
+        'computer: 3 for research',
+        'person: 3 for research',
+      ]);
+      // Nothing that little gold is behind would be worth it.
+      expect(counterTo(poor.game, poor.deal, poor.computer)).equal(null);
+    });
+
+    it('isn’t promised by one that couldn’t go on paying for it', (): void => {
+      const answers = [19, 20].map((gold) => {
+        const { game, computer, deal } = together([500, gold], 4, 4);
+
+        return judge(game, deal, computer).answer;
+      });
+
+      expect(answers).eql(['refused', 'agreed']);
+    });
   });
 
   it('wants what it asked for, where the deal is in place of that', (): void => {

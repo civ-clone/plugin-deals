@@ -32,6 +32,7 @@ module.exports = (webRenderer) => {
     'core-agreement',
     'base-agreement-ends-at-war',
     'base-deal-term-gold-each-turn',
+    'base-deal-term-joint-research',
     ...(process.env.DEALS_ENGINE ?? '').split(',').filter(Boolean),
   ].forEach((name) => {
     const source = fs.realpathSync(

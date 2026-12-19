@@ -87,6 +87,7 @@ import { register as registerAgreements } from '@civ-clone/core-agreement/regist
 import { register as registerCiv2 } from '@civ-clone/civ2-diplomacy/registerRules';
 import { register as registerDeals } from '@civ-clone/deals/registerRules';
 import { register as registerEachTurn } from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import { register as registerJointResearch } from '@civ-clone/base-deal-term-joint-research/registerRules';
 import { replyWith } from '@civ-clone/deals/reply';
 import {
   signCeasefire,
@@ -126,6 +127,7 @@ const setUp = ({
   });
   registerAgreements(game);
   registerEachTurn(game);
+  registerJointResearch(game);
   registerCiv2(game);
   registerDeals(game);
   register(game);
@@ -1618,10 +1620,11 @@ describe('what the person is told of the table', (): void => {
     expect(ids(table.other)).eql([
       'GoldEachTurnTerm:other',
       'GoldTerm:other',
+      'JointResearchTerm:other',
       'MapsTerm:other',
       `WarTerm:other:${set.third.id()}`,
     ]);
-    expect(table.other.map(({ most }) => most)).eql([null, null, null, null]);
+    expect(table.other.every(({ most }) => most === null)).equal(true);
     expect(ids(table.both)).eql(['AllianceTerm:both']);
     expect([table.start, table.standing]).eql([[], null]);
     // What's on the menu that no deal comes to, and nothing that one does.

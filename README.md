@@ -22,6 +22,8 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
 
 - **Gold** is its face value. Gold each turn is all of it together, less what the computer player doubts it will ever see. It only
   pays for something given over time too: what is handed over now is paid for now, as a promise can be broken.
+- **Joint research** gives both players, at the end, research worth all the gold the two put in. To whoever puts some in,
+  it is worth that less what it expects back, and to the other, what it expects to see.
 - **An advance** is what it would cost to research, up to half less as more players know it. Each one on a deal counts
   towards what the next would cost, as if they were learnt one after another. Giving one away costs 0.6 of that, and no
   less than 0.3 of what the giver's own next advance would cost.
@@ -32,7 +34,7 @@ It agrees if it gets more than it gives by its margin, which is 10% and whatever
 margin is never below nothing, so no run of deals leaves it worse off by its own count. It won't agree at any price to what
 a rule refuses (`DealRefused`), or to what nothing puts a value on.
 
-Short of that, it puts back the deal it would take (`counterTo`): less gold of its own, more of the other player's, gold
+Short of that, it puts back the deal it would take (`counterTo`): as much from the other in joint research, less gold of its own, more of the other player's, gold
 each turn, or an advance.
 
 ## Under Civilization II
@@ -64,8 +66,8 @@ each turn, or an advance.
 ## Trading between computer players
 
 Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
-its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold. A
-rule set has to say who trades (`MayTrade`).
+its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold.
+Joint research is put with as much from each. A rule set has to say who trades (`MayTrade`).
 
 ## Checking it in a game
 

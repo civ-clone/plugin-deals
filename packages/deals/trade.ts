@@ -3,6 +3,7 @@ import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
@@ -87,7 +88,8 @@ const advanceFor = (
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
- *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  instead, and `other` takes that or says what would even it up. Research together is put to them as it is, with as
+ *  much from each. Both come out ahead by what each thinks things worth,
  *  as with any deal a computer player agrees to.
  */
 export const dealBetween = (
@@ -104,6 +106,27 @@ export const dealBetween = (
   };
 
   for (const term of wantedFrom(game, player, other)) {
+    if (term instanceof JointResearchTerm) {
+      const [own] = choicesOf(player, other, JointResearchTerm, game.rules),
+        amount = Math.min(
+          term.amount(),
+          (own as JointResearchTerm | undefined)?.amount() ?? 0
+        ),
+        together =
+          amount > 0
+            ? answerTo(
+                new JointResearchTerm(other, player, amount),
+                new JointResearchTerm(player, other, amount)
+              )
+            : null;
+
+      if (together !== null && suits(game, together, player)) {
+        return together;
+      }
+
+      continue;
+    }
+
     const priced = answerTo(term);
 
     if (priced !== null && suits(game, priced, player)) {

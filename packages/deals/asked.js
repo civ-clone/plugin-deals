@@ -9,6 +9,7 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
 const terms_1 = require("@civ-clone/core-deal/terms");
@@ -18,8 +19,8 @@ const asking = (...kinds) => new Criterion_1.default((from, to, kind) => kinds.i
 const askedRules = (game) => {
     const knowsOf = (to, from) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, to, from);
     return [
-        // Any amount of gold, and with an embassy how much they have.
-        new TermAsked_1.default('deals:term/asked/gold', asking(GoldTerm_1.default, GoldEachTurnTerm_1.default), new Effect_1.default((from, to, kind) => {
+        // Any amount of gold, for them or for research together, and with an embassy how much they have.
+        new TermAsked_1.default('deals:term/asked/gold', asking(GoldTerm_1.default, GoldEachTurnTerm_1.default, JointResearchTerm_1.default), new Effect_1.default((from, to, kind) => {
             if (!knowsOf(to, from)) {
                 return [{ term: new kind(from, to, 1), most: null }];
             }

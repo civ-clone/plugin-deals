@@ -24,6 +24,8 @@ import register from '../registerRules';
 import { register as registerAdvance } from '@civ-clone/base-deal-term-advance/registerRules';
 import { register as registerAgreements } from '@civ-clone/core-agreement/registerRules';
 import { register as registerEachTurn } from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
+import { register as registerJointResearch } from '@civ-clone/base-deal-term-joint-research/registerRules';
 import { register as registerGold } from '@civ-clone/base-deal-term-gold/registerRules';
 
 class Pottery extends Advance {}
@@ -44,6 +46,7 @@ const setUp = (
   registerAgreements(game);
   registerGold(game);
   registerEachTurn(game);
+  registerJointResearch(game);
   registerAdvance(game);
   register(game);
   game.rules.register(
@@ -179,6 +182,36 @@ describe('computer players', (): void => {
     expect(game.extension(agreements).entries()).eql([]);
   });
 
+  it('agree to research together, each putting in as much as the other can', async (): Promise<void> => {
+    const put = async (...gold: number[]) => {
+      const { game, players, purse } = setUp(gold, [[], []]);
+
+      game.advances.register(Pottery);
+
+      const deal = await lookForDeals(game, players[0]);
+
+      expect(purse()).eql(gold);
+
+      return (
+        deal
+          ?.terms()
+          .map((term) => [
+            players.indexOf(term.from()),
+            term.constructor,
+            (term as JointResearchTerm).amount(),
+          ]) ?? null
+      );
+    };
+
+    expect(await put(500, 500)).eql([
+      [0, JointResearchTerm, 4],
+      [1, JointResearchTerm, 4],
+    ]);
+    // Too little behind it for either to count on.
+    expect(await put(500, 3)).equal(null);
+    expect(await put(0, 500)).equal(null);
+  });
+
   it('look only on the turn it is for each two, and only where a rule lets them', async (): Promise<void> => {
     const { game, players } = setUp([500, 0], [[], [Bronze]]);
 
@@ -211,6 +244,7 @@ describe('kindsIn', (): void => {
       AdvanceTerm,
       GoldEachTurnTerm,
       GoldTerm,
+      JointResearchTerm,
     ]);
   });
 });

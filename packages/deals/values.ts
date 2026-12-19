@@ -8,12 +8,15 @@ import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
+import { trustIn } from './worth';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import { nextCost } from '@civ-clone/base-deal-term-joint-research/research';
 import { termIs } from '@civ-clone/core-deal/criteria';
 
 /**
@@ -155,6 +158,20 @@ export const valueRules = (game: Game): TermValue[] => [
       term.amount() * lengthOf(game, new Deal(term.from(), term.to(), term));
 
     return { given: total, got: total };
+  }),
+  // Whoever puts it in gets it back as research with the rest, as far as the other can be counted on to see it through.
+  rule('joint-research', JointResearchTerm, (term) => {
+    const total =
+        term.amount() * lengthOf(game, new Deal(term.from(), term.to(), term)),
+      back =
+        nextCost(game, term.from()) === null
+          ? 0
+          : total * trustIn(game, term.from(), term.to());
+
+    return {
+      given: Math.round(total - back),
+      got: nextCost(game, term.to()) === null ? 0 : total,
+    };
   }),
   rule('advance', AdvanceTerm, (term, deal) => {
     // Each makes the next cost more to research, so one after another on a deal is worth as much as in deals of their own.

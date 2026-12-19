@@ -4,6 +4,7 @@ import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
@@ -42,7 +43,7 @@ const netted = (terms: Term[], player: Player, other: Player): Term[] => {
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
- *  is made up by what suits them least badly to ask for: giving less gold, then more gold each turn where that was
+ *  is made up by what suits them least badly to ask for: as much from the other in research together, giving less gold, then more gold each turn where that was
  *  offered, then more gold, then an advance.
  *
  * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
@@ -129,16 +130,34 @@ export const counterTo = (
         (term): term is GoldTerm =>
           term instanceof GoldTerm && term.from() === from
       ),
-    most = (kind: typeof GoldEachTurnTerm | typeof GoldTerm): number => {
+    most = (
+      kind: typeof GoldEachTurnTerm | typeof GoldTerm | typeof JointResearchTerm
+    ): number => {
       const [all] = choicesOf(other, player, kind, game.rules) as (
         | GoldEachTurnTerm
         | GoldTerm
+        | JointResearchTerm
       )[];
 
       return all?.amount() ?? 0;
     },
     // Each worked out only if the one before won't do.
     ways: (() => Term[] | null)[] = [
+      // Research together is for both to put into.
+      () => {
+        const asked = terms.find(
+            (term): term is JointResearchTerm =>
+              term instanceof JointResearchTerm && term.from() === player
+          ),
+          amount = Math.min(asked?.amount() ?? 0, most(JointResearchTerm));
+
+        return amount > 0 &&
+          !terms.some(
+            (term) => term instanceof JointResearchTerm && term.from() === other
+          )
+          ? [...terms, new JointResearchTerm(other, player, amount)]
+          : null;
+      },
       () => {
         const given = goldFrom(player);
 

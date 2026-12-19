@@ -18,7 +18,8 @@ export declare const goldOf: (game: Game, player: Player) => number;
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
- *  instead, and `other` takes that or says what would even it up. Both come out ahead by what each thinks things worth,
+ *  instead, and `other` takes that or says what would even it up. Research together is put to them as it is, with as
+ *  much from each. Both come out ahead by what each thinks things worth,
  *  as with any deal a computer player agrees to.
  */
 export declare const dealBetween: (

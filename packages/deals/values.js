@@ -12,9 +12,12 @@ const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
+const worth_1 = require("./worth");
 const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
+const research_1 = require("@civ-clone/base-deal-term-joint-research/research");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 /**
  * What giving an advance away loses its giver, as a part of what it is worth to whoever gets it. They still know it, but
@@ -101,6 +104,16 @@ const valueRules = (game) => [
     rule('gold-each-turn', GoldEachTurnTerm_1.default, (term) => {
         const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term));
         return { given: total, got: total };
+    }),
+    // Whoever puts it in gets it back as research with the rest, as far as the other can be counted on to see it through.
+    rule('joint-research', JointResearchTerm_1.default, (term) => {
+        const total = term.amount() * (0, agreeing_1.lengthOf)(game, new Deal_1.default(term.from(), term.to(), term)), back = (0, research_1.nextCost)(game, term.from()) === null
+            ? 0
+            : total * (0, worth_1.trustIn)(game, term.from(), term.to());
+        return {
+            given: Math.round(total - back),
+            got: (0, research_1.nextCost)(game, term.to()) === null ? 0 : total,
+        };
     }),
     rule('advance', AdvanceTerm_1.default, (term, deal) => {
         var _a;
