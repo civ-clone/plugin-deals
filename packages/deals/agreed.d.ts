@@ -12,6 +12,7 @@ export type Agreed = {
   rows: (Row & {
     left: number;
   })[];
+  gold: number;
 };
 /**
  * A player's agreements can be broken off, offered as one action for all of them: which, whoever takes it says. Not

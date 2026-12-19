@@ -60,6 +60,10 @@ describe('agreements, as a player is told of them', (): void => {
 
     agreement.countTurn(greek);
 
+    expect([greek, roman].map((player) => agreedBy(game, player)[0].gold)).eql([
+      -3, 3,
+    ]);
+
     const told = (player: Player) =>
       agreedBy(game, player).map(({ id, rows, with: other }) => [
         id === agreement.id(),
@@ -117,6 +121,9 @@ describe('agreements, as a player is told of them', (): void => {
             ]
       )
     );
+    expect([greek, roman].map((player) => agreedBy(game, player)[0].gold)).eql([
+      -3, -3,
+    ]);
   });
 
   it('leaves out what is no longer given, but for an agreement that is over', (): void => {
@@ -136,6 +143,7 @@ describe('agreements, as a player is told of them', (): void => {
     expect(agreedFor(agreement, greek).rows.map(({ from }) => from)).eql([
       'other',
     ]);
+    expect(agreedFor(agreement, greek).gold).eql(2);
     agreement.countTurn(roman);
     expect(agreedFor(agreement, greek).rows).eql([]);
     expect(agreedFor(agreement, greek, agreement.terms()).rows.length).eql(2);

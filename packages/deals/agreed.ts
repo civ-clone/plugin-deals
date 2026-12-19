@@ -1,8 +1,10 @@
 import { Row, rowsOfTerms } from './rows';
 import Action from '@civ-clone/core-player/Rules/Action';
 import Agreement, { agreements } from '@civ-clone/core-agreement/Agreement';
+import EachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
+import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Term from '@civ-clone/core-deal/Term';
@@ -15,6 +17,8 @@ export type Agreed = {
   with: string;
   // What each gives, and for how many more of their turns.
   rows: (Row & { left: number })[];
+  // What they come to for that player, in gold each turn: less than 0 where they pay.
+  gold: number;
 };
 
 /**
@@ -27,6 +31,20 @@ export class BreakOffAgreement extends PlayerAction<null> {
   }
 }
 
+// What is put into joint research is gone, for both: nobody is paid it.
+const goldIn = (terms: Term[], player: Player): number =>
+  terms.reduce(
+    (total, term) =>
+      !(term instanceof EachTurnTerm)
+        ? total
+        : term.from() === player
+        ? total - term.amount()
+        : term instanceof GoldEachTurnTerm
+        ? total + term.amount()
+        : total,
+    0
+  );
+
 /** What `player` is told of `agreement`, which is theirs: what is still given, or `terms` of it. */
 export const agreedFor = (
   agreement: Agreement,
@@ -37,6 +55,7 @@ export const agreedFor = (
 
   return {
     id: agreement.id(),
+    gold: goldIn(terms, player),
     with: other.civilization().constructor.name,
     rows: rowsOfTerms(terms, player).map((row) => ({
       ...row,

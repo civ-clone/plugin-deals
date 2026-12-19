@@ -48,6 +48,15 @@ export const agreementLines = (
         ];
       });
 
+/** What `agreements` come to in gold each turn, for what the treasury gains: nothing with none of it in them. */
+export const agreementsGold = (
+  agreements: Pick<Agreed, 'gold'>[]
+): { label: string; perTurn: number } | null => {
+  const perTurn = agreements.reduce((total, { gold }) => total + gold, 0);
+
+  return perTurn === 0 ? null : { label: t('Deals.agreements.title'), perTurn };
+};
+
 /** What each side gave, as the notice of an agreement's end says it: a sentence for each. */
 export const noticeFormat = (rows: unknown): string =>
   sides

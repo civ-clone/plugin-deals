@@ -637,7 +637,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
 
   // The Agreements report, and the notice that one is over.
   {
-    const { agreementLines, noticeFormat } = await import(
+    const { agreementLines, agreementsGold, noticeFormat } = await import(
         '@civ-clone/ui-deals/agreements'
       ),
       { endingOf } = await import('@civ-clone/ui-deals/ending'),
@@ -648,6 +648,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       }),
       agreed = {
         id: 'Agreement-1',
+        gold: -3,
         with: 'Greek',
         rows: [gold('other', 2, 1), gold('own', 5, 12)] as any[],
       },
@@ -676,6 +677,16 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       'with none, it says so',
       agreementLines([], () => {}).map(({ kind }) => kind),
       ['text']
+    );
+
+    expect(
+      'what they come to is one figure, and none where it is nothing',
+      [
+        agreementsGold([agreed, { gold: -4 }]),
+        agreementsGold([]),
+        agreementsGold([{ gold: 2 }, { gold: -2 }]),
+      ],
+      [{ label: 'Agreements', perTurn: -7 }, null, null]
     );
 
     const ours = {} as any,
