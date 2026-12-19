@@ -106,8 +106,8 @@ export declare const putOf: (
 ) => Put[];
 /**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
- *  nothing of what the other player has without an embassy, but for advances: `player` can't offer them one they know,
- *  as in a rule set's own talks, so one that isn't there to give is one they have.
+ *  nothing of how much gold the other player has without an embassy. Which advances each has that the other lacks is there
+ *  for all to see, as in a rule set's own talks.
  */
 export declare const tableOf: (
   game: Game,

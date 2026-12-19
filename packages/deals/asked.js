@@ -28,24 +28,11 @@ const askedRules = (game) => {
                 most: term.amount(),
             }));
         })),
-        // With an embassy, the advances they have over the player. Without one, what the player could learn next, which they
-        //  know without being told.
-        new TermAsked_1.default('deals:term/asked/advance', asking(AdvanceTerm_1.default), new Effect_1.default((from, to, kind) => {
-            var _a;
-            if ((0, knows_1.knowsOf)(game, to, from)) {
-                return (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
-                    term,
-                    most: null,
-                }));
-            }
-            const [research] = game.playerResearch.getBy('player', to);
-            return ((_a = research === null || research === void 0 ? void 0 : research.available()) !== null && _a !== void 0 ? _a : [])
-                .filter((AdvanceType) => !research.completed(AdvanceType))
-                .map((AdvanceType) => ({
-                term: new AdvanceTerm_1.default(from, to, AdvanceType),
-                most: null,
-            }));
-        })),
+        // The advances they have over the player, embassy or not: there is no use in asking for one they couldn't give.
+        new TermAsked_1.default('deals:term/asked/advance', asking(AdvanceTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
+            term,
+            most: null,
+        })))),
         // Everyone has a map.
         new TermAsked_1.default('deals:term/asked/maps', asking(MapsTerm_1.default), new Effect_1.default((from, to) => [
             { term: new MapsTerm_1.default(from, to), most: null },

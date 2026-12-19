@@ -1577,6 +1577,12 @@ describe('deals between two people', (): void => {
 
     expect(kinds(table.own)).include.members(['AdvanceTerm', 'GoldTerm']);
     expect(kinds(table.other)).include.members(['AdvanceTerm', 'GoldTerm']);
+    // Only what they have that the player hasn't.
+    expect(
+      table.other
+        .filter(({ kind }) => kind === 'AdvanceTerm')
+        .map(({ id }) => id)
+    ).eql(['AdvanceTerm:other:Writing']);
     expect(kinds(table.both)).eql(['PeaceTerm']);
     expect(
       [...table.own, ...table.other].filter(({ kind }) =>
