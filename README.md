@@ -47,6 +47,11 @@ each turn, or an advance.
 Computer players that trade with each other pay gold each turn for what runs over time, such as a loan, and ask for no
 more of it than they have a use for.
 
+## Agreements
+
+- What a player has running is in the **Agreements** report, in the Game menu: what each side gives, for how many more turns,
+  and a way to break it off. Both players are told when one ends, and why. `@civ-clone/deals/agreed` has what it's made of.
+
 ## Under Civilization II
 
 - A person can put a deal on the table wherever the talks' menu is, and in place of a yes or a no to most of what the
@@ -61,8 +66,6 @@ more of it than they have a use for.
 
 ## Under Civilization
 
-- What a player has running is in the **Agreements** report, in the Game menu: what each side gives, for how many more turns,
-  and a way to break it off. Both players are told when one ends, and why. `@civ-clone/deals/agreed` has what it's made of.
 - A person with an embassy may ask a leader for an audience, from the Intelligence Report. The table is all there is in it.
   Leaders still come to them as they always have.
 - What a leader asks for or offers in a meeting of its own can be answered with a deal: its tribute, a swap of knowledge
