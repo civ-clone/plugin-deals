@@ -60,7 +60,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   });
 
   const { TableWindow } = await import('@civ-clone/ui-deals/TableWindow'),
-    { dealWords } = await import('@civ-clone/ui-deals/words');
+    { offerSession, talksSession } = await import(
+      '@civ-clone/ui-deals/session'
+    ),
+    { dealWords, offeredWords } = await import('@civ-clone/ui-deals/words');
 
   // linkedom's `focus` does nothing: what was asked for last is what counts.
   let focused: any = null;
@@ -96,7 +99,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       const asked: any[] = [],
         answered: string[] = [],
         shown = new TableWindow(
-          {
+          talksSession({
             choice: step(choiceId, 'TableDeal'),
             choices: [
               step(choiceId, 'TableDeal'),
@@ -124,7 +127,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
               answered.push(id);
               shown.close();
             },
-          } as any,
+          } as any),
           kept
         ),
         element = shown.element(),
@@ -644,6 +647,273 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
         )
       ),
       [true, false]
+    );
+  }
+
+  // The same table with another person, whose answer waits for their own turn.
+  {
+    const offerTable = (standing: boolean) => ({
+        ...data,
+        others: [],
+        start: standing ? [{ id: 'GoldTerm:other', amount: 40 }] : [],
+        standing: standing
+          ? {
+              put: [{ id: 'GoldTerm:other', amount: 40 }],
+              accept: 'accept',
+              decline: 'decline',
+            }
+          : null,
+      }),
+      between = (offer: unknown, replies: unknown[], kept?: any) => {
+        const asked: any[] = [],
+          did: unknown[] = [];
+        let closed = false;
+
+        const shown = new TableWindow(
+            offerSession({
+              civilization: 'Greek',
+              offer,
+              transport: {
+                request: async (request: any) => {
+                  asked.push(request.args()[0]);
+
+                  return asked.length === 1
+                    ? offerTable(offer !== null)
+                    : replies.shift();
+                },
+              },
+              send: (put: unknown) => did.push(put),
+              answer: (accept: boolean) => did.push(accept),
+            } as any),
+            kept
+          ),
+          press = (text: string) =>
+            [...shown.element().querySelectorAll('button')]
+              .find((button) => button.textContent!.trim().includes(text))!
+              .dispatchEvent(new Event('click', { bubbles: true })),
+          labels = () =>
+            [...shown.element().querySelectorAll('.deals-actions button')].map(
+              (button) => button.textContent!.trim()
+            );
+
+        shown.on('close', () => {
+          closed = true;
+        });
+
+        return {
+          asked,
+          did,
+          shown,
+          press,
+          labels,
+          isClosed: () => closed,
+          text: () => shown.element().textContent!,
+        };
+      },
+      kept = { last: null },
+      fresh = between(null, [{ failure: 'turn', id: null }, null], kept);
+
+    await settled();
+    expect(
+      'a deal with another person says who with, and when they answer',
+      ['A deal with the Greeks', 'The Greeks give', 'on their next turn'].map(
+        (text) => fresh.text().includes(text)
+      ),
+      [true, true, true]
+    );
+    expect('with nothing to do but send it', fresh.labels(), [
+      'Send this offer',
+    ]);
+    fresh.press('World map');
+    fresh.press('Send this offer');
+    await settled();
+    expect(
+      'out of turn it says so, and sends nothing',
+      [
+        fresh.did,
+        fresh.isClosed(),
+        fresh.text().includes('You can only do that on your own turn.'),
+      ],
+      [[], false, true]
+    );
+    fresh.press('Send this offer');
+    await settled();
+    expect(
+      'sent, it is checked first, and the window closes itself',
+      [fresh.asked.at(-1), fresh.did, fresh.isClosed(), kept.last],
+      [
+        {
+          name: 'deals:sendable',
+          data: {
+            civilization: 'Greek',
+            put: [{ id: 'MapsTerm:own' }],
+            accepting: null,
+          },
+        },
+        [[{ id: 'MapsTerm:own' }]],
+        true,
+        null,
+      ]
+    );
+
+    const left = between(null, [], kept);
+
+    await settled();
+    left.press('World map');
+    left.shown.close();
+
+    const again = between(null, [], kept);
+
+    await settled();
+    expect(
+      'closed, what was on it is there again',
+      again.text().includes('Take') ||
+        again.shown.element().querySelectorAll('.deals-own li').length === 1,
+      true
+    );
+    again.shown.close();
+
+    const since = between({ id: 'Offer-0' }, [], {
+      last: { ...(kept.last as any), key: 'Greek:Offer-0' },
+    });
+
+    await settled();
+    expect(
+      'but not where the table starts otherwise than it did',
+      since.shown.element().querySelectorAll('.deals-own li').length,
+      0
+    );
+    since.shown.close();
+
+    const theirs = between({ id: 'Offer-1' }, [null]);
+
+    await settled();
+    expect(
+      'the table is asked for theirs only where it is being answered',
+      [fresh, theirs].map(({ asked }) => asked[0]),
+      [null, 'Offer-1'].map((answering) => ({
+        name: 'deals:between',
+        data: { civilization: 'Greek', answering },
+      }))
+    );
+    expect('theirs can be agreed to or declined', theirs.labels(), [
+      'Accept this deal',
+      'Decline',
+    ]);
+    theirs.press('Accept this deal');
+    await settled();
+    expect(
+      'accepted as it stands, once it is known still to be there',
+      [theirs.asked.at(-1).data.accepting, theirs.did, theirs.isClosed()],
+      ['Offer-1', [true], true]
+    );
+
+    const lapsed = between({ id: 'Offer-1' }, [
+      { failure: 'lapsed', id: null },
+    ]);
+
+    await settled();
+    lapsed.press('Accept this deal');
+    await settled();
+    expect(
+      'one that has lapsed isn’t accepted, and it says so',
+      [
+        lapsed.did,
+        lapsed.isClosed(),
+        lapsed.text().includes('Their offer has lapsed.'),
+      ],
+      [[], false, true]
+    );
+    lapsed.shown.close();
+
+    const changed = between({ id: 'Offer-1' }, [null]);
+
+    await settled();
+    changed.press('World map');
+    expect('changed, it would be one of ours', changed.labels(), [
+      'Send this offer',
+      'Accept theirs as it was',
+      'Decline',
+    ]);
+    changed.press('Send this offer');
+    await settled();
+    expect('sent back', changed.did, [
+      [{ id: 'GoldTerm:other', amount: 40 }, { id: 'MapsTerm:own' }],
+    ]);
+
+    const asItWas = between({ id: 'Offer-1' }, [
+      { failure: 'lapsed', id: null },
+      null,
+    ]);
+
+    await settled();
+    asItWas.press('World map');
+    asItWas.press('Accept theirs as it was');
+    await settled();
+    expect(
+      'theirs is checked too when it’s accepted with the table changed',
+      [
+        asItWas.asked.at(-1).data,
+        asItWas.did,
+        asItWas.isClosed(),
+        asItWas.text().includes('Their offer has lapsed.'),
+      ],
+      [
+        {
+          civilization: 'Greek',
+          put: [{ id: 'GoldTerm:other', amount: 40 }],
+          accepting: 'Offer-1',
+        },
+        [],
+        false,
+        true,
+      ]
+    );
+    asItWas.press('Accept theirs as it was');
+    await settled();
+    expect(
+      'and accepted where it still can be',
+      [asItWas.did, asItWas.isClosed()],
+      [[true], true]
+    );
+
+    const declined = between({ id: 'Offer-1' }, []);
+
+    await settled();
+    declined.press('Decline');
+    expect('or declined', [declined.did, declined.isClosed()], [[false], true]);
+
+    const gold = (from: string) => row('GoldTerm', from, { amount: 50 }),
+      city = (from: string) =>
+        row('CityTerm', from, {
+          about: { city: 'Athens', cityFounder: 'Greek' },
+        });
+
+    expect(
+      'an offer is worded from whoever sent it, and whose it is from us',
+      [
+        { ours: true, rows: [gold('own'), city('other')] },
+        { ours: false, rows: [city('other'), gold('own')] },
+        { ours: true, rows: [gold('other')] },
+        { ours: false, rows: [row('PeaceTerm', 'both'), gold('other')] },
+        { ours: true, rows: [row('PeaceTerm', 'both'), gold('other')] },
+        {
+          ours: true,
+          rows: [
+            row('PeaceTerm', 'both'),
+            gold('own'),
+            row('MapsTerm', 'other'),
+          ],
+        },
+      ].map((told) => offeredWords(told as any)),
+      [
+        '50 gold for their city Athens',
+        'their city Athens for 50 gold',
+        'nothing for 50 gold',
+        'peace, with 50 gold',
+        'peace for 50 gold',
+        'peace, with 50 gold, for a map of the world',
+      ]
     );
   }
 

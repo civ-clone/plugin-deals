@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/deals",
-  "version": "0.1.6",
+  "version": "0.1.7",
   "description": "Deals between players in a civ-clone game: what each term is worth, what a computer player makes of a deal, and what it puts back.",
   "main": "index.js",
   "repository": "git@github.com:civ-clone/plugin-deals.git",
@@ -26,7 +26,7 @@
     "@civ-clone/base-deal-term-joint-research": "^0.1.0",
     "@civ-clone/base-deal-term-maps": "^0.1.0",
     "@civ-clone/base-deal-term-unit": "^0.1.0",
-    "@civ-clone/base-diplomacy": "^0.1.11",
+    "@civ-clone/base-diplomacy": "^0.1.14",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-city": "^0.1.28",
     "@civ-clone/core-city-build": "^0.1.28",

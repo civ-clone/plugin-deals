@@ -33,6 +33,17 @@ i18next.addResources('en', 'default', {
   'Deals.put': 'Propose this deal',
   'Deals.accept': 'Accept this deal',
 
+  // With another person, who answers on their own turn.
+  'Deals.offer.title': 'A deal with the {{nation}}',
+  'Deals.offer.other': 'The {{nation}} give',
+  'Deals.offer.put': 'Send this offer',
+  'Deals.offer.accept': 'Accept theirs as it was',
+  'Deals.offer.decline': 'Decline',
+  'Deals.offer.new':
+    'The {{nation}} can answer on their next turn. You’ll hear what they said at the start of yours.',
+  'Deals.offer.theirs':
+    'The {{nation}} offer this. Change it and theirs is declined, with yours sent in its place. It lapses if you haven’t answered by the end of your turn.',
+
   'Deals.failure.amount': 'Give a whole amount, no more than there is.',
   'Deals.failure.closed': 'There is no table to put a deal on just now.',
   'Deals.failure.empty': 'There is nothing on the table.',
@@ -40,10 +51,12 @@ i18next.addResources('en', 'default', {
   'Deals.failure.gone':
     'That can’t be put any more. Take it off the table and try again.',
   'Deals.failure.invalid': 'You can’t give that.',
+  'Deals.failure.lapsed': 'Their offer has lapsed.',
   'Deals.failure.repeated': 'The same thing is on the table twice.',
   'Deals.failure.together':
     'That can’t be agreed to as it stands. Change what is on the table and try again.',
   'Deals.failure.treaty': 'Only one treaty can be agreed to at a time.',
+  'Deals.failure.turn': 'You can only do that on your own turn.',
   'Deals.failure.unavailable': 'You can’t offer that at the moment.',
 
   'Deals.agreements.title': 'Agreements',
@@ -88,6 +101,7 @@ i18next.addResources('en', 'default', {
   'Deals.words.CeasefireTerm': 'a ceasefire',
   'Deals.words.CityTerm': 'our city {{city}}',
   'Deals.words.CityTerm-asked': 'your city {{city}}',
+  'Deals.words.CityTerm-theirs': 'their city {{city}}',
   'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',
@@ -97,11 +111,20 @@ i18next.addResources('en', 'default', {
   'Deals.words.PeaceTerm': 'peace',
   'Deals.words.UnitTerm': 'one of our units ({{unit}})',
   'Deals.words.UnitTerm-asked': 'one of your units ({{unit}})',
+  'Deals.words.UnitTerm-theirs': 'one of their units ({{unit}})',
   'Deals.words.WarTerm': 'war on the {{against}}',
   'Deals.words.WithdrawalTerm': 'the withdrawal of our troops',
   'Deals.words.WithdrawalTerm-asked': 'the withdrawal of your troops',
 
   'Deals.and': '{{all}} and {{last}}',
+  // What is on an offer, to go in the page's sentences: "The Romans offer us 50 gold for a map of the world".
+  'Deals.offered.given': '{{given}}',
+  'Deals.offered.asked': 'nothing for {{asked}}',
+  'Deals.offered.both': '{{both}}',
+  'Deals.offered.given-asked': '{{given}} for {{asked}}',
+  'Deals.offered.given-both': '{{both}}, with {{given}}',
+  'Deals.offered.asked-both': '{{both}} for {{asked}}',
+  'Deals.offered.given-asked-both': '{{both}}, with {{given}}, for {{asked}}',
   'Deals.say.given': 'We offer you {{given}}.',
   'Deals.say.asked': 'We ask you for {{asked}}.',
   'Deals.say.both': 'Let us agree to {{both}}.',
