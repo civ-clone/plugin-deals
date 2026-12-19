@@ -59,7 +59,7 @@ i18next.addResources('en', 'default', {
   'Deals.agreements.sure':
     'Everything in our agreement with the {{nation}} ends at once, on both sides. Other leaders will hear that we broke our word, and will count on our promises less. Break it off?',
   'Deals.agreements.not-now':
-    'An agreement can only be broken off by the player it’s with, on their own turn.',
+    'You can only break off an agreement of your own, on your own turn.',
   'Deals.agreements.gave-own': 'We gave {{what}}.',
   'Deals.agreements.gave-other': 'They gave {{what}}.',
   'Deals.agreements.gave-both': 'We each gave {{what}}.',

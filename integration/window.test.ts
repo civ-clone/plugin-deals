@@ -655,6 +655,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       { endingOf } = await import('@civ-clone/ui-deals/ending'),
       { agreementsReport } = await import('@civ-clone/ui-deals/page'),
       { closeOpened } = await import('@civ-clone/ui-platform/lib/opened'),
+      { pageLeft } = await import('@civ-clone/ui-client/lib/mainMenu'),
       { noticeText } = await import('@civ-clone/ui-client/lib/noticeText'),
       gold = (from: 'other' | 'own', amount: number, left: number) => ({
         ...row('GoldEachTurnTerm', from, { amount }),
@@ -699,11 +700,16 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     );
 
     // Pressed, it's only sent where it would be heard, and where it wouldn't the report comes back saying so.
-    for (const heard of [true, false, null]) {
+    //  Once the game has been left, nothing more is heard of it.
+    for (const heard of [true, false, null, 'left']) {
       const sent: any[] = [],
         transport = {
           request: async () => {
-            if (heard === null) {
+            if (heard === 'left') {
+              pageLeft();
+            }
+
+            if (heard === null || heard === 'left') {
               throw new Error('A watcher is not answered.');
             }
 
@@ -712,7 +718,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
           send: (...args: any[]) => sent.push(args),
         } as any,
         said = () =>
-          document.body.textContent.split('can only be broken off by').length,
+          document.body.textContent.split('on your own turn.').length,
         before = said(),
         report = agreementsReport({ agreements: [agreed] }, transport) as any;
 
@@ -744,7 +750,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       expect(
         `broken off where it is heard (${heard})`,
         [sent.length, closed, said() - before],
-        heard === true ? [1, true, 0] : [0, true, 1]
+        heard === true ? [1, true, 0] : [0, true, heard === 'left' ? 0 : 1]
       );
       closeOpened();
     }

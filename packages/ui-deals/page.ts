@@ -10,7 +10,12 @@ import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { agreementLines, agreementsGold, noticeFormat } from './agreements';
 import { dealWords } from './words';
-import { registerReport, reports } from '@civ-clone/ui-client/lib/reports';
+import {
+  closeWithView,
+  registerReport,
+  reports,
+} from '@civ-clone/ui-client/lib/reports';
+import { whileOpen } from '@civ-clone/ui-client/lib/mainMenu';
 import { registerInteractionWords } from '@civ-clone/ui-client/lib/interactionWords';
 import { registerTalksChoice } from '@civ-clone/ui-client/lib/talksChoices';
 import i18next, { t } from 'i18next';
@@ -36,21 +41,34 @@ export const agreementsReport = (
       agreementsOf(player),
       canBreakOff
         ? async (agreement) => {
+            const stillInGame = whileOpen();
+
+            // What it says is about to change, so it makes way for the notice that it's done, or says why it isn't.
+            opened.close();
+
             const isHeard = await transport
               .request(new PluginRequest<boolean>('deals:heard', null))
               .catch(() => false);
 
-            // What it says has changed, so it makes way for the notice that it's done, or says why it isn't.
-            opened.close();
+            // The game was left meanwhile.
+            if (!stillInGame()) {
+              return;
+            }
 
             if (isHeard) {
               transport.send('action', {
                 name: 'BreakOffAgreement',
                 agreement,
               } as never);
-            } else {
-              closesWithGame(agreementsReport(player, transport, false));
+
+              return;
             }
+
+            const refused = agreementsReport(player, transport, false);
+
+            // As the menu has any report it opens.
+            closesWithGame(refused);
+            closeWithView(refused);
           }
         : null
     ),
