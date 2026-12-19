@@ -14,11 +14,15 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.blankIn = exports.registerTable = exports.AGREED = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.TableDeal = void 0;
+exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.blankIn = exports.registerTable = exports.AGREED = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.withAmount = exports.amountOf = exports.aboutOf = exports.TableDeal = void 0;
 require("./registerRules");
 __exportStar(require("./Rules"), exports);
 var TableDeal_1 = require("./TableDeal");
 Object.defineProperty(exports, "TableDeal", { enumerable: true, get: function () { return TableDeal_1.TableDeal; } });
+var amounts_1 = require("./amounts");
+Object.defineProperty(exports, "aboutOf", { enumerable: true, get: function () { return amounts_1.aboutOf; } });
+Object.defineProperty(exports, "amountOf", { enumerable: true, get: function () { return amounts_1.amountOf; } });
+Object.defineProperty(exports, "withAmount", { enumerable: true, get: function () { return amounts_1.withAmount; } });
 var counter_1 = require("./counter");
 Object.defineProperty(exports, "counterTo", { enumerable: true, get: function () { return counter_1.counterTo; } });
 var judge_1 = require("./judge");

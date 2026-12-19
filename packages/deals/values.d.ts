@@ -1,4 +1,5 @@
 import Advance from '@civ-clone/core-science/Advance';
+import City from '@civ-clone/core-city/City';
 import Game from '@civ-clone/core-game/Game';
 import Player from '@civ-clone/core-player/Player';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
@@ -22,6 +23,15 @@ export declare const MAPS_GIVEN = 0.5;
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 export declare const UNIT_GIVEN = 1.5;
 /**
+ * What each of a city's people is worth to whoever is given it, in gold: less than the Settlers that would found one cost,
+ *  so that nobody founds cities to sell.
+ */
+export declare const CITIZEN_WORTH = 20;
+/** What each of its buildings is worth to them, as a part of what it cost: they didn't choose it, and have to keep it up. */
+export declare const BUILDING_WORTH = 0.5;
+/** What a city is worth to whoever loses it, as a part of what it is to whoever gets it. Computer players give none. */
+export declare const CITY_GIVEN = 5;
+/**
  * What `AdvanceType` is worth to `player`: what it would cost them to research once they know `before`, less the more
  *  players know it, not counting whoever would give it to them.
  */
@@ -40,6 +50,8 @@ export declare const mapsWorth: (
 ) => number;
 /** What `term`'s unit cost to build. */
 export declare const unitWorth: (game: Game, term: UnitTerm) => number;
+/** What `city` is worth to whoever is given it: its people and what is built in it, whatever units come with it. */
+export declare const cityWorth: (game: Game, city: City) => number;
 /** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
 export declare const valueRules: (game: Game) => TermValue[];
 export default valueRules;

@@ -5,8 +5,10 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.putOn = exports.tableOf = exports.rowsOf = exports.rowOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
+const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const City_1 = __importDefault(require("@civ-clone/core-city/City"));
 const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
 const OpenTerm_1 = __importDefault(require("@civ-clone/core-deal/OpenTerm"));
 const Player_1 = __importDefault(require("@civ-clone/core-player/Player"));
@@ -27,24 +29,23 @@ const nameOf = (value) => typeof value === 'function'
         ? value.civilization().constructor.name
         : value instanceof Unit_1.default
             ? value.sourceClass().name
-            : String(value), 
+            : value instanceof City_1.default
+                ? value.name()
+                : String(value), 
 // Which one of its kind it is, where there's more than one that reads the same.
 keyOf = (value) => {
     var _a, _b;
     return typeof value === 'function'
         ? value.name
         : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
-}, aboutOf = (term) => term
-    .keys()
-    .filter((key) => !['amount', 'from', 'id', 'to'].includes(String(key)))
-    .map((key) => [String(key), term[key]()]), amountOf = (term) => { var _a, _b, _c; return (_c = (_b = (_a = term).amount) === null || _b === void 0 ? void 0 : _b.call(_a)) !== null && _c !== void 0 ? _c : null; };
+};
 /** `term` as `player` is told of it. */
 const rowOf = (term, player) => {
     const from = term.isTreaty()
         ? 'both'
         : term.from() === player
             ? 'own'
-            : 'other', about = aboutOf(term);
+            : 'other', about = (0, amounts_1.aboutOf)(term);
     return {
         id: [
             term.constructor.name,
@@ -53,8 +54,13 @@ const rowOf = (term, player) => {
         ].join(':'),
         kind: term.constructor.name,
         from,
-        about: Object.fromEntries(about.map(([key, value]) => [key, nameOf(value)])),
-        amount: amountOf(term),
+        about: Object.fromEntries(about.flatMap(([key, value]) => [
+            [key, nameOf(value)],
+            ...(value instanceof City_1.default
+                ? [[`${key}Founder`, nameOf(value.originalPlayer())]]
+                : []),
+        ])),
+        amount: (0, amounts_1.amountOf)(term),
     };
 };
 exports.rowOf = rowOf;
@@ -98,7 +104,7 @@ offersOf = (game, player, other, blank, standing) => {
             .filter((term) => reason(term) === null)
             .forEach((term) => add(term.isTreaty()
             ? [term, new term.constructor(other, player)]
-            : [term], amountOf(term)));
+            : [term], (0, amounts_1.amountOf)(term)));
         game.rules
             .process(TermAsked_1.default, other, player, kind)
             .flat()
@@ -212,7 +218,7 @@ const putOn = (game, player, choices, put) => {
         if (!Number.isInteger(amount) || amount < 1 || amount > MOST) {
             return { failure: 'invalid', id };
         }
-        terms.push(new term.constructor(term.from(), term.to(), ...aboutOf(term).map(([, value]) => value), amount));
+        terms.push((0, amounts_1.withAmount)(term, amount));
     }
     const reply = (0, reply_1.replyWith)(new Deal_1.default(player, other, ...terms), steps, game.rules);
     if ('reason' in reply) {

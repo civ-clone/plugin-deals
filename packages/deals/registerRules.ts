@@ -1,6 +1,8 @@
 // What they owe is paid before they look for another deal: its rule has to be there first.
 import '@civ-clone/core-agreement/registerRules';
 import '@civ-clone/base-agreement-ends-at-war/registerRules';
+import CityGiven, { citiesGiven } from './CityGiven';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from './Rules/DealMargin';
 import DealRefused, { Refusal } from './Rules/DealRefused';
@@ -14,6 +16,7 @@ import Low from '@civ-clone/core-rule/Priorities/Low';
 import Player from '@civ-clone/core-player/Player';
 import TableDeal from './TableDeal';
 import Term from '@civ-clone/core-deal/Term';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import TrustIn from './Rules/TrustIn';
@@ -21,7 +24,7 @@ import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
 import { couldKeep } from './promises';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { lookForDeals } from './trade';
-import { kindIs } from '@civ-clone/core-deal/criteria';
+import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { otherOn } from './worth';
 import askedRules from './asked';
 import valueRules from './values';
@@ -37,7 +40,7 @@ export const MARGIN = 0.1;
 
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 export const register = (game: Game): void => {
-  game.classes.register(TableDeal);
+  game.classes.register(TableDeal, CityGiven);
 
   game.rules.register(
     ...valueRules(game),
@@ -51,6 +54,37 @@ export const register = (game: Game): void => {
       'deals:term/in-rules/joint-research',
       kindIs(JointResearchTerm),
       new Effect((): boolean => true)
+    ),
+    new TermInRules(
+      'deals:term/in-rules/city',
+      kindIs(CityTerm),
+      new Effect((): boolean => true)
+    ),
+    // So that one taken back isn't paid for again.
+    new TermCarriedOut(
+      'deals:term/carried-out/city-given',
+      termIs(CityTerm),
+      new Effect((term: Term): void => {
+        const given = game.extension(citiesGiven),
+          city = (term as CityTerm).city();
+
+        if (!given.has(term.from(), city)) {
+          given.register(new CityGiven(term.from(), city));
+        }
+      })
+    ),
+    // It can't say what a city is for to it, such as holding a pass or a harbour, so it never parts with one.
+    new DealRefused(
+      'deals:refused/keeps-its-cities',
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const city = deal
+          .terms(player)
+          .find((term) => term instanceof CityTerm);
+
+        return city === undefined
+          ? null
+          : { reason: 'keeps-its-cities', term: city };
+      })
     ),
     new TrustIn(
       'deals:trust/broken-agreements',

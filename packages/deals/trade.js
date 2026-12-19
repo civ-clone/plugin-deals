@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lookForDeals = exports.dealBetween = exports.goldOf = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
+const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
@@ -12,6 +13,7 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const carryOut_1 = require("@civ-clone/core-deal/carryOut");
+const amounts_1 = require("./amounts");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const terms_1 = require("@civ-clone/core-deal/terms");
 const counter_1 = require("./counter");
@@ -39,11 +41,31 @@ const goldOf = (game, player) => {
         .find((treasury) => treasury.yield() === Gold_1.default)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
 };
 exports.goldOf = goldOf;
-// What it would most like, of all that `other` could give it. Gold is only ever the price.
+// As much of `term` as is worth the most to `player` over what `other` wants for it: all there is of something can be
+//  more than they have a use for, as with a resource they are short of.
+const asMuchAsSuits = (game, term, player, other) => {
+    const most = term instanceof JointResearchTerm_1.default ? null : (0, amounts_1.amountOf)(term), gain = (one) => (0, worth_1.termWorth)(game, one, player) + (0, worth_1.termWorth)(game, one, other);
+    if (most === null) {
+        return term;
+    }
+    let best = term, bestGain = gain(term);
+    // The least of any that come to the same.
+    for (let amount = most - 1; amount > 0; amount--) {
+        const less = (0, amounts_1.withAmount)(term, amount), lessGain = gain(less);
+        if (lessGain >= bestGain) {
+            best = less;
+            bestGain = lessGain;
+        }
+    }
+    return best;
+};
+// What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
+//  city.
 const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
-    .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default)
+    .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default && kind !== CityTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
+    .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.
     .filter(([term, worth]) => worth > 0 && worth > 0 - (0, worth_1.termWorth)(game, term, other))
@@ -69,7 +91,8 @@ const advanceFor = (game, player, other, term) => {
 /**
  * The deal `player` finds with `other`, or `null`: it asks for what it would like most, and `other` names its price
  *  (`counterTo`). Where that is more gold than `player` can spare, or than it is worth to them, it offers an advance
- *  instead, and `other` takes that or says what would even it up. Research together is put to them as it is, with as
+ *  instead, and `other` takes that or says what would even it up. What runs, such as a loan, it pays for each turn, and
+ *  it asks for no more of it than it has a use for. Research together is put to them as it is, with as
  *  much from each. Both come out ahead by what each thinks things worth,
  *  as with any deal a computer player agrees to.
  */
@@ -91,7 +114,10 @@ const dealBetween = (game, player, other) => {
             }
             continue;
         }
-        const priced = answerTo(term);
+        // Nobody pays at once for what the other may stop giving, so what runs is paid for as it does.
+        const priced = term.runs()
+            ? answerTo(term, new GoldEachTurnTerm_1.default(player, other, 1))
+            : answerTo(term);
         if (priced !== null && suits(game, priced, player)) {
             return priced;
         }

@@ -2,6 +2,9 @@ import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import Advance from '@civ-clone/core-science/Advance';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import Cost from '@civ-clone/core-science/Rules/Cost';
+import City from '@civ-clone/core-city/City';
+import { citiesGiven } from './CityGiven';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import { lengthOf } from '@civ-clone/core-agreement/agreeing';
 import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -43,6 +46,18 @@ export const MAPS_GIVEN = 0.5;
 
 /** What a unit is worth to whoever loses it, as a part of what it cost: it has to be built again, and takes time to. */
 export const UNIT_GIVEN = 1.5;
+
+/**
+ * What each of a city's people is worth to whoever is given it, in gold: less than the Settlers that would found one cost,
+ *  so that nobody founds cities to sell.
+ */
+export const CITIZEN_WORTH = 20;
+
+/** What each of its buildings is worth to them, as a part of what it cost: they didn't choose it, and have to keep it up. */
+export const BUILDING_WORTH = 0.5;
+
+/** What a city is worth to whoever loses it, as a part of what it is to whoever gets it. Computer players give none. */
+export const CITY_GIVEN = 5;
 
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (
@@ -116,17 +131,29 @@ export const mapsWorth = (game: Game, from: Player, to: Player): number => {
       );
 };
 
-/** What `term`'s unit cost to build. */
-export const unitWorth = (game: Game, term: UnitTerm): number => {
-  const UnitType = term.unit().sourceClass(),
-    [cost] = game.rules.process(
-      BuildCost,
-      { item: () => UnitType } as any,
-      null
-    );
+// What one of `Item` costs to build.
+const costOf = (game: Game, Item: unknown): number =>
+  game.rules
+    .process(BuildCost, { item: () => Item } as any, null)[0]
+    ?.value() ?? 0;
 
-  return cost?.value() ?? 0;
-};
+/** What `term`'s unit cost to build. */
+export const unitWorth = (game: Game, term: UnitTerm): number =>
+  costOf(game, term.unit().sourceClass());
+
+/** What `city` is worth to whoever is given it: its people and what is built in it, whatever units come with it. */
+export const cityWorth = (game: Game, city: City): number =>
+  Math.round(
+    CITIZEN_WORTH * (game.cityGrowth.getBy('city', city)[0]?.size() ?? 1) +
+      BUILDING_WORTH *
+        game.cityImprovements
+          .getByCity(city)
+          .reduce(
+            (total, improvement) =>
+              total + costOf(game, improvement.sourceClass()),
+            0
+          )
+  );
 
 const rule = <T extends Term>(
   name: string,
@@ -228,6 +255,17 @@ export const valueRules = (game: Game): TermValue[] => [
     const worth = unitWorth(game, term);
 
     return { given: Math.round(worth * UNIT_GIVEN), got: worth };
+  }),
+  // As far as its giver can be counted on not to come back for it: not at all, if it is one they gave away before.
+  rule('city', CityTerm, (term) => {
+    const worth = cityWorth(game, term.city());
+
+    return {
+      given: worth * CITY_GIVEN,
+      got: game.extension(citiesGiven).has(term.from(), term.city())
+        ? 0
+        : Math.round(worth * trustIn(game, term.to(), term.from())),
+    };
   }),
 ];
 

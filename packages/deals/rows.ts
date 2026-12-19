@@ -1,6 +1,8 @@
 import { DealFailureReason, checkDeal } from '@civ-clone/core-deal/settle';
+import { aboutOf, amountOf, withAmount } from './amounts';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Deal from '@civ-clone/core-deal/Deal';
+import City from '@civ-clone/core-city/City';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
@@ -27,7 +29,8 @@ export type Row = {
   id: string;
   kind: string;
   from: 'both' | 'other' | 'own';
-  // What it is, by the term's own keys: `{ advance: 'Bronze' }`, all by class name.
+  // What it is, by the term's own keys: `{ advance: 'Bronze' }`, all by class name. A city is by its name, with its
+  //  founder's civilization, whose list of names that is on, as `cityFounder`.
   about: { [key: string]: string };
   // How much, where it's an amount.
   amount: number | null;
@@ -71,18 +74,14 @@ const nameOf = (value: unknown): string =>
       ? value.civilization().constructor.name
       : value instanceof Unit
       ? value.sourceClass().name
+      : value instanceof City
+      ? value.name()
       : String(value),
   // Which one of its kind it is, where there's more than one that reads the same.
   keyOf = (value: unknown): string =>
     typeof value === 'function'
       ? value.name
-      : (value as { id?: () => string } | null)?.id?.() ?? String(value),
-  aboutOf = (term: Term): [string, unknown][] =>
-    term
-      .keys()
-      .filter((key) => !['amount', 'from', 'id', 'to'].includes(String(key)))
-      .map((key) => [String(key), (term as any)[key]()]),
-  amountOf = (term: Term): number | null => (term as any).amount?.() ?? null;
+      : (value as { id?: () => string } | null)?.id?.() ?? String(value);
 
 /** `term` as `player` is told of it. */
 export const rowOf = (term: Term, player: Player): Row => {
@@ -102,7 +101,12 @@ export const rowOf = (term: Term, player: Player): Row => {
     kind: term.constructor.name,
     from,
     about: Object.fromEntries(
-      about.map(([key, value]) => [key, nameOf(value)])
+      about.flatMap(([key, value]) => [
+        [key, nameOf(value)],
+        ...(value instanceof City
+          ? [[`${key}Founder`, nameOf(value.originalPlayer())]]
+          : []),
+      ])
     ),
     amount: amountOf(term),
   };
@@ -371,14 +375,7 @@ export const putOn = (
       return { failure: 'invalid', id };
     }
 
-    terms.push(
-      new (term.constructor as any)(
-        term.from(),
-        term.to(),
-        ...aboutOf(term).map(([, value]) => value),
-        amount
-      )
-    );
+    terms.push(withAmount(term, amount!));
   }
 
   const reply = replyWith(new Deal(player, other, ...terms), steps, game.rules);

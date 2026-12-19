@@ -3,7 +3,7 @@ import i18next from 'i18next';
 i18next.addResources('en', 'addon', {
   'deals.name': 'Deals',
   'deals.description':
-    'Put a deal together when you talk to another leader: gold now or every turn, advances, maps, units, treaties and wars, each side giving what it agrees to. They may refuse, or put a deal of their own back. Computer players trade with each other too.',
+    'Put a deal together when you talk to another leader: gold now or every turn, advances, maps, units, cities, treaties and wars, each side giving what it agrees to. They may refuse, or put a deal of their own back. Computer players trade with each other too.',
 });
 
 i18next.addResources('en', 'diplomacy', {
@@ -47,13 +47,14 @@ i18next.addResources('en', 'default', {
   'Deals.failure.unavailable': 'You can’t offer that at the moment.',
 
   'Deals.kind.AdvanceTerm': 'Advances',
+  'Deals.kind.CityTerm': 'Cities',
   'Deals.kind.UnitTerm': 'Units',
   'Deals.kind.WarTerm': 'War',
-  'Deals.kind.ResourceLoan': 'Resources',
 
   'Deals.name.AdvanceTerm': '{{advance}}',
   'Deals.name.AllianceTerm': 'An alliance',
   'Deals.name.CeasefireTerm': 'A ceasefire',
+  'Deals.name.CityTerm': '{{city}}',
   'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
   'Deals.name.GoldEachTurnTerm': 'Gold each turn',
   'Deals.name.GoldTerm': 'Gold',
@@ -67,6 +68,8 @@ i18next.addResources('en', 'default', {
   'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
   'Deals.words.AllianceTerm': 'an alliance',
   'Deals.words.CeasefireTerm': 'a ceasefire',
+  'Deals.words.CityTerm': 'our city {{city}}',
+  'Deals.words.CityTerm-asked': 'your city {{city}}',
   'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
   'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
   'Deals.words.GoldTerm': '{{count}} gold',
