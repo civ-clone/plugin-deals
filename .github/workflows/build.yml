@@ -56,4 +56,5 @@ jobs:
           --config.strict-dep-builds=false
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: web-renderer
+      - run: node integration/window.js web-renderer
       - run: node integration/run.js web-renderer

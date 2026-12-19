@@ -24,6 +24,7 @@
     "@civ-clone/base-deal-term-gold-each-turn": "^0.1.0",
     "@civ-clone/base-deal-term-maps": "^0.1.0",
     "@civ-clone/base-deal-term-unit": "^0.1.0",
+    "@civ-clone/base-diplomacy": "^0.1.11",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-city-build": "^0.1.28",
     "@civ-clone/core-deal": "^0.1.1",
@@ -31,6 +32,7 @@
     "@civ-clone/core-game": "^0.1.20",
     "@civ-clone/core-player": "^0.1.10",
     "@civ-clone/core-rule": "^0.1.13",
-    "@civ-clone/core-science": "^0.1.11"
+    "@civ-clone/core-science": "^0.1.11",
+    "@civ-clone/core-unit": "^0.1.36"
   }
 }

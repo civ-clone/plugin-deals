@@ -82,7 +82,8 @@ export const replyWith = (
     return own;
   }
 
-  blank.put(deal);
+  // With nothing given for it, it's a request.
+  blank.put(deal, deal.terms(deal.by()).length === 0 ? 'request' : 'offer');
 
   return blank;
 };

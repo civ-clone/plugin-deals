@@ -28,10 +28,12 @@ const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const MayTrade_1 = __importDefault(require("@civ-clone/deals/Rules/MayTrade"));
+const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
 const TableDeal_1 = __importDefault(require("@civ-clone/deals/TableDeal"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
+const TermAsked_1 = __importDefault(require("@civ-clone/deals/Rules/TermAsked"));
 const TermChoices_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermChoices"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const TrustIn_1 = __importDefault(require("@civ-clone/deals/Rules/TrustIn"));
@@ -44,6 +46,7 @@ const formulas_1 = require("@civ-clone/civ2-diplomacy/lib/formulas");
 const trade_1 = require("@civ-clone/deals/trade");
 const effects_1 = require("@civ-clone/civ2-diplomacy/lib/effects");
 const patience_1 = require("@civ-clone/base-diplomacy/lib/patience");
+const terms_1 = require("@civ-clone/core-deal/terms");
 const price_1 = __importDefault(require("./price"));
 const senate_1 = require("@civ-clone/civ2-diplomacy/lib/senate");
 const worth_1 = require("@civ-clone/deals/worth");
@@ -137,6 +140,16 @@ const register = (game) => {
             (0, standing_1.inContact)(dependencies, to, player)) &&
         !(0, standing_1.atWar)(dependencies, from, player))
         .map((player) => new WarTerm_1.default(from, to, player)))), 
+    // A war is asked for as the talks' menu has it: against anyone else the player has met. Only with an embassy do they
+    //  know whom the other hasn't, or is fighting already.
+    new TermAsked_1.default(`${PREFIX}:term/asked/war`, new Criterion_1.default((from, to, kind) => kind === WarTerm_1.default), new Effect_1.default((from, to) => ((0, embassy_1.hasEmbassy)(dependencies, to, from)
+        ? (0, terms_1.choicesOf)(from, to, WarTerm_1.default, rules)
+        : game.players
+            .entries()
+            .filter((player) => player !== from &&
+            player !== to &&
+            (0, standing_1.inContact)(dependencies, to, player))
+            .map((player) => new WarTerm_1.default(from, to, player))).map((term) => ({ term, most: null })))), 
     // What it would ask for a treaty, a war or a withdrawal is what that costs it.
     new TermValue_1.default(`${PREFIX}:term/value/talks`, only(AllianceTerm_1.default, CeasefireTerm_1.default, PeaceTerm_1.default, WarTerm_1.default, WithdrawalTerm_1.default), new Criterion_1.default((term, player) => heldWith(player) !== null), new Effect_1.default((term, player, deal) => {
         var _a;

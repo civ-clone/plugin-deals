@@ -9,6 +9,7 @@ one of their own, and trade with each other.
 | ------------ | ------------------------------------------------------------------------------------------------- |
 | `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
+| `ui-deals`   | The table on the page: its window, its words, and what the page asks of the game for it.          |
 
 What a deal is, and how one is checked and carried out, are
 [`core-deal`](https://github.com/civ-clone/core-deal). What runs over time is
@@ -52,6 +53,8 @@ its price, and the first takes it if it's worth it and leaves it half of its gol
 rule set has to say who trades (`MayTrade`).
 
 ## Checking it in a game
+
+`node integration/window.js <a web-renderer checkout>` tests the table's window there, and checks the page's types.
 
 `node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, then plays
 games from the same seeds with and without the add-on, saves and loads them, and reports what was traded. Use a checkout

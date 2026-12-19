@@ -9,3 +9,4 @@ export { blankIn, replyWith } from './reply';
 export { sameDeal } from './same';
 export { dealBetween, lookForDeals } from './trade';
 export { kindsIn } from './kinds';
+export * from './rows';

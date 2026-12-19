@@ -59,7 +59,8 @@ const replyWith = (deal, steps, ruleRegistry) => {
     if (own !== null && (own.term === null || isOwn(own))) {
         return own;
     }
-    blank.put(deal);
+    // With nothing given for it, it's a request.
+    blank.put(deal, deal.terms(deal.by()).length === 0 ? 'request' : 'offer');
     return blank;
 };
 exports.replyWith = replyWith;

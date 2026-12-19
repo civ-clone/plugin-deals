@@ -148,11 +148,11 @@ export const registerTable = (
       person: Player,
       proposal: ProposeDeal
     ): IAction[] => [
-      new Decline(person, proposal, rules),
       // One they can no longer make is only refused.
       ...(checkDeal(proposal.deal()!, rules, proposal) === null
         ? [new Accept(person, proposal, rules)]
         : []),
+      new Decline(person, proposal, rules),
       ...(talks.isPatient(negotiation) ? [blank(person, negotiation)] : []),
     ],
     ownRules = own.map((id) => {

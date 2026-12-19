@@ -1,0 +1,87 @@
+import i18next from 'i18next';
+
+i18next.addResources('en', 'addon', {
+  'deals.name': 'Deals',
+  'deals.description':
+    'Put a deal together when you talk to another leader: gold now or every turn, advances, maps, units, treaties and wars, each side giving what it agrees to. They may refuse, or put a deal of their own back. Computer players trade with each other too.',
+});
+
+i18next.addResources('en', 'diplomacy', {
+  'Dialogue.deals.agreed': 'Then we have a deal.',
+  'Resolution.TableDeal.Accept': 'We agree to your deal.',
+  'Resolution.TableDeal.Decline': 'We do not agree to your deal.',
+  'Resolution.TableDeal.Lapsed': 'This deal can no longer be made.',
+  'Answer.TableDeal.Accept': 'Very well.',
+  'Answer.TableDeal.Decline': 'No. That is not a deal we would make.',
+});
+
+i18next.addResources('en', 'default', {
+  'Deals.title': 'Talks with {{leader}}',
+  'Deals.title-plain': 'A deal',
+  'Deals.negotiate': 'Let us put a deal together…',
+  'Deals.waiting': 'Clearing the table…',
+  'Deals.own': 'You give',
+  'Deals.other': '{{leader}} gives',
+  'Deals.both': 'You both agree to',
+  'Deals.nothing': 'Nothing yet',
+  'Deals.of': 'of {{count}}',
+  'Deals.several': '{{name}} ({{count}})',
+  'Deals.remove': 'Take {{name}} off the table',
+  'Deals.others': 'Something else…',
+  'Deals.put': 'Propose this deal',
+  'Deals.accept': 'Accept this deal',
+
+  'Deals.failure.amount': 'Give a whole amount, no more than there is.',
+  'Deals.failure.closed': 'There is no table to put a deal on just now.',
+  'Deals.failure.empty': 'There is nothing on the table.',
+  'Deals.failure.failed': 'That couldn’t be put. Try again.',
+  'Deals.failure.gone':
+    'That can’t be put any more. Take it off the table and try again.',
+  'Deals.failure.invalid': 'You can’t give that.',
+  'Deals.failure.repeated': 'The same thing is on the table twice.',
+  'Deals.failure.together':
+    'That can’t be agreed to as it stands. Change what is on the table and try again.',
+  'Deals.failure.treaty': 'Only one treaty can be agreed to at a time.',
+  'Deals.failure.unavailable': 'You can’t offer that at the moment.',
+
+  'Deals.kind.AdvanceTerm': 'Advances',
+  'Deals.kind.UnitTerm': 'Units',
+  'Deals.kind.WarTerm': 'War',
+  'Deals.kind.ResourceLoan': 'Resources',
+
+  'Deals.name.AdvanceTerm': '{{advance}}',
+  'Deals.name.AllianceTerm': 'An alliance',
+  'Deals.name.CeasefireTerm': 'A ceasefire',
+  'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
+  'Deals.name.GoldEachTurnTerm': 'Gold each turn',
+  'Deals.name.GoldTerm': 'Gold',
+  'Deals.name.MapsTerm': 'World map',
+  'Deals.name.PeaceTerm': 'Peace',
+  'Deals.name.UnitTerm': '{{unit}}',
+  'Deals.name.WarTerm': 'War on the {{against}}',
+  'Deals.name.WithdrawalTerm': 'Withdrawing troops',
+
+  'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
+  'Deals.words.AllianceTerm': 'an alliance',
+  'Deals.words.CeasefireTerm': 'a ceasefire',
+  'Deals.words.EndTreatyTerm': 'an end to the treaty with the {{with}}',
+  'Deals.words.GoldEachTurnTerm': '{{count}} gold each turn',
+  'Deals.words.GoldTerm': '{{count}} gold',
+  'Deals.words.MapsTerm': 'a map of the world',
+  'Deals.words.PeaceTerm': 'peace',
+  'Deals.words.UnitTerm': 'one of our units ({{unit}})',
+  'Deals.words.UnitTerm-asked': 'one of your units ({{unit}})',
+  'Deals.words.WarTerm': 'war on the {{against}}',
+  'Deals.words.WithdrawalTerm': 'the withdrawal of our troops',
+  'Deals.words.WithdrawalTerm-asked': 'the withdrawal of your troops',
+
+  'Deals.and': '{{all}} and {{last}}',
+  'Deals.say.given': 'We offer you {{given}}.',
+  'Deals.say.asked': 'We ask you for {{asked}}.',
+  'Deals.say.both': 'Let us agree to {{both}}.',
+  'Deals.say.given-asked': 'We offer you {{given}}, for {{asked}}.',
+  'Deals.say.given-both': 'We offer you {{given}}, and {{both}} between us.',
+  'Deals.say.asked-both': 'We ask you for {{asked}}, and {{both}} between us.',
+  'Deals.say.given-asked-both':
+    'We offer you {{given}}, for {{asked}}, and {{both}} between us.',
+});

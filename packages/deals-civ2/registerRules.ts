@@ -59,6 +59,7 @@ import Game from '@civ-clone/core-game/Game';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import MayTrade from '@civ-clone/deals/Rules/MayTrade';
+import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
@@ -67,6 +68,7 @@ import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
+import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
 import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TrustIn from '@civ-clone/deals/Rules/TrustIn';
@@ -81,6 +83,7 @@ import { KEPT, goldOf } from '@civ-clone/deals/trade';
 
 import { declareWarQuietly } from '@civ-clone/civ2-diplomacy/lib/effects';
 import { patience } from '@civ-clone/base-diplomacy/lib/patience';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import priced from './price';
 import { senateBlocks } from '@civ-clone/civ2-diplomacy/lib/senate';
 import { marginWith, worthOf } from '@civ-clone/deals/worth';
@@ -270,6 +273,29 @@ export const register = (game: Game): void => {
               !atWar(dependencies, from, player)
           )
           .map((player) => new WarTerm(from, to, player))
+      )
+    ),
+
+    // A war is asked for as the talks' menu has it: against anyone else the player has met. Only with an embassy do they
+    //  know whom the other hasn't, or is fighting already.
+    new TermAsked(
+      `${PREFIX}:term/asked/war`,
+      new Criterion(
+        (from: Player, to: Player, kind: unknown): boolean => kind === WarTerm
+      ) as any,
+      new Effect((from: Player, to: Player): Asked[] =>
+        (hasEmbassy(dependencies, to, from)
+          ? choicesOf(from, to, WarTerm, rules)
+          : game.players
+              .entries()
+              .filter(
+                (player) =>
+                  player !== from &&
+                  player !== to &&
+                  inContact(dependencies, to, player)
+              )
+              .map((player) => new WarTerm(from, to, player))
+        ).map((term) => ({ term, most: null }))
       )
     ),
 

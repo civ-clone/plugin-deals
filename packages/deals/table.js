@@ -84,11 +84,11 @@ const registerTable = (game, prefix, own, talks) => {
     }, 
     // The person's answers to a deal of the computer player's, or another of their own.
     answers = (negotiation, person, proposal) => [
-        new Decline_1.default(person, proposal, rules),
         // One they can no longer make is only refused.
         ...((0, settle_1.checkDeal)(proposal.deal(), rules, proposal) === null
             ? [new Accept_1.default(person, proposal, rules)]
             : []),
+        new Decline_1.default(person, proposal, rules),
         ...(talks.isPatient(negotiation) ? [blank(person, negotiation)] : []),
     ], ownRules = own.map((id) => {
         const rule = rules.getById(id);

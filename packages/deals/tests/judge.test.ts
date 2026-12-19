@@ -667,6 +667,15 @@ describe('counterTo', (): void => {
         new AdvanceTerm(computer, person, Bronze)
       )
     ).equal(null);
+    // Each of several, though a rule names only one at a time.
+    expect(
+      wanted(
+        new GoldTerm(person, computer, 200),
+        new AdvanceTerm(computer, person, Bronze),
+        new AdvanceTerm(computer, person, Bronze),
+        new AdvanceTerm(computer, person, Writing)
+      )
+    ).eql(['computer: Writing', 'person: 200']);
   });
 });
 
