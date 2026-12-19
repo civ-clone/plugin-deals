@@ -169,7 +169,13 @@ const check = (what, holds, detail = '') => {
       )
     );
 
-    asked.forEach(({ broken, error, errors, said, seed, stalled }) => {
+    asked.forEach(({ broken, error, errors, nobody, said, seed, stalled }) => {
+      if (nobody) {
+        console.log(`     ${set} seed ${seed}: over, so nobody to ask`);
+
+        return;
+      }
+
       check(
         `${set} seed ${seed}: what would make a deal work does`,
         !error &&

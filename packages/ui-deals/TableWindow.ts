@@ -10,7 +10,7 @@ import type { TableSession } from './session';
 import Window from '@civ-clone/ui-component-window/Window';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
-import { kindName, rowName } from './words';
+import { kindName, rowName, theirWords } from './words';
 import { s } from '@dom111/element';
 import { t } from 'i18next';
 
@@ -555,11 +555,11 @@ export class TableWindow extends Window {
     const { ask, speaker } = this.#session.would!,
       data = this.#data!,
       put = this.#model!.put(),
+      rows = (['own', 'other', 'both'] as const).flatMap((side) =>
+        this.#model!.on(side)
+      ),
       namesOf = (ids: string[]): string =>
-        [...data.own, ...data.other, ...data.both]
-          .filter(({ id }) => ids.includes(id))
-          .map(rowName)
-          .join(', ');
+        theirWords(rows.filter(({ id }) => ids.includes(id)));
 
     return this.#answerTo(
       () => ask(put),

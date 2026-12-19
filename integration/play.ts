@@ -217,6 +217,11 @@ const talksWith = async (person: any, other: any): Promise<any> => {
     let slowest = 0,
       without = 0;
 
+    // Out of the game, or with it over, they have nobody to ask.
+    if (person === undefined || over) {
+      return { said, broken, examples, slowest, without, nobody: true };
+    }
+
     for (const other of players().filter((player) => player !== person)) {
       const probe = await talksWith(person, other);
 
