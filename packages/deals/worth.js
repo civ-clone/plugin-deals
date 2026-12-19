@@ -7,6 +7,7 @@ exports.worthOf = exports.termWorth = exports.isValued = exports.marginWith = ex
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
+const promises_1 = require("./promises");
 const terms_1 = require("@civ-clone/core-deal/terms");
 /** The player on `deal` who isn't `player`. */
 const otherOn = (deal, player) => deal.players().find((one) => one !== player);
@@ -35,13 +36,23 @@ const termWorth = (game, term, player) => {
         : value;
 };
 exports.termWorth = termWorth;
-/** What `player` would gain and lose by `deal`, in gold. */
+/**
+ * What `player` would gain and lose by `deal`, in gold, and how much of the gain is handed over as it is made. Gold
+ *  promised to them counts for no more than its giver has to back it (`backingOf`).
+ */
 const worthOf = (game, deal, player) => {
-    const worths = deal.terms().map((term) => (0, exports.termWorth)(game, term, player)), total = (some) => some.reduce((sum, worth) => sum + worth, 0);
+    const worths = deal
+        .terms()
+        .map((term) => [term, (0, exports.termWorth)(game, term, player)]), total = (some) => some.reduce((sum, [, worth]) => sum + worth, 0), got = worths.filter(([, worth]) => worth > 0), gold = got.filter(([term]) => (0, promises_1.isGoldPromised)(term)), now = total(got.filter(([term]) => !term.runs()));
     return {
-        gains: total(worths.filter((worth) => worth > 0)),
+        gains: now +
+            total(got.filter(([term]) => term.runs() && !(0, promises_1.isGoldPromised)(term))) +
+            (gold.length === 0
+                ? 0
+                : Math.min(total(gold), (0, promises_1.backingOf)(game, deal, (0, exports.otherOn)(deal, player)))),
+        now,
         // Not `-0`, where there are none.
-        losses: 0 - total(worths.filter((worth) => worth < 0)),
+        losses: 0 - total(worths.filter(([, worth]) => worth < 0)),
     };
 };
 exports.worthOf = worthOf;

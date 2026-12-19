@@ -1,3 +1,29 @@
+import { agreements } from '@civ-clone/core-agreement/Agreement';
+import {
+  breakOff,
+  endAgreement,
+  makeAgreement,
+} from '@civ-clone/core-agreement/agreeing';
+import { REPUTATION_FOR_BREAKING } from '../registerRules';
+import { blankIn } from '@civ-clone/deals/reply';
+import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
+import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
+import Civilization from '@civ-clone/core-civilization/Civilization';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import SenateIntervenes from '@civ-clone/base-government-senate/Rules/SenateIntervenes';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { declareWarQuietly } from '@civ-clone/civ2-diplomacy/lib/effects';
+import {
+  HOSTILE_INTENT,
+  SNEAK_ATTACK,
+  setFlag,
+} from '@civ-clone/civ2-diplomacy/lib/flags';
+import { hydrate } from '@civ-clone/core-save-game/hydrate';
+import { mayTrade } from '@civ-clone/deals/trade';
+import { registerClasses } from '@civ-clone/core-save-game/registerClasses';
+import { save } from '@civ-clone/core-save-game/save';
 import { attitude, reputation } from '@civ-clone/civ2-diplomacy/lib/relations';
 import { meetingOf } from '@civ-clone/civ2-diplomacy/lib/talks';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
@@ -64,7 +90,10 @@ const setUp = ({
 } = {}) => {
   const game = new Game();
 
-  (game as any).rng = () => 0.5;
+  (game as any).rng = Object.assign(() => 0.5, {
+    calls: () => 0,
+    seed: () => 1,
+  });
   registerAgreements(game);
   registerEachTurn(game);
   registerCiv2(game);
@@ -111,7 +140,9 @@ const setUp = ({
     signPeace(dependencies, computer, person);
   }
 
-  attitude(dependencies).set(computer, person, feeling, 'test');
+  if (computer !== undefined) {
+    attitude(dependencies).set(computer, person, feeling, 'test');
+  }
 
   return {
     game,
@@ -506,6 +537,340 @@ describe('the table in Civilization II’s talks', (): void => {
     }
 
     expect(answers).eql(['Accept TableDeal', 'Decline TableDeal']);
+  });
+});
+
+describe('what the table is no way round', (): void => {
+  const replyTo = (
+    { game, person, computer }: ReturnType<typeof setUp>,
+    negotiation: Negotiation,
+    ...on: Term[]
+  ) =>
+    replyWith(
+      new Deal(person, computer, ...on),
+      negotiation.nextSteps(),
+      game.rules
+    );
+
+  it('is a Senate, unless the computer player asked for the war', async (): Promise<void> => {
+    const set = setUp({ peace: true, feeling: 10 }),
+      { game, person, computer, third, dependencies } = set;
+
+    signPeace(dependencies, third, person);
+    game.rules.register(
+      new SenateIntervenes(
+        new Criterion(
+          (player: Player, other: Player | null, context: any): boolean =>
+            context?.reason === 'break-treaty'
+        ) as any,
+        new Effect((): boolean => true) as any
+      )
+    );
+
+    const negotiation = await open(set, person, computer),
+      war = [
+        new GoldTerm(person, computer, 5),
+        new WarTerm(person, computer, third),
+      ];
+
+    expect((replyTo(set, negotiation, ...war) as any).reason).equal(
+      'unavailable'
+    );
+    // What the computer player puts may hold one, as its talks may ask for one.
+    expect(
+      checkDeal(
+        new Deal(computer, person, new WarTerm(person, computer, third)),
+        game.rules,
+        new TableDeal(
+          computer,
+          negotiation,
+          {
+            deal: new Deal(
+              computer,
+              person,
+              new WarTerm(person, computer, third)
+            ),
+          },
+          game.rules
+        )
+      )
+    ).equal(null);
+  });
+
+  it('is what the other player has: it says only no, and minds being asked', async (): Promise<void> => {
+    const set = setUp({ gold: [1000, 737, 0], known: [[], [], []] }),
+      { game, person, computer, dependencies } = set,
+      negotiation = await open(set, person, computer),
+      spent = (): number => patience(dependencies, computer, person).spent(),
+      before = spent();
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 900),
+      new AdvanceTerm(computer, person, Bronze),
+      new GoldEachTurnTerm(computer, person, 738)
+    );
+    expect(names([await say(negotiation, only(negotiation))])).eql([
+      'Decline TableDeal',
+    ]);
+    // With nothing in its place, which would say what was wrong.
+    expect(names(negotiation.nextSteps())).include('Terminate');
+    expect(spent()).greaterThan(before);
+
+    // Their own side is said at once, and costs nothing.
+    const failure = replyTo(
+      set,
+      negotiation,
+      new GoldTerm(person, computer, 1001),
+      new AdvanceTerm(computer, person, Bronze)
+    ) as any;
+
+    expect([failure.reason, failure.term.from() === person]).eql([
+      'invalid',
+      true,
+    ]);
+    // And the same step can be put again.
+    expect(
+      (
+        replyTo(
+          set,
+          negotiation,
+          new GoldTerm(person, computer, 5),
+          new AdvanceTerm(computer, person, Bronze)
+        ) as any
+      ).constructor.name
+    ).equal('TableDeal');
+  });
+
+  it('is its talks’ refusal to trade advances with someone', async (): Promise<void> => {
+    const answers = [];
+
+    for (const attacked of [false, true]) {
+      const set = setUp({ known: [[], [Bronze], []] }),
+        { game, person, computer, dependencies } = set;
+
+      if (attacked) {
+        setFlag(dependencies, person, computer, SNEAK_ATTACK);
+      }
+
+      const negotiation = await open(set, person, computer);
+
+      await put(
+        negotiation,
+        game,
+        person,
+        computer,
+        new GoldTerm(person, computer, 900),
+        new AdvanceTerm(computer, person, Bronze)
+      );
+      answers.push(names([only(negotiation)])[0]);
+    }
+
+    expect(answers).eql(['Accept TableDeal', 'Decline TableDeal']);
+  });
+
+  it('is hostility: it gives nothing at any price', async (): Promise<void> => {
+    const set = setUp({ known: [[], [Bronze], []] }),
+      { game, person, computer, dependencies } = set,
+      negotiation = await open(set, person, computer);
+
+    setFlag(dependencies, computer, person, HOSTILE_INTENT);
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 900),
+      new AdvanceTerm(computer, person, Bronze)
+    );
+    expect(names([await say(negotiation, only(negotiation))])).eql([
+      'Decline TableDeal',
+    ]);
+    expect(names(negotiation.nextSteps())).include('Terminate');
+  });
+
+  it('is a demand to withdraw, a ceasefire nobody offered, or its units', async (): Promise<void> => {
+    const set = setUp(),
+      { person, computer } = set,
+      negotiation = await open(set, person, computer),
+      check = (...on: Term[]) =>
+        checkDeal(
+          new Deal(person, computer, ...on),
+          set.game.rules,
+          blankIn(negotiation.nextSteps())
+        )?.reason,
+      unit = {
+        id: () => 'unit',
+        player: () => computer,
+        destroyed: () => false,
+      };
+
+    expect([
+      check(
+        new GoldTerm(person, computer, 5),
+        new WithdrawalTerm(computer, person)
+      ),
+      check(
+        new CeasefireTerm(person, computer),
+        new CeasefireTerm(computer, person)
+      ),
+      check(new UnitTerm(computer, person, unit as any)),
+      check(new PeaceTerm(person, computer), new PeaceTerm(computer, person)),
+    ]).eql(['unavailable', 'unavailable', 'unavailable', 'unavailable']);
+  });
+
+  it('is a unit it wouldn’t take as a gift', async (): Promise<void> => {
+    class Trireme {}
+
+    const set = setUp(),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer),
+      unit = Object.assign(new Trireme(), {
+        id: () => 'unit',
+        player: () => person,
+        destroyed: () => false,
+        sourceClass: () => Trireme,
+      });
+
+    game.rules.register(
+      new BuildCost(new Effect(() => ({ value: () => 40 })) as any)
+    );
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new UnitTerm(person, computer, unit as any),
+      new GoldTerm(computer, person, 5)
+    );
+    // It has no city for it.
+    expect(names([only(negotiation)])).eql(['Decline TableDeal']);
+  });
+});
+
+describe('a promise', (): void => {
+  it('isn’t thanked for before it is kept, and costs a name when it is broken', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer, dependencies } = set,
+      negotiation = await open(set, person, computer),
+      feeling = attitude(dependencies).get(computer, person)!;
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldEachTurnTerm(person, computer, 100)
+    );
+    expect(names([await say(negotiation, only(negotiation))])).eql([
+      'Accept TableDeal',
+    ]);
+    expect(attitude(dependencies).get(computer, person)).equal(feeling);
+
+    const [agreement] = game.extension(agreements).entries(),
+      name = reputation(dependencies).get(person);
+
+    breakOff(game, agreement, person);
+    expect(reputation(dependencies).get(person)).equal(
+      name + REPUTATION_FOR_BREAKING
+    );
+
+    // A war has its own cost.
+    makeAgreement(
+      game,
+      new Deal(person, computer, new GoldEachTurnTerm(person, computer, 1))
+    );
+    endAgreement(game, game.extension(agreements).entries()[0], {
+      brokenBy: person,
+      reason: 'war',
+    });
+    expect(reputation(dependencies).get(person)).equal(
+      name + REPUTATION_FOR_BREAKING
+    );
+  });
+});
+
+describe('who trades', (): void => {
+  it('is computer players on speaking terms, and nobody else', (): void => {
+    const trades = (
+      change: (set: ReturnType<typeof setUp>) => void = () => {},
+      other: 'person' | 'third' = 'third'
+    ): boolean => {
+      const set = setUp();
+
+      signPeace(set.dependencies, set.computer, set.third);
+      attitude(set.dependencies).set(set.computer, set.third, 30, 'test');
+      attitude(set.dependencies).set(set.third, set.computer, 30, 'test');
+      change(set);
+
+      return mayTrade(set.game, set.computer, set[other]);
+    };
+
+    expect(trades()).equal(true);
+    expect(trades(() => {}, 'person')).equal(false);
+    expect(
+      trades(({ dependencies, computer, third }) =>
+        attitude(dependencies).set(third, computer, 62, 'test')
+      )
+    ).equal(false);
+    expect(
+      trades(({ dependencies, computer, third }) =>
+        setFlag(dependencies, third, computer, HOSTILE_INTENT)
+      )
+    ).equal(false);
+    expect(
+      trades(({ dependencies, computer, third }) =>
+        declareWarQuietly(dependencies, computer, third)
+      )
+    ).equal(false);
+  });
+});
+
+describe('a saved game', (): void => {
+  it('keeps what was put on the table', async (): Promise<void> => {
+    class Greek extends Civilization {}
+    class English extends Civilization {}
+    class Zulu extends Civilization {}
+
+    const set = setUp({ known: [[], [], []] }),
+      { game, person, computer } = set,
+      negotiation = await open(set, person, computer),
+      ready = (one: Game): Game => {
+        registerClasses(one);
+        one.classes.register(Greek, English, Zulu, Gold);
+        one.engine.registerPlugins({ '@civ-clone/core-save-game': 'test' });
+
+        return one;
+      },
+      loaded = ready(setUp({ gold: [], peace: false }).game);
+
+    await put(
+      negotiation,
+      game,
+      person,
+      computer,
+      new GoldTerm(person, computer, 7),
+      new GoldEachTurnTerm(person, computer, 2)
+    );
+    await say(negotiation, only(negotiation));
+    [Greek, English, Zulu].forEach((Type, index) =>
+      game.players.entries()[index].setCivilization(new Type())
+    );
+    game.interactions.register(negotiation);
+
+    hydrate(JSON.parse(JSON.stringify(save(ready(game)))), loaded);
+
+    const kept = loaded.interactions
+      .entries()
+      .filter((one): one is Negotiation => one instanceof Negotiation)
+      .flatMap((one) => one.interactions())
+      .find((one): one is TableDeal => one instanceof TableDeal)!;
+
+    expect(terms(kept)).eql(['GoldTerm 7 given', 'GoldEachTurnTerm 2 given']);
+    expect(loaded.extension(agreements).length).equal(1);
   });
 });
 

@@ -18,8 +18,8 @@ const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
 /**
  * The deal `player` would take in place of `deal`, which they won't as it is, or `null` if they have none to offer. What
  *  they won't agree to at any price comes off it, and what they won't agree without goes on. Then what they are short of
- *  is made up by what suits them least badly to ask for: giving less gold, then more gold, then gold each turn, then an
- *  advance.
+ *  is made up by what suits them least badly to ask for: giving less gold, then more gold each turn where that was
+ *  offered, then more gold, then an advance.
  *
  * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
  *  `least` is as for `judge`, and then it may give them nothing: what it stands in for didn't either.
@@ -76,6 +76,23 @@ const counterTo = (game, deal, player, least = 0) => {
                 : null;
         },
         () => {
+            var _a, _b;
+            const put = terms.find((term) => term instanceof GoldEachTurnTerm_1.default && term.from() === other), [each] = [new GoldEachTurnTerm_1.default(other, player, 1)].map((term) => (0, worth_1.termWorth)(game, term, player));
+            // Only where they offered to pay so: anyone with the gold behind a promise (`backingOf`) has it to pay now. And
+            //  nothing is owed by someone never trusted to pay.
+            if (put === undefined ||
+                (0, worth_1.trustIn)(game, player, other) === 0 ||
+                !(each > 0)) {
+                return null;
+            }
+            const amount = put.amount() + Math.ceil(by / each), 
+            // What they have now is the most they may promise, and it would leave them nothing for anything else.
+            limit = Math.floor((most(GoldEachTurnTerm_1.default) - ((_b = (_a = goldFrom(other)) === null || _a === void 0 ? void 0 : _a.amount()) !== null && _b !== void 0 ? _b : 0)) / 2);
+            return amount <= limit
+                ? [...without(put), new GoldEachTurnTerm_1.default(other, player, amount)]
+                : null;
+        },
+        () => {
             var _a;
             const put = goldFrom(other), exact = Math.ceil(((_a = put === null || put === void 0 ? void 0 : put.amount()) !== null && _a !== void 0 ? _a : 0) + by), limit = most(GoldTerm_1.default);
             return exact <= limit
@@ -83,20 +100,6 @@ const counterTo = (game, deal, player, least = 0) => {
                     ...without(put),
                     new GoldTerm_1.default(other, player, Math.min(roundedUp(exact), limit)),
                 ]
-                : null;
-        },
-        () => {
-            var _a, _b, _c;
-            const put = terms.find((term) => term instanceof GoldEachTurnTerm_1.default && term.from() === other), [each] = [new GoldEachTurnTerm_1.default(other, player, 1)].map((term) => (0, worth_1.termWorth)(game, term, player));
-            // Nothing is owed by someone never trusted to pay.
-            if ((0, worth_1.trustIn)(game, player, other) === 0 || !(each > 0)) {
-                return null;
-            }
-            const amount = ((_a = put === null || put === void 0 ? void 0 : put.amount()) !== null && _a !== void 0 ? _a : 0) + Math.ceil(by / each), 
-            // What they have now is the most they may promise, and it would leave them nothing for anything else.
-            limit = Math.floor((most(GoldEachTurnTerm_1.default) - ((_c = (_b = goldFrom(other)) === null || _b === void 0 ? void 0 : _b.amount()) !== null && _c !== void 0 ? _c : 0)) / 2);
-            return amount <= limit
-                ? [...without(put), new GoldEachTurnTerm_1.default(other, player, amount)]
                 : null;
         },
         () => {

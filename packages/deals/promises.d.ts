@@ -1,8 +1,21 @@
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import Player from '@civ-clone/core-player/Player';
+import Term from '@civ-clone/core-deal/Term';
 /** How many turns of what it owes a computer player keeps in hand, as its income can't be counted on. */
 export declare const TURNS_IN_HAND = 5;
+/**
+ * The most that `player`'s promises of gold each turn on `deal` can be counted on for, all together: what they would have
+ *  left once it was made, less all they have still to pay on what they owe already. So the same gold can't be promised
+ *  to one player after another, and nobody is sold a fortune for a first payment.
+ */
+export declare const backingOf: (
+  game: Game,
+  deal: Deal,
+  player: Player
+) => number;
+/** Whether `term` is gold each turn, which only its giver's gold stands behind. */
+export declare const isGoldPromised: (term: Term) => boolean;
 /** Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed. */
 export declare const couldKeep: (
   game: Game,

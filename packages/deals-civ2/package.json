@@ -19,6 +19,7 @@
   },
   "peerDependencies": {
     "@civ-clone/base-civilization-barbarian": "^0.1.1",
+    "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-alliance": "^0.1.0",
     "@civ-clone/base-deal-term-ceasefire": "^0.1.0",
     "@civ-clone/base-deal-term-gold": "^0.1.0",
@@ -29,6 +30,7 @@
     "@civ-clone/base-deal-term-withdrawal": "^0.1.0",
     "@civ-clone/base-diplomacy": "^0.1.11",
     "@civ-clone/civ2-diplomacy": "*",
+    "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-deal": "^0.1.0",
     "@civ-clone/core-diplomacy": "^0.1.10",
     "@civ-clone/core-game": "^0.1.20",

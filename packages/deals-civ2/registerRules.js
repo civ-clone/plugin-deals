@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.TRADES_UP_TO = exports.COLD = exports.SETTLES_FOR = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
+exports.register = exports.TRADES_UP_TO = exports.COLD = exports.REPUTATION_FOR_BREAKING = exports.MAPS_PATIENCE = exports.SETTLES_FOR = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
 // Their rules are the ones this puts the table beside.
 require("@civ-clone/civ2-diplomacy/registerRules");
 require("@civ-clone/deals/registerRules");
@@ -16,6 +16,7 @@ const relations_1 = require("@civ-clone/civ2-diplomacy/lib/relations");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const table_1 = require("@civ-clone/deals/table");
 const Accepted_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/Accepted"));
+const AgreementEnded_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementEnded"));
 const AllianceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance/AllianceTerm"));
 const BeforeCarriedOut_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut"));
 const CeasefireTerm_1 = __importDefault(require("@civ-clone/base-deal-term-ceasefire/CeasefireTerm"));
@@ -24,6 +25,7 @@ const DealMargin_1 = __importDefault(require("@civ-clone/deals/Rules/DealMargin"
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const MayTrade_1 = __importDefault(require("@civ-clone/deals/Rules/MayTrade"));
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
@@ -40,6 +42,7 @@ const dependenciesOf_1 = require("@civ-clone/civ2-diplomacy/lib/dependenciesOf")
 const formulas_1 = require("@civ-clone/civ2-diplomacy/lib/formulas");
 const patience_1 = require("@civ-clone/base-diplomacy/lib/patience");
 const price_1 = __importDefault(require("./price"));
+const senate_1 = require("@civ-clone/civ2-diplomacy/lib/senate");
 const worth_1 = require("@civ-clone/deals/worth");
 const PREFIX = 'deals-civ2', TALKS = 'civ2-diplomacy:negotiation/step';
 /** How much more a player wants for each band colder its attitude is than the warmest, as a part of what it gives. */
@@ -50,6 +53,10 @@ exports.MARGIN_FOR_REPUTATION = 0.1;
 exports.TRUST_FOR_REPUTATION = 0.1;
 /** What part of what it demanded a computer player that isn't cold settles for. */
 exports.SETTLES_FOR = 0.75;
+/** The patience showing its map costs a computer player, as its talks have it. */
+exports.MAPS_PATIENCE = 2;
+/** What breaking an agreement costs a player's reputation, where a war that broke it hasn't already. */
+exports.REPUTATION_FOR_BREAKING = 1;
 /** The attitude above which it settles for no less than it demanded. */
 exports.COLD = 50;
 /** The coldest attitude either of two computer players may have of the other for them to trade. */
@@ -89,14 +96,23 @@ const register = (game) => {
     rules.register(
     // What may be put down, as the talks' menu has it (`proposalAvailableRules`). These are the table's alone.
     available('peace', PeaceTerm_1.default, (term) => !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
-        !(0, standing_1.allied)(dependencies, term.from(), term.to())), available('ceasefire', CeasefireTerm_1.default, (term, putAs) => raisedOn(putAs) instanceof Proposals_1.OfferCeasefire), available('war', WarTerm_1.default, (term) => [term.from(), term.to()].every((player) => (0, standing_1.inContact)(dependencies, player, term.against()) &&
-        (player === term.to() || !(0, standing_1.atWar)(dependencies, player, term.against())))), available('withdrawal', WithdrawalTerm_1.default, (term, putAs) => {
+        !(0, standing_1.allied)(dependencies, term.from(), term.to())), available('ceasefire', CeasefireTerm_1.default, (term, putAs) => raisedOn(putAs) instanceof Proposals_1.OfferCeasefire), available('war', WarTerm_1.default, (term, putAs) => {
         var _a;
-        return isComputer(term.from(), putAs)
-            ? (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
-                !(0, standing_1.allied)(dependencies, term.from(), term.to()) &&
-                !(0, flags_1.hasFlag)(dependencies, term.from(), term.to(), flags_1.CHANGED_THIS_TURN)
-            : ((_a = raisedOn(putAs)) === null || _a === void 0 ? void 0 : _a.deal().terms().some((one) => one instanceof WithdrawalTerm_1.default)) === true;
+        return [term.from(), term.to()].every((player) => (0, standing_1.inContact)(dependencies, player, term.against()) &&
+            (player === term.to() ||
+                !(0, standing_1.atWar)(dependencies, player, term.against()))) &&
+            // A person's Senate keeps a war of their own idea off the table. One the computer player asks for is as it is in
+            //  its talks, where a person may always say yes.
+            (isComputer(term.from(), putAs) ||
+                isComputer(putAs.by(), putAs) ||
+                ((_a = raisedOn(putAs)) === null || _a === void 0 ? void 0 : _a.deal().terms().some((one) => one.isSameAs(term))) === true ||
+                !(0, senate_1.senateBlocks)(dependencies, term.from(), term.against(), 'break-treaty'));
+    }), 
+    // Asked of it, that is a demand, which its talks answer for themselves: it isn't part of a bargain.
+    available('withdrawal', WithdrawalTerm_1.default, (term, putAs) => {
+        var _a;
+        return !isComputer(term.from(), putAs) &&
+            ((_a = raisedOn(putAs)) === null || _a === void 0 ? void 0 : _a.deal().terms().some((one) => one instanceof WithdrawalTerm_1.default)) === true;
     }), 
     // It never gives its units away.
     available('unit', UnitTerm_1.default, (term, putAs) => !isComputer(term.from(), putAs)), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
@@ -134,7 +150,9 @@ const register = (game) => {
             : null;
     })), new DealRefused_1.default(`${PREFIX}:refused/unwilling`, new Criterion_1.default((deal, player) => heldWith(player) !== null), new Effect_1.default((deal, player) => {
         var _a;
-        for (const term of deal.terms(player)) {
+        for (const term of deal
+            .terms()
+            .filter((one) => one.from() === player || one instanceof UnitTerm_1.default)) {
             const price = priceOf(held, term);
             if ((price === null || price === void 0 ? void 0 : price.answer) === 'no') {
                 return { reason: 'unwilling', term };
@@ -158,6 +176,12 @@ const register = (game) => {
     })), new DealMargin_1.default(`${PREFIX}:margin/attitude`, new Effect_1.default((player, other) => Math.max(0, (0, relations_1.attitudeLevel)(feelingOf(player, other))) *
         exports.MARGIN_FOR_ATTITUDE +
         heldAgainst(player, other) * exports.MARGIN_FOR_REPUTATION)), new TrustIn_1.default(`${PREFIX}:trust/reputation`, new Effect_1.default((player, other) => Math.max(0, 1 - heldAgainst(player, other) * exports.TRUST_FOR_REPUTATION))), 
+    // A broken word is known to everyone. One broken by a war costs what the war does.
+    new AgreementEnded_1.default(`${PREFIX}:agreement/ended/reputation`, new Effect_1.default((agreement, ending) => {
+        if (ending.brokenBy !== null && ending.reason !== 'war') {
+            (0, relations_1.reputation)(dependencies).adjust(ending.brokenBy, exports.REPUTATION_FOR_BREAKING, 'broken-agreement');
+        }
+    })), 
     // Computer players trade as they are on speaking terms, and not while one means the other harm.
     new MayTrade_1.default(`${PREFIX}:may-trade`, new Effect_1.default((player, other) => ![player, other].some((one) => (0, standing_1.human)(dependencies, one) || (0, isBarbarian_1.default)(one)) &&
         (0, standing_1.inContact)(dependencies, player, other) &&
@@ -181,8 +205,9 @@ const register = (game) => {
             return;
         }
         during(proposal.negotiation(), () => {
-            const { gains, losses } = (0, worth_1.worthOf)(game, deal, computer);
-            goodwill.set(proposal, gains - losses);
+            const { losses, now } = (0, worth_1.worthOf)(game, deal, computer);
+            // A promise is thanked for as it is kept, not as it is made.
+            goodwill.set(proposal, now - losses);
         });
     })), new Accepted_1.default(`${PREFIX}:proposal/accepted/table`, tableDeal, new Effect_1.default((proposal) => {
         var _a, _b, _c, _d;
@@ -191,6 +216,10 @@ const register = (game) => {
             meeting.treatyMade = true;
         }
         deal.terms().forEach((term) => {
+            // It costs the same patience as in its talks (`ShareMaps`).
+            if (term instanceof MapsTerm_1.default && term.from() === computer) {
+                (0, patience_1.patience)(dependencies, computer, person).spend(exports.MAPS_PATIENCE);
+            }
             if (term instanceof WarTerm_1.default && term.from() === person) {
                 (0, flags_1.setFlag)(dependencies, computer, term.against(), flags_1.AGGRESSOR | flags_1.AGGRESSOR_LONG);
             }
@@ -232,7 +261,9 @@ const register = (game) => {
                 .every((term) => term.from() === (0, talks_1.meetingOf)(negotiation).sides.computer &&
                 !term.isTreaty()
                 ? true
-                : deal.terms().some((one) => one.isSameAs(term))),
+                : deal.terms().some((one) => one.isSameAs(term) ||
+                    // Peace is more than the ceasefire it was asked for.
+                    (term instanceof CeasefireTerm_1.default && one instanceof PeaceTerm_1.default))),
         during,
     });
 };

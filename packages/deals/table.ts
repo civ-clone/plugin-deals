@@ -113,18 +113,19 @@ export const registerTable = (
         raised = raisedIn(negotiation, computer);
 
       return talks.during(negotiation, () => {
+        // It can't be made, for want of something the person wasn't told of (`replyWith`): a plain no.
+        if (deal === null || checkDeal(deal, rules, put) !== null) {
+          return new Decline(computer, put, rules);
+        }
+
         const least = raised === null ? 0 : talks.leastFor(negotiation, raised);
 
-        if (
-          deal !== null &&
-          judge(game, deal, computer, least).answer === 'agreed'
-        ) {
+        if (judge(game, deal, computer, least).answer === 'agreed') {
           return new Accept(computer, put, rules);
         }
 
         const refusal = new Decline(computer, put, rules),
-          counter =
-            deal === null ? null : counterTo(game, deal, computer, least);
+          counter = counterTo(game, deal, computer, least);
 
         if (counter !== null) {
           counters.set(refusal, counter);
@@ -221,6 +222,7 @@ export const registerTable = (
           last.by() === computer &&
           // What a Senate makes them accept can't be bargained over.
           offered.some((step) => step instanceof Decline) &&
+          talks.isPatient(negotiation) &&
           talks.isNegotiable(negotiation, last);
 
       return mayPropose || mayNegotiate

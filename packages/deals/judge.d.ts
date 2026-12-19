@@ -24,7 +24,7 @@ export type Judgement =
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
- *  the deal is in place of something they asked for.
+ *  the deal is in place of something they asked for, counting only what they get as it is made.
  */
 export declare const judge: (
   game: Game,

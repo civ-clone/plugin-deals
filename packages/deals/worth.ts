@@ -5,6 +5,7 @@ import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TrustIn from './Rules/TrustIn';
+import { backingOf, isGoldPromised } from './promises';
 import { valueOf } from '@civ-clone/core-deal/terms';
 
 /** The player on `deal` who isn't `player`. */
@@ -48,19 +49,33 @@ export const termWorth = (game: Game, term: Term, player: Player): number => {
     : value;
 };
 
-/** What `player` would gain and lose by `deal`, in gold. */
+/**
+ * What `player` would gain and lose by `deal`, in gold, and how much of the gain is handed over as it is made. Gold
+ *  promised to them counts for no more than its giver has to back it (`backingOf`).
+ */
 export const worthOf = (
   game: Game,
   deal: Deal,
   player: Player
-): { gains: number; losses: number } => {
-  const worths = deal.terms().map((term) => termWorth(game, term, player)),
-    total = (some: number[]): number =>
-      some.reduce((sum, worth) => sum + worth, 0);
+): { gains: number; losses: number; now: number } => {
+  const worths = deal
+      .terms()
+      .map((term): [Term, number] => [term, termWorth(game, term, player)]),
+    total = (some: [Term, number][]): number =>
+      some.reduce((sum, [, worth]) => sum + worth, 0),
+    got = worths.filter(([, worth]) => worth > 0),
+    gold = got.filter(([term]) => isGoldPromised(term)),
+    now = total(got.filter(([term]) => !term.runs()));
 
   return {
-    gains: total(worths.filter((worth) => worth > 0)),
+    gains:
+      now +
+      total(got.filter(([term]) => term.runs() && !isGoldPromised(term))) +
+      (gold.length === 0
+        ? 0
+        : Math.min(total(gold), backingOf(game, deal, otherOn(deal, player)))),
+    now,
     // Not `-0`, where there are none.
-    losses: 0 - total(worths.filter((worth) => worth < 0)),
+    losses: 0 - total(worths.filter(([, worth]) => worth < 0)),
   };
 };

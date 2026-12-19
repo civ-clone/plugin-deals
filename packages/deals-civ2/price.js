@@ -6,11 +6,13 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.priced = void 0;
 const talks_1 = require("@civ-clone/civ2-diplomacy/lib/talks");
 const Proposals_1 = require("@civ-clone/library-diplomacy/Proposals");
+const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const AllianceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance/AllianceTerm"));
 const CeasefireTerm_1 = __importDefault(require("@civ-clone/base-deal-term-ceasefire/CeasefireTerm"));
 const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Proposals/DemandTribute"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
+const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
 const WarTerm_1 = __importDefault(require("@civ-clone/base-deal-term-war/WarTerm"));
 const WithdrawalTerm_1 = __importDefault(require("@civ-clone/base-deal-term-withdrawal/WithdrawalTerm"));
 const proposals_1 = require("@civ-clone/civ2-diplomacy/lib/proposals");
@@ -75,8 +77,19 @@ const priced = (game, talks) => {
         if (term instanceof CeasefireTerm_1.default) {
             return NO;
         }
+        // It takes no unit it wouldn't take as a gift.
+        if (term instanceof UnitTerm_1.default && term.to() === computer) {
+            return ask(negotiation, meeting, term.unit().id(), (person) => put.gift(term.unit(), person, negotiation));
+        }
         if (term.from() !== computer) {
             return null;
+        }
+        // Its talks trade no advance at all with some.
+        if (term instanceof AdvanceTerm_1.default) {
+            return talks.exchange(meeting, 0, false, meeting.patienceBefore).kind ===
+                'refuse'
+                ? NO
+                : null;
         }
         if (term instanceof WarTerm_1.default) {
             return ask(negotiation, meeting, term.against(), (person) => put.war(term.against(), person, negotiation));

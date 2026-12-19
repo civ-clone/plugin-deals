@@ -47,7 +47,10 @@ const goldOf = (game: Game, player: Player): number =>
       .flatMap((kind) => choicesOf(other, player, kind, game.rules))
       .filter((term) => !term.isTreaty())
       .map((term): [Term, number] => [term, termWorth(game, term, player)])
-      .filter(([, worth]) => worth > 0)
+      // Nor what its owner would want more for than it is worth, such as a unit.
+      .filter(
+        ([term, worth]) => worth > 0 && worth > 0 - termWorth(game, term, other)
+      )
       .sort(([, worth], [, next]) => next - worth)
       .slice(0, ASKED_FOR)
       .map(([term]) => term);
@@ -116,6 +119,19 @@ export const dealBetween = (
   return null;
 };
 
+// The same deal put by whoever pays gold on it. What that player gives is handed over first, before anything waits, so it
+//  is paid before the turn goes on and they spend it.
+const paidFirst = (deal: Deal): Deal => {
+  const payer = deal
+    .terms()
+    .find((term) => term instanceof GoldTerm)
+    ?.from();
+
+  return payer === undefined || payer === deal.by()
+    ? deal
+    : new Deal(payer, deal.by(), ...deal.terms());
+};
+
 /**
  * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`
  *  turns, until it has made one. Nothing is remembered and nothing drawn by chance, so a saved game goes on as it would
@@ -133,9 +149,10 @@ export const lookForDeals = async (
     );
 
   for (const other of due) {
-    const deal = mayTrade(game, player, other)
-      ? dealBetween(game, player, other)
-      : null;
+    const found = mayTrade(game, player, other)
+        ? dealBetween(game, player, other)
+        : null,
+      deal = found === null ? null : paidFirst(found);
 
     if (deal !== null) {
       await carryOut(deal, game.rules);

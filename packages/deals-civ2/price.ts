@@ -11,6 +11,7 @@ import {
   ProposeAlliance,
   ShareMaps,
 } from '@civ-clone/library-diplomacy/Proposals';
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import AllianceTerm from '@civ-clone/base-deal-term-alliance/AllianceTerm';
 import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
@@ -21,6 +22,7 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
 import WithdrawalTerm from '@civ-clone/base-deal-term-withdrawal/WithdrawalTerm';
 import { proposals } from '@civ-clone/civ2-diplomacy/lib/proposals';
@@ -141,8 +143,23 @@ export const priced = (game: Game, talks: Talks) => {
       return NO;
     }
 
+    // It takes no unit it wouldn't take as a gift.
+    if (term instanceof UnitTerm && term.to() === computer) {
+      return ask(negotiation, meeting, term.unit().id(), (person) =>
+        put.gift(term.unit(), person, negotiation)
+      );
+    }
+
     if (term.from() !== computer) {
       return null;
+    }
+
+    // Its talks trade no advance at all with some.
+    if (term instanceof AdvanceTerm) {
+      return talks.exchange(meeting, 0, false, meeting.patienceBefore).kind ===
+        'refuse'
+        ? NO
+        : null;
     }
 
     if (term instanceof WarTerm) {

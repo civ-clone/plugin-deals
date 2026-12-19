@@ -13,17 +13,22 @@ const dealOf = (step: IAction): Deal | null => {
   return proposal instanceof ProposeDeal ? proposal.deal() : null;
 };
 
-/** The blank deal among a person's `steps`, if they may put one. */
+/** The blank deal among a person's `steps`, if they may put one: what is on it can change until it is said. */
 export const blankIn = (steps: IAction[]): TableDeal | null =>
   steps.find(
     (step): step is TableDeal =>
-      step instanceof TableDeal && step.deal() === null
+      step instanceof TableDeal &&
+      !step.negotiation().interactions().includes(step)
   ) ?? null;
 
 /**
  * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
  *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
  *  proposal from its menu. Any other goes on the blank one.
+ *
+ * Only what is wrong on the person's own side is said. What the other player can't give, or hasn't got, is put to them
+ *  like any other deal, and they refuse it as they would one they didn't like: an answer here would tell the person
+ *  what they have.
  */
 export const replyWith = (
   deal: Deal,
@@ -46,10 +51,28 @@ export const replyWith = (
     throw new TypeError('There is no deal to put at this point.');
   }
 
-  const failure = checkDeal(deal, ruleRegistry, blank);
+  const failure = checkDeal(deal, ruleRegistry, blank),
+    // Anything wrong with the deal as a whole is theirs if it is wrong with their side alone.
+    own =
+      failure === null || failure.term !== null
+        ? failure
+        : checkDeal(
+            new Deal(
+              deal.by(),
+              deal.other(),
+              ...deal.terms(deal.by()).filter((term) => !term.isTreaty())
+            ),
+            ruleRegistry,
+            blank
+          );
 
-  if (failure !== null) {
-    return failure;
+  if (
+    own !== null &&
+    (own.term === null ||
+      own.term.from() === deal.by() ||
+      ['repeated', 'treaty'].includes(own.reason))
+  ) {
+    return own;
   }
 
   blank.put(deal);

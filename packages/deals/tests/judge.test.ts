@@ -147,6 +147,63 @@ describe('judge', (): void => {
     expect([asks(109), asks(110)]).eql(['agreed', 'short']);
   });
 
+  it('counts a promise for no more than its giver has behind it, all they promised before taken off', async (): Promise<void> => {
+    const { game, players, person, computer } = setUp(
+        [210, 1000, 1000],
+        [[], [], []]
+      ),
+      put = (other: Player, each: number, gold: number): Deal =>
+        new Deal(
+          person,
+          other,
+          new GoldEachTurnTerm(person, other, each),
+          new GoldTerm(other, person, gold)
+        ),
+      answer = (deal: Deal) => judge(game, deal, deal.other()).answer;
+
+    // 30 turns of 40 would be 960, at 0.8: 210 is all there is.
+    expect(answer(put(computer, 40, 190))).equal('agreed');
+    expect(answer(put(computer, 40, 200))).equal('short');
+    // Not for long enough to be a promise at all.
+    expect(answer(put(computer, 200, 190))).equal('refused');
+
+    await carryOut(put(computer, 40, 190), game.rules);
+
+    // The same gold isn't behind a second promise, whatever is in hand.
+    expect(answer(put(players[2], 5, 100))).equal('short');
+  });
+
+  it('trusts less whoever broke their word to anyone', (): void => {
+    const { game, players, person, computer } = setUp(
+        [5000, 5000, 5000],
+        [[], [], []]
+      ),
+      deal = new Deal(
+        person,
+        computer,
+        new GoldEachTurnTerm(person, computer, 10),
+        new GoldTerm(computer, person, 200)
+      );
+
+    expect(judge(game, deal, computer).answer).equal('agreed');
+    game
+      .extension(brokenAgreements)
+      .register(new BrokenAgreement(person, players[2], 'not-given', 1));
+    expect(judge(game, deal, computer).answer).equal('short');
+  });
+
+  it('isn’t met by a promise where it asked for something', (): void => {
+    const { game, person, computer } = setUp([5000, 500]),
+      promise = new Deal(
+        person,
+        computer,
+        new GoldEachTurnTerm(person, computer, 50)
+      );
+
+    expect(judge(game, promise, computer).answer).equal('agreed');
+    expect(judge(game, promise, computer, 100).answer).equal('short');
+  });
+
   it('counts what it promises itself in full', (): void => {
     const { game, person, computer } = setUp([5000, 5000]),
       asks = (amount: number) =>
@@ -241,8 +298,12 @@ describe('counterTo', (): void => {
     ).eql(['computer: 90', 'person: Bronze']);
   });
 
-  it('asks for gold, then gold each turn, then an advance, as the other player has them', (): void => {
-    const counter = (gold: number, known: (typeof Advance)[]) => {
+  it('asks for gold, then an advance, as the other player has them', (): void => {
+    const counter = (
+      gold: number,
+      known: (typeof Advance)[],
+      eachTurn: number = 0
+    ) => {
       const { game, person, computer } = setUp([gold, 500], [known, [Writing]]);
 
       return say(
@@ -251,7 +312,10 @@ describe('counterTo', (): void => {
           new Deal(
             person,
             computer,
-            new AdvanceTerm(computer, person, Writing)
+            new AdvanceTerm(computer, person, Writing),
+            ...(eachTurn > 0
+              ? [new GoldEachTurnTerm(person, computer, eachTurn)]
+              : [])
           ),
           computer
         )
@@ -259,7 +323,16 @@ describe('counterTo', (): void => {
     };
 
     expect(counter(500, [])).eql(['computer: Writing', 'person: 70']);
-    expect(counter(40, [])).eql(['computer: Writing', 'person: 3 each turn']);
+    expect(counter(40, [Pottery])).eql([
+      'computer: Writing',
+      'person: Pottery',
+    ]);
+    // More of what it was offered, where it was offered gold each turn.
+    expect(counter(500, [], 1)).eql([
+      'computer: Writing',
+      'person: 3 each turn',
+    ]);
+    expect(counter(40, [])).equal(null);
     expect(counter(0, [Pottery])).eql(['computer: Writing', 'person: Pottery']);
     expect(counter(0, [])).equal(null);
   });

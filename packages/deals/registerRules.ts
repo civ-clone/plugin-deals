@@ -18,12 +18,13 @@ import { couldKeep } from './promises';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { lookForDeals } from './trade';
 import { kindIs } from '@civ-clone/core-deal/criteria';
+import { otherOn } from './worth';
 import valueRules from './values';
 
 /** What part of a promise over time a player expects to be kept by one who has broken none. */
 export const TRUSTED = 0.8;
 
-/** What each agreement broken with them leaves of that. */
+/** What each agreement broken, with them or anyone else, leaves of that. */
 export const TRUST_LEFT = 0.5;
 
 /** How much more than it gives a player wants, whoever it is dealing with. */
@@ -45,24 +46,29 @@ export const register = (game: Game): void => {
       new Effect(
         (player: Player, other: Player): number =>
           TRUSTED *
-          TRUST_LEFT **
-            game.extension(brokenAgreements).brokenBy(other, player).length
+          TRUST_LEFT ** game.extension(brokenAgreements).brokenBy(other).length
       )
     ),
     new DealMargin('deals:margin/default', new Effect((): number => MARGIN)),
+    // Neither what it couldn't keep itself, nor what it can see the other couldn't.
     new DealRefused(
       'deals:refused/could-not-keep',
-      new Effect((deal: Deal, player: Player): Refusal | null =>
-        couldKeep(game, deal, player)
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const giver = [player, otherOn(deal, player)].find(
+          (one) =>
+            deal.terms(one).some((term) => term instanceof GoldEachTurnTerm) &&
+            !couldKeep(game, deal, one)
+        );
+
+        return giver === undefined
           ? null
           : {
               reason: 'could-not-keep',
-              term:
-                deal
-                  .terms(player)
-                  .find((term) => term instanceof GoldEachTurnTerm) ?? null,
-            }
-      )
+              term: deal
+                .terms(giver)
+                .find((term) => term instanceof GoldEachTurnTerm)!,
+            };
+      })
     ),
     // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.
     new TurnStart(

@@ -36,7 +36,7 @@ const refusalsOf = (game: Game, deal: Deal, player: Player): Refusal[] => [
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
- *  the deal is in place of something they asked for.
+ *  the deal is in place of something they asked for, counting only what they get as it is made.
  */
 export const judge = (
   game: Game,
@@ -54,11 +54,10 @@ export const judge = (
     return { answer: 'refused', refusals };
   }
 
-  const { gains, losses } = worthOf(game, deal, player),
-    wanted =
-      losses * (1 + marginWith(game, player, otherOn(deal, player))) +
-      Math.max(0, least),
-    by = wanted - gains;
+  const { gains, losses, now } = worthOf(game, deal, player),
+    wanted = losses * (1 + marginWith(game, player, otherOn(deal, player))),
+    // What it asked for is met by what it is handed, not by a promise.
+    by = Math.max(wanted - gains, least > 0 ? wanted + least - now : 0);
 
   return by > 0 ? { answer: 'short', by } : { answer: 'agreed' };
 };

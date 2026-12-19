@@ -9,6 +9,10 @@ export declare const MARGIN_FOR_REPUTATION = 0.1;
 export declare const TRUST_FOR_REPUTATION = 0.1;
 /** What part of what it demanded a computer player that isn't cold settles for. */
 export declare const SETTLES_FOR = 0.75;
+/** The patience showing its map costs a computer player, as its talks have it. */
+export declare const MAPS_PATIENCE = 2;
+/** What breaking an agreement costs a player's reputation, where a war that broke it hasn't already. */
+export declare const REPUTATION_FOR_BREAKING = 1;
 /** The attitude above which it settles for no less than it demanded. */
 export declare const COLD = 50;
 /** The coldest attitude either of two computer players may have of the other for them to trade. */

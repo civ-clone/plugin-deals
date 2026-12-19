@@ -41,7 +41,8 @@ wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
     .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
-    .filter(([, worth]) => worth > 0)
+    // Nor what its owner would want more for than it is worth, such as a unit.
+    .filter(([term, worth]) => worth > 0 && worth > 0 - (0, worth_1.termWorth)(game, term, other))
     .sort(([, worth], [, next]) => next - worth)
     .slice(0, exports.ASKED_FOR)
     .map(([term]) => term);
@@ -87,6 +88,17 @@ const dealBetween = (game, player, other) => {
     return null;
 };
 exports.dealBetween = dealBetween;
+// The same deal put by whoever pays gold on it. What that player gives is handed over first, before anything waits, so it
+//  is paid before the turn goes on and they spend it.
+const paidFirst = (deal) => {
+    var _a;
+    const payer = (_a = deal
+        .terms()
+        .find((term) => term instanceof GoldTerm_1.default)) === null || _a === void 0 ? void 0 : _a.from();
+    return payer === undefined || payer === deal.by()
+        ? deal
+        : new Deal_1.default(payer, deal.by(), ...deal.terms());
+};
 /**
  * `player`'s turn starts: it looks for a deal with the players whose turn it is to be asked, each pair every `EVERY`
  *  turns, until it has made one. Nothing is remembered and nothing drawn by chance, so a saved game goes on as it would
@@ -95,9 +107,9 @@ exports.dealBetween = dealBetween;
 const lookForDeals = async (game, player) => {
     const players = game.players.entries(), index = players.indexOf(player), due = players.filter((other, at) => other !== player && (game.turn.value() + index + at) % exports.EVERY === 0);
     for (const other of due) {
-        const deal = (0, exports.mayTrade)(game, player, other)
+        const found = (0, exports.mayTrade)(game, player, other)
             ? (0, exports.dealBetween)(game, player, other)
-            : null;
+            : null, deal = found === null ? null : paidFirst(found);
         if (deal !== null) {
             await (0, carryOut_1.carryOut)(deal, game.rules);
             game.engine.emit('deals:traded', deal);

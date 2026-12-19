@@ -31,7 +31,10 @@ export declare const termWorth: (
   term: Term,
   player: Player
 ) => number;
-/** What `player` would gain and lose by `deal`, in gold. */
+/**
+ * What `player` would gain and lose by `deal`, in gold, and how much of the gain is handed over as it is made. Gold
+ *  promised to them counts for no more than its giver has to back it (`backingOf`).
+ */
 export declare const worthOf: (
   game: Game,
   deal: Deal,
@@ -39,4 +42,5 @@ export declare const worthOf: (
 ) => {
   gains: number;
   losses: number;
+  now: number;
 };

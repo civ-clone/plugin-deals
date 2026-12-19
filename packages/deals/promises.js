@@ -36,26 +36,45 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.couldKeep = exports.TURNS_IN_HAND = void 0;
+exports.couldKeep = exports.isGoldPromised = exports.backingOf = exports.TURNS_IN_HAND = void 0;
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
 const owed_1 = __importStar(require("@civ-clone/base-deal-term-gold-each-turn/owed"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 /** How many turns of what it owes a computer player keeps in hand, as its income can't be counted on. */
 exports.TURNS_IN_HAND = 5;
+const goldOf = (game, player) => {
+    var _a, _b;
+    return (_b = (_a = game.playerTreasuries
+        .getByPlayer(player)
+        .find((treasury) => treasury.yield() === Gold_1.default)) === null || _a === void 0 ? void 0 : _a.value()) !== null && _b !== void 0 ? _b : 0;
+}, paidOn = (deal, player) => deal
+    .terms(player)
+    .filter((term) => term instanceof GoldTerm_1.default)
+    .reduce((total, term) => total + term.amount(), 0);
+/**
+ * The most that `player`'s promises of gold each turn on `deal` can be counted on for, all together: what they would have
+ *  left once it was made, less all they have still to pay on what they owe already. So the same gold can't be promised
+ *  to one player after another, and nobody is sold a fortune for a first payment.
+ */
+const backingOf = (game, deal, player) => Math.max(0, goldOf(game, player) -
+    paidOn(deal, player) -
+    game
+        .extension(Agreement_1.agreements)
+        .getByPlayer(player)
+        .reduce((total, agreement) => total +
+        (0, owed_1.eachTurn)(agreement.running(player)) * agreement.left(player), 0));
+exports.backingOf = backingOf;
+/** Whether `term` is gold each turn, which only its giver's gold stands behind. */
+const isGoldPromised = (term) => (0, owed_1.eachTurn)([term]) > 0;
+exports.isGoldPromised = isGoldPromised;
 /** Whether `player` could keep every promise it has made, and any on `deal`, for the next few turns if it agreed. */
 const couldKeep = (game, deal, player) => {
-    var _a;
-    const promised = (0, owed_1.eachTurn)(deal.terms(player)), paid = deal
-        .terms(player)
-        .filter((term) => term instanceof GoldTerm_1.default)
-        .reduce((total, term) => total + term.amount(), 0);
+    const promised = (0, owed_1.eachTurn)(deal.terms(player)), paid = paidOn(deal, player);
     if (promised + paid === 0) {
         return true;
     }
-    const [treasury] = game.playerTreasuries
-        .getByPlayer(player)
-        .filter((one) => one.yield() === Gold_1.default);
-    return (((_a = treasury === null || treasury === void 0 ? void 0 : treasury.value()) !== null && _a !== void 0 ? _a : 0) - paid >=
+    return (goldOf(game, player) - paid >=
         ((0, owed_1.default)(game, player) + promised) * exports.TURNS_IN_HAND);
 };
 exports.couldKeep = couldKeep;

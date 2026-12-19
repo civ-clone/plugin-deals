@@ -27,6 +27,7 @@
     "@civ-clone/base-deal-term-withdrawal": "^0.1.0",
     "@civ-clone/base-diplomacy": "^0.1.11",
     "@civ-clone/base-diplomacy-interaction-contact": "^0.1.0",
+    "@civ-clone/base-government-senate": "^0.1.0",
     "@civ-clone/civ2-diplomacy": "github:civ-clone/civ2-diplomacy#e07d5d5f82a52c46f0a6f45c55c39d33097e5fe8",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-ai-client": "^0.1.3",

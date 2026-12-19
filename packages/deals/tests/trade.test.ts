@@ -9,11 +9,14 @@ import MayTrade from '../Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import Term from '@civ-clone/core-deal/Term';
+import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
+import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { expect } from 'chai';
-import { kindIs } from '@civ-clone/core-deal/criteria';
+import { choosing, kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { kindsIn } from '../kinds';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
@@ -90,6 +93,46 @@ describe('computer players', (): void => {
     expect(knows(players[0], Bronze)).equal(true);
     // 60 lost to its seller, and a tenth over, in 5s.
     expect(purse()).eql([430, 70]);
+  });
+
+  it('pay before they can spend the gold on anything else', async (): Promise<void> => {
+    const { game, players, purse } = setUp([500, 0], [[], [Bronze]]),
+      looking = lookForDeals(game, players[0]);
+
+    // At once, with nothing awaited.
+    expect(purse()).eql([430, 70]);
+    await looking;
+  });
+
+  it('don’t ask only for what nobody would sell', async (): Promise<void> => {
+    const { game, players, knows } = setUp([500, 0], [[], [Bronze]]);
+
+    // Three things dearer than the advance, each worth more to whoever has it.
+    class DearTerm extends Term {
+      isSameAs(other: Term): boolean {
+        return other === this;
+      }
+    }
+
+    game.classes.register(DearTerm as any);
+    game.rules.register(
+      new TermInRules(kindIs(DearTerm), new Effect((): boolean => true)),
+      new TermChoices(
+        choosing(DearTerm),
+        new Effect((from: Player, to: Player): Term[] =>
+          [0, 1, 2].map(() => new DearTerm(from, to))
+        )
+      ),
+      new TermValue(
+        termIs(DearTerm),
+        new Effect((term: Term, player: Player): number =>
+          player === term.to() ? 200 : -300
+        )
+      )
+    );
+
+    await lookForDeals(game, players[0]);
+    expect(knows(players[0], Bronze)).equal(true);
   });
 
   it('swap advances when neither has gold', async (): Promise<void> => {
