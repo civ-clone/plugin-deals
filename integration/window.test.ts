@@ -633,6 +633,18 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       [null, { failure: 'gone', id: null }, null]
     );
     expect('it asks by the id it was given', asked.slice(0, 2), ['a', 'b']);
+    expect(
+      'it says whether an order would be heard',
+      await Promise.all(
+        [true, false].map((turn) =>
+          answerPluginRequest('deals:heard', null, {
+            ...context,
+            isOnTurn: () => turn,
+          })
+        )
+      ),
+      [true, false]
+    );
   }
 
   // The Agreements report, and the notice that one is over.
@@ -641,6 +653,8 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
         '@civ-clone/ui-deals/agreements'
       ),
       { endingOf } = await import('@civ-clone/ui-deals/ending'),
+      { agreementsReport } = await import('@civ-clone/ui-deals/page'),
+      { closeOpened } = await import('@civ-clone/ui-platform/lib/opened'),
       { noticeText } = await import('@civ-clone/ui-client/lib/noticeText'),
       gold = (from: 'other' | 'own', amount: number, left: number) => ({
         ...row('GoldEachTurnTerm', from, { amount }),
@@ -678,6 +692,62 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       agreementLines([], () => {}).map(({ kind }) => kind),
       ['text']
     );
+    expect(
+      'where none can be broken off, it says when, and has no way to',
+      agreementLines([agreed], null).map(({ kind }) => kind),
+      ['text', 'heading', 'fact', 'fact']
+    );
+
+    // Pressed, it's only sent where it would be heard, and where it wouldn't the report comes back saying so.
+    for (const heard of [true, false, null]) {
+      const sent: any[] = [],
+        transport = {
+          request: async () => {
+            if (heard === null) {
+              throw new Error('A watcher is not answered.');
+            }
+
+            return heard;
+          },
+          send: (...args: any[]) => sent.push(args),
+        } as any,
+        said = () =>
+          document.body.textContent.split('can only be broken off by').length,
+        before = said(),
+        report = agreementsReport({ agreements: [agreed] }, transport) as any;
+
+      let closed = false;
+
+      report.on('close', () => {
+        closed = true;
+      });
+
+      // A window that's closed may still be in the page: the last is the newest.
+      const press = (label: string) =>
+        (
+          [...document.querySelectorAll('button')]
+            .filter((button) => button.textContent.trim() === label)
+            .at(-1) as any
+        ).click();
+
+      press('Break off this agreement');
+      await settled();
+      expect(
+        'nothing is sent before they are sure',
+        [sent.length, closed],
+        [0, false]
+      );
+      press('OK');
+      await settled();
+      await settled();
+
+      expect(
+        `broken off where it is heard (${heard})`,
+        [sent.length, closed, said() - before],
+        heard === true ? [1, true, 0] : [0, true, 1]
+      );
+      closeOpened();
+    }
 
     expect(
       'what they come to is one figure, and none where it is nothing',

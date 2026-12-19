@@ -9,44 +9,61 @@ import { t } from 'i18next';
 // What we give first, whoever put the deal.
 const sides = ['own', 'other', 'both'] as const;
 
-/** The Agreements report: each one running, with what is given for how much longer, and a way to break it off. */
+/**
+ * The Agreements report: each one running, with what is given for how much longer, and a way to break it off, or where
+ *  there's none just now (`breakOff` is null), when there is.
+ */
 export const agreementLines = (
   agreements: Agreed[],
-  breakOff: (id: string) => void
+  breakOff: ((id: string) => void) | null
 ): ShownLine[] =>
   agreements.length === 0
     ? [{ kind: 'text', text: t('Deals.agreements.none') }]
-    : agreements.flatMap(({ id, rows, with: other }): ShownLine[] => {
-        const nation = civilizationPlural(other);
+    : [
+        ...(breakOff === null
+          ? [
+              {
+                kind: 'text',
+                text: t('Deals.agreements.not-now'),
+              } as ShownLine,
+            ]
+          : []),
+        ...agreements.flatMap(({ id, rows, with: other }): ShownLine[] => {
+          const nation = civilizationPlural(other);
 
-        return [
-          {
-            kind: 'heading',
-            text: plainText('Deals.agreements.with', { nation }),
-          },
-          ...sides
-            .flatMap((side) => rows.filter(({ from }) => from === side))
-            .map(
-              (row): ShownLine => ({
-                kind: 'fact',
-                label: plainText(`Deals.agreements.${row.from}`, { nation }),
-                value: plainText('Deals.agreements.row', {
-                  what: rowWords(row),
-                  count: row.left,
-                }),
-              })
-            ),
-          {
-            kind: 'command',
-            label: t('Deals.agreements.break-off'),
-            run: () => breakOff(id),
-            confirm: {
-              title: t('Deals.agreements.break-off'),
-              body: plainText('Deals.agreements.sure', { nation }),
+          return [
+            {
+              kind: 'heading',
+              text: plainText('Deals.agreements.with', { nation }),
             },
-          },
-        ];
-      });
+            ...sides
+              .flatMap((side) => rows.filter(({ from }) => from === side))
+              .map(
+                (row): ShownLine => ({
+                  kind: 'fact',
+                  label: plainText(`Deals.agreements.${row.from}`, { nation }),
+                  value: plainText('Deals.agreements.row', {
+                    what: rowWords(row),
+                    count: row.left,
+                  }),
+                })
+              ),
+            ...(breakOff === null
+              ? []
+              : [
+                  {
+                    kind: 'command',
+                    label: t('Deals.agreements.break-off'),
+                    run: () => breakOff(id),
+                    confirm: {
+                      title: t('Deals.agreements.break-off'),
+                      body: plainText('Deals.agreements.sure', { nation }),
+                    },
+                  } as ShownLine,
+                ]),
+          ];
+        }),
+      ];
 
 /** What `agreements` come to in gold each turn, for what the treasury gains: nothing with none of it in them. */
 export const agreementsGold = (

@@ -63,6 +63,8 @@ contribute('@civ-clone/ui-deals', {
     ],
   ],
   requests: {
+    // Whether an order of theirs would be heard now. A watcher isn't answered at all.
+    'deals:heard': (_, { isOnTurn }) => isOnTurn(),
     'deals:table': (asked, { player, asking }) =>
       tableOf(defaultGame, player, choicesOf(asking, asked?.choiceId)) as any,
     'deals:put': (asked, { player, asking }) =>

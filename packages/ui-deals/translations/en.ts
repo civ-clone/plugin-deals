@@ -58,6 +58,8 @@ i18next.addResources('en', 'default', {
   'Deals.agreements.break-off': 'Break off this agreement',
   'Deals.agreements.sure':
     'Everything in our agreement with the {{nation}} ends at once, on both sides. Other leaders will hear that we broke our word, and will count on our promises less. Break it off?',
+  'Deals.agreements.not-now':
+    'An agreement can only be broken off by the player it’s with, on their own turn.',
   'Deals.agreements.gave-own': 'We gave {{what}}.',
   'Deals.agreements.gave-other': 'They gave {{what}}.',
   'Deals.agreements.gave-both': 'We each gave {{what}}.',
@@ -122,7 +124,7 @@ i18next.addResources('en', 'notification', {
   'Deals.ended.title_broken-off-by-us': 'We broke an agreement',
   'Deals.ended.body': `Our agreement with ${them} is over. ${given}`,
   'Deals.ended.body_done': `Our agreement with ${them} has run its course. ${given}`,
-  'Deals.ended.body_defeated': `Our agreement with ${them} ended as they were defeated. ${given}`,
+  'Deals.ended.body_defeated': `Our agreement with ${them} ended, as one of us is out of the game. ${given}`,
   'Deals.ended.body_uncovered': `Our agreement with ${them} is over, as what was lent is no longer there to lend. ${given}`,
   'Deals.ended.body_war': `Our agreement with ${them} ended as we went to war. ${given}`,
   'Deals.ended.body_war-by-us': `Our agreement with ${them} ended as we went to war with them, and we are held to have broken it. ${given}`,

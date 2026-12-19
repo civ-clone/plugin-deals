@@ -3,6 +3,10 @@ import { GameScope } from '@civ-clone/ui-platform/lib/registry';
 import type { Agreed } from '@civ-clone/deals/agreed';
 import type { Row } from '@civ-clone/deals/rows';
 import TableWindow, { Kept } from './TableWindow';
+import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
+import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
+import type Transport from '@civ-clone/ui-client/Transport';
+import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
 import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
 import { agreementLines, agreementsGold, noticeFormat } from './agreements';
 import { dealWords } from './words';
@@ -18,6 +22,43 @@ const nameOf = (interaction?: { _: string }): string | null =>
 // As the worker part sends them with the player.
 const agreementsOf = (player: unknown): Agreed[] =>
   (player as { agreements?: Agreed[] }).agreements ?? [];
+
+/** The Agreements report. An order from the page is only heard on the player's own turn, and from nobody watching them. */
+export const agreementsReport = (
+  player: unknown,
+  transport: Transport,
+  canBreakOff = true
+): Opened => {
+  const opened = reports.current().lines({
+    id: 'agreementsReport',
+    title: t('Deals.agreements.title'),
+    lines: agreementLines(
+      agreementsOf(player),
+      canBreakOff
+        ? async (agreement) => {
+            const isHeard = await transport
+              .request(new PluginRequest<boolean>('deals:heard', null))
+              .catch(() => false);
+
+            // What it says has changed, so it makes way for the notice that it's done, or says why it isn't.
+            opened.close();
+
+            if (isHeard) {
+              transport.send('action', {
+                name: 'BreakOffAgreement',
+                agreement,
+              } as never);
+            } else {
+              closesWithGame(agreementsReport(player, transport, false));
+            }
+          }
+        : null
+    ),
+    transport,
+  });
+
+  return opened;
+};
 
 /** The table in the talks: its window, and what a deal put on it says. */
 export default (scope: GameScope): void => {
@@ -59,25 +100,8 @@ export default (scope: GameScope): void => {
   registerReport(scope, 'agreementsReport', {
     label: 'Deals.agreements.title',
     group: 'reports',
-    open: ({ player, transport }) => {
-      const opened = reports.current().lines({
-        id: 'agreementsReport',
-        title: t('Deals.agreements.title'),
-        lines: agreementLines(
-          agreementsOf(player),
-          // What it says has changed, so it makes way for the notice that it's done.
-          (agreement) => {
-            transport.send('action', {
-              name: 'BreakOffAgreement',
-              agreement,
-            } as never);
-            opened.close();
-          }
-        ),
-        transport,
-      });
-
-      return opened;
-    },
+    open: ({ player, transport }) => agreementsReport(player, transport),
   });
+  // Given from the report, so it's nothing for the panels to list.
+  scope.register(playerActions, 'BreakOffAgreement', { panel: 'elsewhere' });
 };
