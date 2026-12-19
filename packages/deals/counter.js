@@ -3,18 +3,32 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.counterTo = void 0;
+exports.counterTo = exports.wantedBy = void 0;
 const judge_1 = require("./judge");
 const worth_1 = require("./worth");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
+const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const amounts_1 = require("./amounts");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const terms_1 = require("@civ-clone/core-deal/terms");
 /** What a price is rounded up to, where whoever pays it has that much. */
 const ROUNDED_TO = 5;
+/** How many things may be asked for at once to make up for what gold can't. */
+const PUT_TOGETHER = 4;
+/** Asked for more things than this, they don't look at going without each in turn until the dearest are off it. */
+const LOOKED_AT = 8;
+/** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
+const wantedBy = (refusals) => refusals.flatMap(({ wants }) => wants === undefined
+    ? []
+    : wants.isTreaty()
+        ? [wants, new wants.constructor(wants.to(), wants.from())]
+        : [wants]);
+exports.wantedBy = wantedBy;
+const half = (amount) => Math.floor(amount / 2);
 const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
 /** `terms` with no gold but the difference, where both pay some. */
 const netted = (terms, player, other) => {
@@ -38,21 +52,41 @@ const netted = (terms, player, other) => {
  *
  * It is always something the other player might say yes to: it gives them something, and it can be made as it stands.
  *  `least` is as for `judge`, and then it may give them nothing: what it stands in for didn't either.
+ *
+ * `further` is for one that a person is waiting on: where none of that is enough it puts several things together, and then
+ *  gives less of what they asked for. Computer players looking for deals with each other don't go so far.
  */
-const counterTo = (game, deal, player, least = 0) => {
+const counterTo = (game, deal, player, least = 0, further = false, 
+// What they have already said they want on it.
+before = []) => {
+    var _a, _b, _c;
     const other = (0, worth_1.otherOn)(deal, player), first = (0, judge_1.judge)(game, deal, player, least);
     if (first.answer === 'agreed') {
         return null;
     }
-    const refusals = first.answer === 'refused' ? first.refusals : [], wanted = refusals.flatMap(({ wants }) => wants === undefined ? [] : [wants]), unwanted = refusals
-        .filter(({ wants }) => wants === undefined)
-        .map(({ term }) => term);
-    if (unwanted.includes(null)) {
+    const refusals = first.answer === 'refused' ? first.refusals : [], wanted = (0, exports.wantedBy)(refusals), unwanted = refusals
+        .filter(({ atMost, wants }) => wants === undefined && atMost === undefined)
+        .map(({ term }) => term), lowered = new Map(refusals.flatMap(({ atMost, term }) => atMost === undefined || term === null ? [] : [[term, atMost]])), 
+    // No more is put into research by one than by the other, where it was that much only to match them.
+    together = [...lowered.values()].find((term) => term instanceof JointResearchTerm_1.default), matched = (term) => {
+        var _a;
+        return (_a = lowered.get(term)) !== null && _a !== void 0 ? _a : (together !== undefined &&
+            term instanceof JointResearchTerm_1.default &&
+            term.amount() > together.amount()
+            ? new JointResearchTerm_1.default(term.from(), term.to(), together.amount())
+            : term);
+    };
+    if (unwanted.includes(null) ||
+        // What they want on it is something they won't agree to either, so there's nothing that would do.
+        unwanted.some((one) => before.some((term) => term === one ||
+            (one.isTreaty() && term.constructor === one.constructor)))) {
         return null;
     }
-    const terms = [...deal.terms(), ...wanted].filter((term) => !unwanted.some((one) => one === term ||
+    const terms = [...deal.terms(), ...wanted]
+        .filter((term) => !unwanted.some((one) => one === term ||
         // A treaty is on both lists, so both come off.
-        (one.isTreaty() && term.constructor === one.constructor))), 
+        (one.isTreaty() && term.constructor === one.constructor)))
+        .map(matched), 
     // Nobody is asked for something for nothing, unless `player` had asked for it already.
     isFair = (made) => least > 0 || made.some((term) => term.from() === player), 
     // Put by `player`, so what they give comes first.
@@ -76,9 +110,12 @@ const counterTo = (game, deal, player, least = 0) => {
         }
     }
     const made = (0, judge_1.judge)(game, make(...terms), player, least);
-    // There was more they won't agree to, each of which comes off in turn.
-    if (made.answer === 'refused' && terms.length < deal.terms().length) {
-        return (0, exports.counterTo)(game, make(...terms), player, least);
+    // There was more they won't agree to, each of which comes off, or down, in turn, or more that they want for it.
+    if (made.answer === 'refused' && refusals.length > 0) {
+        return (0, exports.counterTo)(game, make(...terms), player, least, further, [
+            ...before,
+            ...wanted,
+        ]);
     }
     if (made.answer !== 'short') {
         return null;
@@ -175,7 +212,91 @@ const counterTo = (game, deal, player, least = 0) => {
             return offered;
         }
     }
-    return null;
+    if (!further) {
+        return null;
+    }
+    const given = terms.filter((term) => term.from() === player && !term.isTreaty()), [each] = [new GoldEachTurnTerm_1.default(other, player, 1)].map((term) => (0, worth_1.termWorth)(game, term, player));
+    // What is given each turn can be paid for each turn, though they hadn't thought of it.
+    if (given.every((term) => term.runs()) &&
+        !terms.some((term) => term instanceof GoldEachTurnTerm_1.default && term.from() === other) &&
+        (0, worth_1.trustIn)(game, player, other) > 0 &&
+        each > 0) {
+        const amount = Math.ceil(by / each), paid = amount <= Math.floor(most(GoldEachTurnTerm_1.default) / 2)
+            ? offer([...terms, new GoldEachTurnTerm_1.default(other, player, amount)])
+            : null;
+        if (paid !== null) {
+            return paid;
+        }
+    }
+    // All their gold alone isn't enough, nor any one advance: several things, with gold for what is left.
+    const added = [];
+    let short = by;
+    while (added.length < PUT_TOGETHER) {
+        const left = [AdvanceTerm_1.default, MapsTerm_1.default]
+            .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
+            .filter((choice) => ![...terms, ...added].some((term) => term.isSameAs(choice)))
+            .map((term) => [
+            term,
+            (0, worth_1.termWorth)(game, term, player, make(...terms, ...added, term)),
+        ])
+            .filter(([, worth]) => worth > 0)
+            .sort(([, a], [, b]) => a - b), next = (_a = left.find(([, worth]) => worth >= short)) !== null && _a !== void 0 ? _a : left[left.length - 1];
+        if (next === undefined) {
+            break;
+        }
+        added.push(next[0]);
+        const now = [...terms, ...added], answer = (0, judge_1.judge)(game, make(...now), player, least);
+        if (answer.answer === 'agreed') {
+            const enough = offer(now);
+            if (enough !== null) {
+                return enough;
+            }
+        }
+        if (answer.answer !== 'short') {
+            break;
+        }
+        short = answer.by;
+        const put = goldFrom(other), exact = Math.ceil(((_b = put === null || put === void 0 ? void 0 : put.amount()) !== null && _b !== void 0 ? _b : 0) + short), limit = most(GoldTerm_1.default), topped = exact <= limit
+            ? offer([
+                ...now.filter((term) => term !== put),
+                new GoldTerm_1.default(other, player, Math.min(roundedUp(exact), limit)),
+            ])
+            : null;
+        if (topped !== null) {
+            return topped;
+        }
+    }
+    // Nothing they have is enough for all of it, so as much of it as can be: without one thing, then without more.
+    if (given.length < 2) {
+        const [term] = given, amount = term === undefined || term instanceof GoldTerm_1.default ? null : (0, amounts_1.amountOf)(term);
+        for (let some = half(amount !== null && amount !== void 0 ? amount : 0); some > 0; some = half(some)) {
+            const less = make(...without(term), (0, amounts_1.withAmount)(term, some)), found = (0, judge_1.judge)(game, less, player, least).answer === 'agreed'
+                ? offer(less.terms())
+                : (0, exports.counterTo)(game, less, player, least);
+            if (found !== null) {
+                return found;
+            }
+        }
+        return null;
+    }
+    const dearest = given
+        .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
+        .sort(([, a], [, b]) => b - a)
+        .map(([term]) => term), cheapest = dearest[dearest.length - 1], lookAt = (less, more = false) => (0, judge_1.judge)(game, less, player, least).answer === 'agreed'
+        ? offer(less.terms())
+        : (0, exports.counterTo)(game, less, player, least, more);
+    // Looking at each of so many would take too long.
+    if (dearest.length > LOOKED_AT) {
+        const kept = Math.max(LOOKED_AT, half(dearest.length));
+        return lookAt(make(...without(...dearest.slice(0, dearest.length - kept))), true);
+    }
+    for (const term of dearest) {
+        const found = lookAt(make(...without(term)));
+        if (found !== null) {
+            return found;
+        }
+    }
+    return ((_c = lookAt(make(...without(cheapest)), true)) !== null && _c !== void 0 ? _c : lookAt(make(...without(...dearest.filter((term) => term !== cheapest))), true));
 };
 exports.counterTo = counterTo;
 exports.default = exports.counterTo;

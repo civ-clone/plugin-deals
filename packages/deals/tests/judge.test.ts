@@ -14,6 +14,7 @@ import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
@@ -918,6 +919,104 @@ describe('counterTo', (): void => {
         new AdvanceTerm(computer, person, Writing)
       )
     ).eql(['computer: Writing', 'person: 200']);
+  });
+});
+
+describe('counterTo, for a person who is waiting on it', (): void => {
+  const asked = (
+    gold: number,
+    known: (typeof Advance)[],
+    ...wanted: (typeof Advance)[]
+  ) => {
+    const { game, person, computer } = setUp([gold, 500], [known, wanted]),
+      deal = new Deal(
+        person,
+        computer,
+        ...wanted.map(
+          (AdvanceType) => new AdvanceTerm(computer, person, AdvanceType)
+        )
+      ),
+      further = counterTo(game, deal, computer, 0, true);
+
+    if (further !== null) {
+      expect(judge(game, further, computer).answer).equal('agreed');
+      expect(checkDeal(further, game.rules)).equal(null);
+    }
+
+    return [say(counterTo(game, deal, computer)), say(further)];
+  };
+
+  it('puts several things together where no one of them is enough', (): void => {
+    const [plain, further] = asked(
+      60,
+      [Pottery, Masonry],
+      Writing,
+      Bronze,
+      Alphabet
+    );
+
+    expect(plain).equal(null);
+    expect(further!.slice(0, 3)).eql([
+      'computer: Writing',
+      'computer: Bronze',
+      'computer: Alphabet',
+    ]);
+    expect(further!.slice(3)).include.members([
+      'person: Pottery',
+      'person: Masonry',
+    ]);
+  });
+
+  it('gives less of what was asked for where nothing is enough for it all', (): void => {
+    const [plain, further] = asked(70, [], Writing, Bronze);
+
+    expect(plain).equal(null);
+    expect(further).length(2);
+    expect(further).include('person: 70');
+  });
+
+  it('gives less of one thing that there is an amount of', (): void => {
+    const { game, person, computer } = setUp([100, 5000]),
+      further = counterTo(
+        game,
+        new Deal(person, computer, new GoldEachTurnTerm(computer, person, 8)),
+        computer,
+        0,
+        true
+      );
+
+    expect(say(further)).eql(['computer: 2 each turn', 'person: 70']);
+    expect(judge(game, further!, computer).answer).equal('agreed');
+  });
+
+  it('has nothing to say to someone with nothing', (): void => {
+    expect(asked(0, [], Writing, Bronze)).eql([null, null]);
+  });
+
+  it('puts as much into research as it could see through, and tells only an embassy so', (): void => {
+    const { game, person, computer } = setUp([500, 80]),
+      counter = () =>
+        say(
+          counterTo(
+            game,
+            new Deal(
+              person,
+              computer,
+              new JointResearchTerm(person, computer, 3),
+              new JointResearchTerm(computer, person, 3)
+            ),
+            computer
+          )
+        );
+
+    game.advances.register(Pottery, Bronze);
+    expect(counter()).equal(null);
+
+    game.rules.register(new HasEmbassy(new Effect((): boolean => true)));
+    expect(counter()).eql([
+      'computer: 2 for research',
+      'person: 2 for research',
+    ]);
   });
 });
 

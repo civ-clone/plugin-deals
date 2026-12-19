@@ -1,8 +1,11 @@
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
+import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import Player from '@civ-clone/core-player/Player';
 import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import TableDeal from './TableDeal';
+import Term from '@civ-clone/core-deal/Term';
 /** What the computer player says once a deal has taken the place of what it raised, before it goes on. */
 export declare const AGREED = 'deals.agreed';
 /** What a rule set says about the table in its meetings between a computer player and a person. */
@@ -33,9 +36,60 @@ export interface TableTalks {
   ): Promise<void> | void;
   /** What the computer player says then, `AGREED` if not given: its rule set's steps must have something after it. */
   agreed?(raised: ProposeDeal): string;
-  /** Judges something with this meeting's circumstances in force, for the rules that need them. */
-  during<T>(negotiation: Negotiation, run: () => T): T;
+  /**
+   * What the rule set's own talks would say to `proposal`, one from its menu that comes to the same as a deal the person
+   *  asks about: `agreed` where that is all there is to it, `asks` where they'd first want something the person could
+   *  give, `refused`, or `null` where the table judges it as it would any other.
+   */
+  wouldSay?(
+    negotiation: Negotiation,
+    proposal: ProposeDeal
+  ): 'agreed' | 'asks' | 'refused' | null;
+  /**
+   * Judges something with this meeting's circumstances in force, for the rules that need them. Where it's only `asked`
+   *  about, they are what they would be if it were put now.
+   */
+  during<T>(negotiation: Negotiation, run: () => T, asked?: boolean): T;
 }
+/**
+ * What a computer player makes of a deal it is only asked about:
+ *
+ * - `agreed`: it would take it;
+ * - `instead`: it would take `deal`;
+ * - `asks`: it would want something for it that it only names once it's put;
+ * - `short`: it would want more for it than the person has to give;
+ * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
+ */
+export type Would =
+  | {
+      would: 'agreed';
+    }
+  | {
+      would: 'asks';
+    }
+  | {
+      would: 'instead';
+      deal: Deal;
+    }
+  | {
+      would: 'never';
+      terms: Term[];
+    }
+  | {
+      would: 'short';
+    };
+/**
+ * What the computer player in `negotiation` would say to `deal`, if the person put it on `blank`, or `null` where there is
+ *  nobody to say. Nothing is said in the talks, so it costs no patience. `same` is the step of the rule set's own that
+ *  putting it would take instead, if there is one (`sameIn`).
+ */
+export declare const wouldTake: (
+  game: Game,
+  negotiation: Negotiation,
+  deal: Deal,
+  blank: TableDeal,
+  same?: IAction | null
+) => Would | null;
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
  *  but the table's own deals can come after it.

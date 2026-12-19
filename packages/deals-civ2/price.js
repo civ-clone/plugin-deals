@@ -11,6 +11,7 @@ const AllianceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-allian
 const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Proposals/DemandTribute"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
+const TableDeal_1 = __importDefault(require("@civ-clone/deals/TableDeal"));
 const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
 const WarTerm_1 = __importDefault(require("@civ-clone/base-deal-term-war/WarTerm"));
 const proposals_1 = require("@civ-clone/civ2-diplomacy/lib/proposals");
@@ -42,10 +43,13 @@ const priced = (game, talks) => {
             against: (_a = war === null || war === void 0 ? void 0 : war.against()) !== null && _a !== void 0 ? _a : null,
         };
     }, ask = (negotiation, meeting, about, make) => {
-        var _a;
-        const said = negotiation.interactions().length;
-        if (((_a = asked.get(negotiation)) === null || _a === void 0 ? void 0 : _a.said) !== said) {
-            asked.set(negotiation, { said, prices: new Map() });
+        const said = negotiation.interactions().length, spent = meeting.patienceBefore, kept = asked.get(negotiation), last = negotiation.lastInteraction();
+        // What it said when it was asked what would do holds for the deal put next, or it could go back on its word.
+        if (((kept === null || kept === void 0 ? void 0 : kept.said) !== said || kept.spent !== spent) &&
+            !((kept === null || kept === void 0 ? void 0 : kept.said) === said - 1 &&
+                last instanceof TableDeal_1.default &&
+                last.by() === meeting.sides.person)) {
+            asked.set(negotiation, { said, spent, prices: new Map() });
         }
         const { prices } = asked.get(negotiation);
         if (!prices.has(about)) {

@@ -98,6 +98,12 @@
     outline-offset: 2px;
   }
 
+  // New, or not as much as it was, for what the other player said would do.
+  .deals-changed {
+    border-inline-start: 3px solid currentcolor;
+    padding-inline-start: 0.4rem;
+  }
+
   .deals-add,
   .deals-choices {
     display: flex;
@@ -121,7 +127,8 @@
     gap: 0.5rem;
   }
 
-  .deals-failure {
+  .deals-failure,
+  .deals-told {
     flex-basis: 100%;
     font-weight: var(--type-strong-weight);
   }

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
+exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
@@ -21,6 +21,7 @@ const Unit_1 = __importDefault(require("@civ-clone/core-unit/Unit"));
 const reply_1 = require("./reply");
 const terms_1 = require("@civ-clone/core-deal/terms");
 const kinds_1 = require("./kinds");
+const table_1 = require("./table");
 // The most gold that can be put, so that no sum of it goes wrong.
 const MOST = 1e6;
 const nameOf = (value) => typeof value === 'function'
@@ -256,4 +257,55 @@ const putOn = (game, player, choices, put) => {
         : { answer: answer.id };
 };
 exports.putOn = putOn;
+/**
+ * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
+ *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
+ *  agreed to.
+ */
+const askedOn = (game, player, choices, put) => {
+    var _a, _b, _c;
+    const open = openIn(choices, player);
+    if (open === null || !Array.isArray(put)) {
+        return { failure: 'gone', id: null };
+    }
+    const { blank, negotiation, other, steps } = open, offers = (0, exports.offersOf)(game, player, other, {
+        putAs: () => blank,
+        standing: (_b = (_a = standingIn(steps)) === null || _a === void 0 ? void 0 : _a.deal()) !== null && _b !== void 0 ? _b : null,
+    }), terms = (0, exports.termsPut)(offers, put);
+    if ('failure' in terms) {
+        return terms;
+    }
+    const deal = new Deal_1.default(player, other, ...terms), failure = (0, reply_1.ownFailure)(deal, blank, game.rules);
+    if (failure !== null) {
+        return {
+            failure: failure.reason,
+            id: failure.term === null ? null : (0, exports.rowOf)(failure.term, player).id,
+        };
+    }
+    // As putting it would go: to the rule set's own talks, where it comes to the same as something on their menu.
+    const askAbout = (asked) => (0, table_1.wouldTake)(game, negotiation, asked, blank, (0, reply_1.sameIn)(asked, steps)), would = askAbout(deal);
+    if (would === null) {
+        return { failure: 'gone', id: null };
+    }
+    if (would.would === 'never') {
+        return {
+            would: 'never',
+            ids: would.terms
+                .map((term) => (0, exports.rowOf)(term, player).id)
+                .filter((id) => offers.has(id)),
+        };
+    }
+    if (would.would !== 'instead') {
+        return would;
+    }
+    const instead = (0, exports.putOf)(would.deal, player, offers), made = (0, exports.termsPut)(offers, instead);
+    // Something it wants isn't the player's to put, or it wouldn't do put by them.
+    if ('failure' in made ||
+        made.length !== would.deal.terms().length ||
+        ((_c = askAbout(new Deal_1.default(player, other, ...made))) === null || _c === void 0 ? void 0 : _c.would) !== 'agreed') {
+        return { would: 'never', ids: [] };
+    }
+    return { would: 'instead', put: instead };
+};
+exports.askedOn = askedOn;
 //# sourceMappingURL=rows.js.map

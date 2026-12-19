@@ -108,6 +108,15 @@ const sayAs = (
 /** `rows`, whoever gives them, one after another: "5 gold each turn and the loan of Iron (2)". */
 export const listWords = (rows: Row[]): string => list(rows);
 
+/** `rows` as the other player says them: what they give is "our city", and what they'd be given is "your city". */
+export const theirWords = (rows: Row[]): string =>
+  list(
+    rows.map((row) => ({
+      ...row,
+      from: ({ own: 'other', other: 'own', both: 'both' } as const)[row.from],
+    }))
+  );
+
 /** What whoever put `rows` says of them: what they give, what they ask for, and what both agree to. */
 export const dealWords = (rows: Row[]): string => sayAs('say', rows, 'own');
 

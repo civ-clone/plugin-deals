@@ -22,41 +22,16 @@ export const blankIn = (steps: IAction[]): TableDeal | null =>
   ) ?? null;
 
 /**
- * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
- *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
- *  proposal from its menu. Any other goes on the blank one.
- *
- * Only what is wrong on the person's own side is said. What the other player can't give, or hasn't got, is put to them
- *  like any other deal, and they refuse it as they would one they didn't like: an answer here would tell the person
- *  what they have. The person is told which of their own advances the other already knows, as the choices themselves do.
- *
- * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
+ * Why a person couldn't put `deal` on `blank`, or `null` if they could. Only what is wrong on their own side is said. What
+ *  the other player can't give, or hasn't got, is put to them like any other deal, and they refuse it as they would one
+ *  they didn't like: an answer here would tell the person what they have. The person is told which of their own advances
+ *  the other already knows, as the choices themselves do.
  */
-export const replyWith = (
+export const ownFailure = (
   deal: Deal,
-  steps: IAction[],
+  blank: TableDeal,
   ruleRegistry: RuleRegistry
-): IAction | DealFailure => {
-  const same = steps.find((step) => {
-    const other = dealOf(step);
-
-    return (
-      other !== null &&
-      (step as ProposeDeal).manner?.() !== 'demand' &&
-      sameDeal(deal, other)
-    );
-  });
-
-  if (same !== undefined) {
-    return same;
-  }
-
-  const blank = blankIn(steps);
-
-  if (blank === null) {
-    throw new TypeError('There is no deal to put at this point.');
-  }
-
+): DealFailure | null => {
   const failure = checkDeal(deal, ruleRegistry, blank),
     isOwn = ({ reason, term }: DealFailure): boolean =>
       term?.from() === deal.by() || ['repeated', 'treaty'].includes(reason),
@@ -78,8 +53,49 @@ export const replyWith = (
             blank
           );
 
-  if (own !== null && (own.term === null || isOwn(own))) {
-    return own;
+  return own !== null && (own.term === null || isOwn(own)) ? own : null;
+};
+
+/** The step out of `steps` that the rule set itself offers and that comes to the same as `deal`, or `null`. */
+export const sameIn = (deal: Deal, steps: IAction[]): IAction | null =>
+  steps.find((step) => {
+    const other = dealOf(step);
+
+    return (
+      other !== null &&
+      (step as ProposeDeal).manner?.() !== 'demand' &&
+      sameDeal(deal, other)
+    );
+  }) ?? null;
+
+/**
+ * The step a person takes by putting `deal`, out of those they are offered, or why they can't. One that comes to the
+ *  same as a step the rule set offers is that step, so its own talks answer it: agreeing to what the other put, or a
+ *  proposal from its menu. Any other goes on the blank one.
+ *
+ * Asking for something is never the rule set's demand for it, which is a threat: that is only made by its own step.
+ */
+export const replyWith = (
+  deal: Deal,
+  steps: IAction[],
+  ruleRegistry: RuleRegistry
+): IAction | DealFailure => {
+  const same = sameIn(deal, steps);
+
+  if (same !== null) {
+    return same;
+  }
+
+  const blank = blankIn(steps);
+
+  if (blank === null) {
+    throw new TypeError('There is no deal to put at this point.');
+  }
+
+  const failure = ownFailure(deal, blank, ruleRegistry);
+
+  if (failure !== null) {
+    return failure;
   }
 
   // With nothing given for it, it's a request.

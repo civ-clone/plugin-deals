@@ -3,7 +3,12 @@ import {
   negotiationLine,
   playerName,
 } from '@civ-clone/ui-client/lib/interactionLabels';
-import type { Put, PutFailure, TableData } from '@civ-clone/deals/rows';
+import type {
+  Put,
+  PutFailure,
+  TableData,
+  WouldReply,
+} from '@civ-clone/deals/rows';
 import type { Interactions } from '@civ-clone/ui-protocol/types';
 import type { OfferDealContext } from '@civ-clone/ui-client/lib/offerDeals';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
@@ -33,6 +38,12 @@ export type TableSession = {
     put: Put[],
     standing: boolean
   ) => Promise<PutFailure | { answer: string }>;
+  /** What the other player says would make a deal work, where they are there to be asked. */
+  would?: {
+    ask: (put: Put[]) => Promise<PutFailure | WouldReply>;
+    /** Who says it. */
+    speaker: string;
+  };
   /** Every answer there is beside the deal, by its id. */
   answers: { id: string; label: string }[];
   /** The answer that agrees to theirs, where it has to be asked first whether it still can be. */
@@ -81,6 +92,16 @@ export const talksSession = ({
           put,
         })
       ),
+    would: {
+      ask: (put) =>
+        transport.request(
+          new PluginRequest<PutFailure | WouldReply>('deals:would', {
+            choiceId: choice.id,
+            put,
+          })
+        ),
+      speaker: leader,
+    },
     answers: choices
       .filter(({ id }) => id !== choice.id)
       .map(({ id, value }) => ({

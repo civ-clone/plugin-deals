@@ -13,8 +13,8 @@ export {
   agreedFor,
   breakOffById,
 } from './agreed';
-export { AGREED, TableTalks, registerTable } from './table';
-export { blankIn, replyWith } from './reply';
+export { AGREED, TableTalks, Would, registerTable, wouldTake } from './table';
+export { blankIn, ownFailure, replyWith } from './reply';
 export { sameDeal } from './same';
 export { dealBetween, lookForDeals } from './trade';
 export { kindsIn } from './kinds';

@@ -32,6 +32,21 @@ i18next.addResources('en', 'default', {
   'Deals.others': 'Something else…',
   'Deals.put': 'Propose this deal',
   'Deals.accept': 'Accept this deal',
+  'Deals.would': 'What would make this work?',
+  // What the leader says to that.
+  'Deals.would.agreed': 'We would agree to this as it is.',
+  'Deals.would.asks':
+    'We might, for something in return. Propose it, and we will say what.',
+  'Deals.would.instead': 'We would agree to what is on the table now.',
+  'Deals.would.instead-without':
+    'We would agree to what is on the table now, without {{names}}.',
+  'Deals.would.never': 'Nothing you could add would make us agree to this.',
+  'Deals.would.never-to':
+    'We would not agree to {{names}}, whatever you gave us.',
+  'Deals.would.never-take':
+    'We would not accept {{names}}, whatever came with it.',
+  'Deals.would.short':
+    'You have nothing more to offer that would make this worth our while.',
 
   // With another person, who answers on their own turn.
   'Deals.offer.title': 'A deal with the {{nation}}',

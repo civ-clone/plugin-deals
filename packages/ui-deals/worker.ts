@@ -5,7 +5,7 @@ import {
   agreedFor,
   breakOffById,
 } from '@civ-clone/deals/agreed';
-import { Choice, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import { Choice, askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import {
   dealPut,
   failureOf,
@@ -95,6 +95,14 @@ contribute('@civ-clone/ui-deals', {
     'deals:heard': (_, { isOnTurn }) => isOnTurn(),
     'deals:table': (asked, { player, asking }) =>
       tableOf(defaultGame, player, choicesOf(asking, asked?.choiceId)) as any,
+    // What would make a deal work, which says nothing in the talks.
+    'deals:would': (asked, { player, asking }) =>
+      askedOn(
+        defaultGame,
+        player,
+        choicesOf(asking, asked?.choiceId),
+        asked?.put
+      ) as any,
     'deals:put': (asked, { player, asking }) =>
       putOn(
         defaultGame,

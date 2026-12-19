@@ -14,7 +14,11 @@ import {
 import {
   DemandTribute,
   Gift,
+  JoinWar,
   OfferCeasefire,
+  OfferPeace,
+  ProposeAlliance,
+  ShareMaps,
 } from '@civ-clone/library-diplomacy/Proposals';
 import {
   Meeting,
@@ -65,6 +69,8 @@ import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
 import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
+import { checkDeal } from '@civ-clone/core-deal/settle';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
@@ -131,15 +137,35 @@ export const register = (game: Game): void => {
   // The meeting a deal is being judged in. A treaty or a war is only worth something in one.
   let held: Negotiation | null = null;
 
-  const during = <T>(negotiation: Negotiation, run: () => T): T => {
-      const before = held;
+  const during = <T>(
+      negotiation: Negotiation,
+      run: () => T,
+      asked: boolean = false
+    ): T => {
+      const before = held,
+        meeting = meetingOf(negotiation),
+        patienceBefore = meeting?.patienceBefore;
 
-      held = negotiation;
-
+      // The talks answer a proposal by the patience spent before it was made, which they note as it is: one only asked
+      //  about hasn't been.
       try {
+        held = negotiation;
+
+        if (asked && meeting !== null) {
+          meeting.patienceBefore = patience(
+            dependencies,
+            meeting.sides.computer,
+            meeting.sides.person
+          ).spent();
+        }
+
         return run();
       } finally {
         held = before;
+
+        if (asked && meeting !== null) {
+          meeting.patienceBefore = patienceBefore!;
+        }
       }
     },
     heldWith = (player: Player): Meeting | null => {
@@ -354,21 +380,28 @@ export const register = (game: Game): void => {
       ),
       new Effect((deal: Deal, player: Player): Refusal | null => {
         const { declareWar, hostile, sides } = heldWith(player)!,
-          gives = deal.terms(player).filter((term) => !term.isTreaty());
+          gives = deal.terms(player).some((term) => !term.isTreaty());
 
-        return gives.length > 0 &&
-          (declareWar ||
-            hostile ||
-            hasFlag(
-              dependencies,
-              player,
-              sides.person,
-              HOSTILE_INTENT | BROKEN
-            ) ||
-            // Nothing goes to someone it is fighting, unless the fighting stops with it.
-            (atWar(dependencies, player, sides.person) &&
-              !deal.terms().some((term) => term.isTreaty())))
-          ? { reason: 'hostile', term: null }
+        if (!gives) {
+          return null;
+        }
+
+        if (
+          declareWar ||
+          hostile ||
+          hasFlag(dependencies, player, sides.person, HOSTILE_INTENT | BROKEN)
+        ) {
+          return { reason: 'hostile', term: null };
+        }
+
+        // Nothing goes to someone it is fighting, unless the fighting stops with it.
+        return atWar(dependencies, player, sides.person) &&
+          !deal.terms().some((term) => term.isTreaty())
+          ? {
+              reason: 'hostile',
+              term: null,
+              wants: new PeaceTerm(player, sides.person),
+            }
           : null;
       })
     ),
@@ -625,6 +658,44 @@ export const register = (game: Game): void => {
                     (term instanceof CeasefireTerm && one instanceof PeaceTerm)
                 )
           ),
+      wouldSay: (negotiation, proposal) => {
+        if (
+          ![OfferPeace, ProposeAlliance, ShareMaps, Gift, JoinWar].some(
+            (kind) => proposal instanceof kind
+          )
+        ) {
+          return null;
+        }
+
+        const answer = talks.answerTo(
+          negotiation,
+          meetingOf(negotiation)!,
+          proposal
+        );
+
+        if (!answer.accept) {
+          return 'refused';
+        }
+
+        // What it would call it off without. It may ask for something else too, which they can refuse.
+        const wanted = answer.asks
+            .map((ask, index) =>
+              answer.off(index) === null ? null : (ask() as ProposeDeal | null)
+            )
+            .filter((ask): ask is ProposeDeal => ask !== null),
+          [prices, others] = [true, false].map((isPrice) =>
+            wanted.filter((ask) => ask instanceof DemandTribute === isPrice)
+          ),
+          canGive = (ask: ProposeDeal): boolean =>
+            checkDeal(ask.deal()!, rules, ask) === null;
+
+        return wanted.length === 0
+          ? 'agreed'
+          : // It asks for gold if it can't have an advance: either will do.
+          (prices.length === 0 || prices.some(canGive)) && others.every(canGive)
+          ? 'asks'
+          : null;
+      },
       during,
     }
   );

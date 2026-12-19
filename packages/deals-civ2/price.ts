@@ -19,6 +19,7 @@ import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
+import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
@@ -49,7 +50,7 @@ export const priced = (game: Game, talks: Talks) => {
     // A proposal of each kind for each point in a meeting: the talks keep their answer to it, with any chance drawn.
     asked = new WeakMap<
       Negotiation,
-      { said: number; prices: Map<string | Player, Price> }
+      { said: number; spent: number; prices: Map<string | Player, Price> }
     >(),
     priceOf = (meeting: Meeting, answer: Answer): Price => {
       if (!answer.accept) {
@@ -80,10 +81,21 @@ export const priced = (game: Game, talks: Talks) => {
       about: string | Player,
       make: (person: Player) => IProposal
     ): Price => {
-      const said = negotiation.interactions().length;
+      const said = negotiation.interactions().length,
+        spent = meeting.patienceBefore,
+        kept = asked.get(negotiation),
+        last = negotiation.lastInteraction();
 
-      if (asked.get(negotiation)?.said !== said) {
-        asked.set(negotiation, { said, prices: new Map() });
+      // What it said when it was asked what would do holds for the deal put next, or it could go back on its word.
+      if (
+        (kept?.said !== said || kept.spent !== spent) &&
+        !(
+          kept?.said === said - 1 &&
+          last instanceof TableDeal &&
+          last.by() === meeting.sides.person
+        )
+      ) {
+        asked.set(negotiation, { said, spent, prices: new Map() });
       }
 
       const { prices } = asked.get(negotiation)!;

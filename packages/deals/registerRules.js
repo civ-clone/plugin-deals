@@ -42,6 +42,7 @@ require("@civ-clone/core-agreement/registerRules");
 require("@civ-clone/base-agreement-ends-at-war/registerRules");
 const CityGiven_1 = __importStar(require("./CityGiven"));
 const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
+const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -56,8 +57,10 @@ const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermIn
 const TurnStart_1 = __importDefault(require("@civ-clone/core-player/Rules/TurnStart"));
 const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
 const BrokenAgreement_1 = require("@civ-clone/core-agreement/BrokenAgreement");
+const amounts_1 = require("./amounts");
 const promises_1 = require("./promises");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
+const knows_1 = require("./knows");
 const trade_1 = require("./trade");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const worth_1 = require("./worth");
@@ -71,6 +74,21 @@ exports.TRUSTED = 0.8;
 exports.TRUST_LEFT = 0.5;
 /** How much more than it gives a player wants, whoever it is dealing with. */
 exports.MARGIN = 0.1;
+// `deal` with the most of `term` that `keeps` holds for, or `undefined` if that's none of it.
+const mostOf = (deal, term, keeps) => {
+    let most = 0;
+    // The more there is of it, the harder it is to keep.
+    for (let over = (0, amounts_1.amountOf)(term); over - most > 1;) {
+        const half = Math.floor((most + over) / 2), less = (0, amounts_1.withAmount)(term, half);
+        if (keeps(new Deal_1.default(deal.by(), deal.other(), ...deal.terms().map((one) => (one === term ? less : one))))) {
+            most = half;
+        }
+        else {
+            over = half;
+        }
+    }
+    return most > 0 ? (0, amounts_1.withAmount)(term, most) : undefined;
+};
 /** Deals between players in `game`: what their terms are worth, and what a computer player makes of one. */
 const register = (game) => {
     game.classes.register(TableDeal_1.default, CityGiven_1.default);
@@ -99,9 +117,18 @@ const register = (game) => {
             .find((term) => term instanceof EachTurnTerm_1.default ||
             (one === player && term instanceof GoldTerm_1.default)), giver = [player, (0, worth_1.otherOn)(deal, player)].find((one) => pays(one) !== undefined &&
             !(0, promises_1.couldKeep)(game, deal, one, one === player));
-        return giver === undefined
-            ? null
-            : { reason: 'could-not-keep', term: pays(giver) };
+        if (giver === undefined) {
+            return null;
+        }
+        const term = pays(giver);
+        return {
+            // How much it has the gold for is only for someone with an embassy to hear.
+            atMost: giver === player && !(0, knows_1.knowsOf)(game, (0, worth_1.otherOn)(deal, player), player)
+                ? undefined
+                : mostOf(deal, term, (less) => (0, promises_1.couldKeep)(game, less, giver, giver === player)),
+            reason: 'could-not-keep',
+            term,
+        };
     })), 
     // After what it owes is paid (`core-agreement`), so a promise made now isn't owed until its next turn.
     new TurnStart_1.default('deals:player/turn-start/look-for-deals', new Low_1.default(), new Effect_1.default((player) => {

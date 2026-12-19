@@ -152,6 +152,41 @@ const check = (what, holds, detail = '') => {
       );
     });
 
+    // What a computer player says would make a deal work must be agreed to when it is put, and cost nothing to hear.
+    const asked = await all(
+      seeds.flatMap((seed) =>
+        [
+          { DEALS_PURSE: '40' },
+          { DEALS_PURSE: '1000', DEALS_EMBASSY: '0' },
+        ].map((more) => async () => ({
+          seed,
+          ...(await play('ask', path.join(directory, 'asked.json'), {
+            DEALS_SET: set,
+            DEALS_SEED: String(seed),
+            ...more,
+          })),
+        }))
+      )
+    );
+
+    asked.forEach(({ broken, error, errors, nobody, said, seed, stalled }) => {
+      if (nobody) {
+        console.log(`     ${set} seed ${seed}: over, so nobody to ask`);
+
+        return;
+      }
+
+      check(
+        `${set} seed ${seed}: what would make a deal work does`,
+        !error &&
+          stalled === undefined &&
+          errors.length === 0 &&
+          broken.length === 0,
+        JSON.stringify([error, stalled, errors, broken?.slice(0, 3)])
+      );
+      console.log(`     asked: ${JSON.stringify(said)}`);
+    });
+
     ticked.forEach(({ ended, looked, seed, seconds, trades, turn }, index) =>
       console.log(
         `     seed ${seed}, ${turn} turns: ${JSON.stringify(

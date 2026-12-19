@@ -4,13 +4,27 @@
 //   plain|ticked <file>  play with the add-on unticked or ticked, and save to <file>
 //   silent <file>        as ticked, with no trading: the game must go as it does unticked
 //   load <file>          load <file> and play on
+//   ask <file>           as ticked, then the person asks each computer player what would make many deals work, and puts
+//                        what they say would
 //
 // DEALS_SET, DEALS_ADDONS (besides this one, comma separated), DEALS_TURNS, DEALS_SEED and DEALS_SEATS say what is
-//  played.
+//  played. For `ask`, DEALS_PURSE is the person's gold, and DEALS_EMBASSY=0 leaves them without any embassy.
 import { readFileSync, writeFileSync } from 'fs';
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/ui-worker-client/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
+import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
+import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
+import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
+import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
+import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
+import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import isHuman from '@civ-clone/civ1-difficulty/isHuman';
+import { patience } from '@civ-clone/base-diplomacy/lib/patience';
+import { askedOn, putOn, tableOf } from '@civ-clone/deals/rows';
+import { blankIn } from '@civ-clone/deals/reply';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { brokenAgreements } from '@civ-clone/core-agreement/BrokenAgreement';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -145,6 +159,187 @@ engine.on('turn:start', () => {
   }
 });
 
+// Talks that the person has opened with `other`, at the table, or `null` if there are none to be had.
+const talksWith = async (person: any, other: any): Promise<any> => {
+    const { rules } = defaultGame,
+      negotiation: any =
+        env.DEALS_SET === 'civ1'
+          ? new OpenedTalks(person, other, rules)
+          : new Negotiation(person, other, rules);
+
+    for (let i = 0; i < 30; i++) {
+      const steps: any[] = negotiation.nextSteps();
+
+      if (
+        blankIn(steps) !== null &&
+        steps.some((step) => step instanceof Terminate)
+      ) {
+        return negotiation;
+      }
+
+      const next =
+        steps.find(
+          (step) =>
+            step instanceof Accept && step.proposal() instanceof Initiate
+        ) ??
+        steps.find((step) => step instanceof Decline) ??
+        steps.find((step) => !(step instanceof Terminate)) ??
+        (negotiation.interactions().length === 0
+          ? new Initiate(person, negotiation, rules)
+          : null);
+
+      if (next === null) {
+        return null;
+      }
+
+      await saying(negotiation, next);
+    }
+
+    return null;
+  },
+  saying = async (negotiation: any, step: any): Promise<void> => {
+    negotiation.proceed(step);
+
+    if (step instanceof Resolution) {
+      await (step.proposal() as any).resolve(step);
+    }
+  },
+  choicesIn = (negotiation: any): any[] =>
+    negotiation
+      .nextSteps()
+      .map((step: any, index: number) => ({ id: String(index), step })),
+  // What was said to each sort of deal, and what was said would do but was refused when put.
+  asking = async (): Promise<object> => {
+    const said: { [sort: string]: { [would: string]: number } } = {},
+      broken: object[] = [],
+      examples: { [key: string]: unknown } = {},
+      person = players().find((player) => isHuman(player, defaultGame.clients));
+    let slowest = 0,
+      without = 0;
+
+    // Out of the game, or with it over, they have nobody to ask.
+    if (person === undefined || over) {
+      return { said, broken, examples, slowest, without, nobody: true };
+    }
+
+    for (const other of players().filter((player) => player !== person)) {
+      const probe = await talksWith(person, other);
+
+      if (probe === null) {
+        without++;
+
+        continue;
+      }
+
+      const table = tableOf(defaultGame, person, choicesIn(probe))!,
+        amount = (row: any, of: number) =>
+          row.amount === null
+            ? { id: row.id }
+            : { id: row.id, amount: Math.max(1, Math.min(of, row.most ?? of)) },
+        gold = table.own.find(({ kind }) => kind === 'GoldTerm'),
+        gift = table.own.find(({ kind }) => kind === 'AdvanceTerm'),
+        deals = [
+          ...table.other.flatMap((row) => [
+            [row.kind, [amount(row, 20)]],
+            [
+              `${row.kind} for gold`,
+              [amount(row, 20), gold && amount(gold, 5)],
+            ],
+            [
+              `${row.kind} for advance`,
+              [amount(row, 60), gift && { id: gift.id }],
+            ],
+          ]),
+          ...table.both.map((row) => [row.kind, [{ id: row.id }]]),
+          ...table.other
+            .slice(1)
+            .map((row, index) => [
+              'two things',
+              [amount(table.other[index], 30), amount(row, 30)],
+            ]),
+        ] as [string, any[]][];
+
+      for (const [sort, put] of deals) {
+        if (put.includes(undefined)) {
+          continue;
+        }
+
+        // Each in talks of its own, with the same patience, as putting one costs some.
+        const negotiation = await talksWith(person, other),
+          spent = patienceOf(other, person).spent();
+
+        if (negotiation === null) {
+          continue;
+        }
+
+        const before = negotiation.interactions().length,
+          since = process.hrtime.bigint(),
+          reply: any = askedOn(
+            defaultGame,
+            person,
+            choicesIn(negotiation),
+            put
+          ),
+          took = Number(process.hrtime.bigint() - since) / 1e6,
+          would = reply.would ?? `failure ${reply.failure}`,
+          suggestion =
+            would === 'instead' ? reply.put : would === 'agreed' ? put : null;
+
+        slowest = Math.max(slowest, took);
+        said[sort] ??= {};
+        said[sort][would] = (said[sort][would] ?? 0) + 1;
+        examples[`${sort}: ${would}`] ??= { put, reply };
+
+        if (
+          negotiation.interactions().length !== before ||
+          patienceOf(other, person).spent() !== spent
+        ) {
+          broken.push({ sort, put, spent: true });
+        }
+
+        if (suggestion !== null) {
+          const choices = choicesIn(negotiation),
+            answer: any = putOn(defaultGame, person, choices, suggestion),
+            step = choices.find(({ id }) => id === answer.answer)?.step;
+
+          if (step === undefined) {
+            broken.push({ sort, put, reply, answer });
+          } else {
+            negotiation.proceed(step);
+
+            // What is agreed to isn't carried out, so each is asked of the same game.
+            const [response] = negotiation.nextSteps();
+
+            if (!(response instanceof Accept)) {
+              broken.push({
+                sort,
+                put,
+                reply,
+                response: nameOf(response),
+                as: nameOf(step),
+              });
+            }
+          }
+        }
+
+        patienceOf(other, person).spend(
+          spent - patienceOf(other, person).spent()
+        );
+      }
+    }
+
+    return { said, broken, examples, slowest, without };
+  },
+  patienceOf = (other: any, person: any) =>
+    patience(
+      {
+        interactionRegistry: defaultGame.interactions,
+        ruleRegistry: defaultGame.rules,
+      } as any,
+      other,
+      person
+    );
+
 new Game(transport, pluginsFrom(pluginSets as never));
 
 (async () => {
@@ -198,12 +393,54 @@ new Game(transport, pluginsFrom(pluginSets as never));
       );
     }
 
+    // Only a person with an embassy may open talks under Civilization.
+    if (scenario === 'ask' && env.DEALS_EMBASSY !== '0') {
+      defaultGame.rules.register(
+        new HasEmbassy(
+          new Effect((player: any): boolean =>
+            isHuman(player, defaultGame.clients)
+          )
+        )
+      );
+    }
+
     receivers.get('start')!(null);
   }
 
   await until(() => over || turn() >= end);
 
   const seconds = (Date.now() - began) / 1000;
+
+  if (scenario === 'ask') {
+    // The person's turn is theirs again, and the game waits for them once it comes round.
+    receivers.get('setOption')!({ name: 'automateLocalPlayer', value: false });
+
+    for (let at = -1, still = 0; still < 50; ) {
+      still = turn() === at ? still + 1 : 0;
+      at = turn();
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+
+    // How much gold the person has to offer, where a game's own is more than most would.
+    if (env.DEALS_PURSE !== undefined) {
+      players()
+        .filter((player) => isHuman(player, defaultGame.clients))
+        .forEach((player) =>
+          defaultGame.playerTreasuries
+            .getByPlayerAndType(player, Gold)
+            .set(Number(env.DEALS_PURSE))
+        );
+    }
+
+    report({
+      scenario,
+      set: env.DEALS_SET,
+      turn: turn(),
+      over,
+      errors: errors.slice(0, 3),
+      ...(await asking()),
+    });
+  }
 
   // What it costs for each two to look at each other once, which is spread over `EVERY` turns, with the game as it
   //  ended.

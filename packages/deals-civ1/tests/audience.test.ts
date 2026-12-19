@@ -13,7 +13,7 @@ import {
   tableBetween,
   toldOf,
 } from '@civ-clone/deals/between';
-import { putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import { askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Advance from '@civ-clone/core-science/Advance';
@@ -689,11 +689,20 @@ describe('an audience under Civilization', (): void => {
       ];
 
     expect(await put(negotiation, set, ...sale)).equal('Decline TableDeal');
-    // With nothing of its own to put back.
-    expect(names(negotiation.nextSteps()).sort()).eql([
-      'TableDeal',
-      'Terminate',
+
+    // It says so, by putting back the same with peace.
+    const back = only(negotiation) as TableDeal;
+
+    expect(rowsOf(back.deal()!, person).map(({ kind }) => kind)).eql([
+      'AdvanceTerm',
+      'GoldTerm',
+      'PeaceTerm',
     ]);
+    await say(negotiation, back);
+    await say(
+      negotiation,
+      negotiation.nextSteps().find((step) => step instanceof Decline)!
+    );
     expect(
       await put(
         negotiation,
@@ -704,6 +713,86 @@ describe('an audience under Civilization', (): void => {
       )
     ).equal('Accept TableDeal');
     expect(knows(person, Bronze)).true;
+  });
+
+  it('says what would make a deal work, and keeps to it, for none of its patience', async (): Promise<void> => {
+    for (const options of [
+      { known: [[], [Bronze], []] },
+      { known: [[], [Bronze], []], peace: false },
+      { known: [[], [Bronze], []], peace: false, hostile: true },
+      { known: [[Writing], [Bronze], []], gold: [0, 500, 0] },
+    ]) {
+      const set = setUp(options),
+        { dependencies, game, person, computer, knows } = set,
+        negotiation = await open(set),
+        choices = () =>
+          negotiation
+            .nextSteps()
+            .map((step, index) => ({ id: String(index), step })),
+        said = negotiation.interactions().length,
+        spent = () => patience(dependencies, computer, person).spent(),
+        before = spent(),
+        reply = askedOn(game, person, choices(), [
+          { id: 'AdvanceTerm:other:Bronze' },
+        ]);
+
+      if (!('would' in reply) || reply.would !== 'instead') {
+        throw new Error(JSON.stringify(reply));
+      }
+
+      expect([negotiation.interactions().length, spent()]).eql([said, before]);
+      expect(reply.put.some(({ id }) => id === 'PeaceTerm:both')).equal(
+        options.peace === false
+      );
+      expect(askedOn(game, person, choices(), reply.put)).eql({
+        would: 'agreed',
+      });
+
+      const answer = putOn(game, person, choices(), reply.put) as any;
+
+      await say(
+        negotiation,
+        choices().find(({ id }) => id === answer.answer)!.step
+      );
+      expect(nameOf(await say(negotiation, only(negotiation)))).equal(
+        'Accept TableDeal'
+      );
+      expect(knows(person, Bronze)).true;
+    }
+  });
+
+  it('says when nothing would make a deal work', async (): Promise<void> => {
+    const ask = async (options: object, id: string, vendetta = false) => {
+      const set = setUp({ known: [[], [Bronze], []], ...options }),
+        { game, person, computer } = set;
+
+      if (vendetta) {
+        game.interactions.register(
+          new Vendetta(computer, person, new Never(), game.rules)
+        );
+      }
+
+      return askedOn(
+        game,
+        person,
+        (await open(set))
+          .nextSteps()
+          .map((step, index) => ({ id: String(index), step })),
+        [{ id }]
+      );
+    };
+
+    expect(await ask({ gold: [0, 500, 0] }, 'AdvanceTerm:other:Bronze')).eql({
+      would: 'short',
+    });
+    expect(await ask({}, 'AdvanceTerm:other:Bronze', true)).eql({
+      would: 'never',
+      ids: [],
+    });
+    expect(await ask({}, 'AdvanceTerm:other:Nonsense')).eql({
+      failure: 'gone',
+      id: 'AdvanceTerm:other:Nonsense',
+    });
   });
 
   it('takes a present from anyone', async (): Promise<void> => {

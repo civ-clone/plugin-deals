@@ -41,8 +41,16 @@ It agrees if it gets more than it gives by its margin, which is 10% and whatever
 margin is never below nothing, so no run of deals leaves it worse off by its own count. It won't agree at any price to what
 a rule refuses (`DealRefused`), or to what nothing puts a value on.
 
-Short of that, it puts back the deal it would take (`counterTo`): as much from the other in joint research, less gold of its own, more of the other player's, gold
-each turn, or an advance.
+Short of that, it puts back the deal it would take (`counterTo`): as much from the other in joint research, less gold of its
+own, more of the other player's, gold each turn, or an advance. For a person it goes further: several of those together,
+then less of what they asked for. One that is at war with them asks for peace along with it.
+
+A person can ask **What would make this work?** before they put a deal (`askedOn`). What the computer player would take goes
+on the table in its place. It may say that it would want something for it that it only names once the deal is put, as
+Civilization II's talks do, or that nothing would do, and what is in the way. Asking says nothing in the talks and
+costs no patience, and what it says it would take is agreed to if it is put next. Without an embassy, it doesn't say that it
+hasn't the gold for something, only that it won't. Someone who offers enough for it, and keeps asking, can still work out how
+much it has, as they could by putting one deal after another.
 
 Computer players that trade with each other pay gold each turn for what runs over time, such as a loan, and ask for no
 more of it than they have a use for.

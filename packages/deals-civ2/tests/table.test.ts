@@ -10,7 +10,7 @@ import {
 import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import OpenTerm from '@civ-clone/core-deal/OpenTerm';
-import { putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import { askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import CeasefireTerm from '@civ-clone/base-deal-term-ceasefire/CeasefireTerm';
@@ -1590,6 +1590,378 @@ describe('what a deal on the table does besides', (): void => {
 
     expect(price(100, 40)).eql({ answer: 'yes', gold: 40, against: null });
     expect(price()).eql({ answer: 'yes', gold: 0, against: null });
+  });
+
+  it('holds to the price it gave when asked, for the deal put next alone', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer, third } = set,
+      negotiation = await open(set, person, computer),
+      make = proposals(game.rules);
+    let gold = 0;
+
+    const ask = priced(game, {
+        answerTo: () => {
+          const amount = (gold += 10);
+
+          return {
+            accept: true,
+            asks: [
+              () =>
+                make.tribute(
+                  new Gold(amount),
+                  computer,
+                  negotiation,
+                  null as any
+                ),
+            ],
+            off: () => null,
+            onAccept: {},
+            onDecline: {},
+          };
+        },
+      } as any),
+      price = () =>
+        (ask(negotiation, new WarTerm(computer, person, third)) as any).gold;
+
+    expect([price(), price()]).eql([10, 10]);
+    negotiation.proceed(blankIn(negotiation.nextSteps())!);
+    expect([price(), price()]).eql([10, 10]);
+    negotiation.proceed(negotiation.nextSteps()[0]);
+    expect(price()).equal(20);
+  });
+
+  it('says what would make a deal work, and keeps to it', async (): Promise<void> => {
+    const ask = async (
+      options: Parameters<typeof setUp>[0],
+      ...put: { id: string; amount?: number }[]
+    ) => {
+      const set = setUp(options),
+        { dependencies, game, person, computer } = set;
+
+      game.advances.register(Bronze, Writing);
+      [Greek, English, Zulu].forEach((Type, index) =>
+        game.players.entries()[index].setCivilization(new Type())
+      );
+
+      const negotiation = await open(set, person, computer),
+        choices = () =>
+          negotiation
+            .nextSteps()
+            .map((step, index) => ({ id: String(index), step })),
+        said = negotiation.interactions().length,
+        spent = () => patience(dependencies, computer, person).spent(),
+        before = spent(),
+        reply = askedOn(game, person, choices(), put);
+
+      expect([negotiation.interactions().length, spent()]).eql([said, before]);
+
+      if ('would' in reply && reply.would === 'instead') {
+        const answer = putOn(game, person, choices(), reply.put) as any;
+
+        await say(
+          negotiation,
+          choices().find(({ id }) => id === answer.answer)!.step
+        );
+        expect(names([only(negotiation)])).eql(['Accept TableDeal']);
+      }
+
+      return reply;
+    };
+
+    expect(
+      await ask(
+        { known: [[], [Bronze], []] },
+        { id: 'AdvanceTerm:other:Bronze' },
+        { id: 'GoldTerm:own', amount: 10 }
+      )
+    ).eql({
+      would: 'instead',
+      put: [
+        { id: 'AdvanceTerm:other:Bronze' },
+        { id: 'GoldTerm:own', amount: 75 },
+      ],
+    });
+    // With no embassy, that it hasn't the gold is said no differently from any other no.
+    expect(
+      await ask(
+        { gold: [1000, 20, 0] },
+        { id: 'GoldTerm:other', amount: 500 },
+        { id: 'GoldTerm:own', amount: 600 }
+      )
+    ).eql({ would: 'never', ids: [] });
+    expect(
+      await ask(
+        { gold: [1000, 20, 0] },
+        { id: 'GoldEachTurnTerm:other', amount: 9 },
+        { id: 'GoldTerm:own', amount: 600 }
+      )
+    ).eql({ would: 'never', ids: [] });
+  });
+
+  /** Talks with everything ready to be asked about, and asking and putting in them. */
+  const asking = async (
+    options: Parameters<typeof setUp>[0],
+    before: (set: ReturnType<typeof setUp>) => void = () => {}
+  ) => {
+    const set = setUp(options),
+      { game, person, computer } = set;
+
+    game.advances.register(Bronze, Writing);
+    [Greek, English, Zulu].forEach((Type, index) =>
+      game.players.entries()[index].setCivilization(new Type())
+    );
+    before(set);
+
+    const negotiation = await open(set, person, computer),
+      choices = () =>
+        negotiation
+          .nextSteps()
+          .map((step, index) => ({ id: String(index), step }));
+
+    return {
+      negotiation,
+      set,
+      ask: (...put: { id: string; amount?: number }[]) =>
+        askedOn(game, person, choices(), put) as any,
+      put: async (
+        ...put: { id: string; amount?: number }[]
+      ): Promise<string[]> => {
+        const { answer } = putOn(game, person, choices(), put) as any;
+
+        await say(negotiation, choices().find(({ id }) => id === answer)!.step);
+
+        return names(negotiation.nextSteps());
+      },
+    };
+  };
+
+  it('is asked by the patience there is, so that asking first makes nothing cheaper', async (): Promise<void> => {
+    const peace = { id: 'PeaceTerm:both' },
+      answers = [];
+
+    for (const gold of [1, 25, 50, 75, 100, 200]) {
+      for (const asks of [false, true]) {
+        const talks = await asking(
+            {
+              peace: false,
+              gold: [500, 300, 500],
+              known: [[Bronze], [], []],
+              ranks: [4, 6, 2],
+              feeling: 20,
+            },
+            ({ computer, dependencies, person }) =>
+              patience(dependencies, computer, person).spend(1)
+          ),
+          deal = [peace, { id: 'GoldTerm:own', amount: gold }],
+          would = asks ? talks.ask(...deal).would : null,
+          [said] = await talks.put(...deal);
+
+        answers.push(said);
+
+        if (asks) {
+          expect(said).equal(answers[answers.length - 2]);
+          expect(said === 'Accept TableDeal').equal(would === 'agreed');
+        }
+      }
+    }
+
+    expect(new Set(answers).size).equal(2);
+  });
+
+  it('is answered by its talks for what is on their menu, as putting it is', async (): Promise<void> => {
+    const peace = { id: 'PeaceTerm:both' },
+      both = [{ id: 'MapsTerm:own' }, { id: 'MapsTerm:other' }],
+      maps = await asking(
+        { known: [[MapMaking], [MapMaking], []] },
+        ({ computer, game, person }) =>
+          [person, computer].forEach((player) =>
+            game.playerWorlds.register(
+              new PlayerWorld(player, game.world as any)
+            )
+          )
+      );
+
+    meetingOf(maps.negotiation)!.live.value = -10;
+    setFlag(
+      maps.set.dependencies,
+      maps.set.computer,
+      maps.set.person,
+      HOSTILE_INTENT
+    );
+    expect(maps.ask(...both)).eql({ would: 'agreed' });
+    expect(await maps.put(...both)).eql(['Accept ShareMaps']);
+
+    // Peace alone, which it may want paying for.
+    for (const spent of [0, 1]) {
+      for (const feeling of [10, 20, 30]) {
+        const talks = await asking(
+            {
+              peace: false,
+              gold: [0, 300, 500],
+              known: [[Bronze], [], []],
+              ranks: [4, 6, 2],
+              feeling,
+            },
+            ({ computer, dependencies, person }) =>
+              patience(dependencies, computer, person).spend(spent)
+          ),
+          { would } = talks.ask(peace),
+          [said] = await talks.put(peace);
+
+        expect(
+          would === 'agreed',
+          `${would} then ${said}, ${spent} spent, feeling ${feeling}`
+        ).equal(said === 'Accept OfferPeace' || said === 'JoinWar');
+      }
+    }
+  });
+
+  it('says that it would want something, where its talks would name it', async (): Promise<void> => {
+    // Nothing but an advance to give for a peace.
+    const poor = await asking(
+        {
+          peace: false,
+          gold: [0, 300, 500],
+          known: [[Bronze], [], []],
+          ranks: [4, 6, 2],
+          feeling: 20,
+        },
+        ({ computer, dependencies, person }) =>
+          patience(dependencies, computer, person).spend(1)
+      ),
+      peace = { id: 'PeaceTerm:both' };
+
+    expect(poor.ask(peace)).eql({ would: 'asks' });
+    expect(await poor.put(peace)).eql(['DemandTribute']);
+
+    // With nothing at all to ask them for, it asks for nothing.
+    const broke = await asking(
+      { peace: false, gold: [0, 300, 500], ranks: [4, 6, 2], feeling: 20 },
+      ({ computer, dependencies, person }) =>
+        patience(dependencies, computer, person).spend(1)
+    );
+
+    expect(broke.ask(peace)).eql({ would: 'agreed' });
+    expect(await broke.put(peace)).not.eql(['DemandTribute']);
+
+    // A war, which its talks price whatever it means to do to them.
+    const war = await asking({ gold: [200, 300, 500] }),
+      id = `WarTerm:other:${war.set.third.id()}`;
+
+    setFlag(
+      war.set.dependencies,
+      war.set.computer,
+      war.set.person,
+      HOSTILE_INTENT
+    );
+
+    const { would } = war.ask({ id }),
+      [said] = await war.put({ id });
+
+    expect(would === 'asks', `${would} then ${said}`).equal(
+      said === 'DemandTribute'
+    );
+    expect(would === 'agreed').equal(said === 'Accept JoinWar');
+  });
+
+  it('asks for peace, and whatever that takes, before giving anything to someone it is fighting', async (): Promise<void> => {
+    const bronze = { id: 'AdvanceTerm:other:Bronze' },
+      atWarWith = async (gold: number) => {
+        const talks = await asking({
+            known: [[], [Bronze, Writing], []],
+            gold: [gold, 1000, 0],
+            feeling: 10,
+          }),
+          { computer, dependencies, person } = talks.set;
+
+        declareWarQuietly(dependencies, computer, person);
+
+        return talks;
+      },
+      rich = await atWarWith(5000),
+      reply = rich.ask(bronze);
+
+    expect(reply.would).equal('instead');
+    expect(reply.put.map(({ id }: { id: string }) => id)).include.members([
+      'AdvanceTerm:other:Bronze',
+      'PeaceTerm:both',
+    ]);
+    expect(await rich.put(...reply.put)).eql(['Accept TableDeal']);
+
+    // It's the gold they haven't got, and not the peace, that is in the way.
+    const poor = await atWarWith(0);
+
+    expect(poor.ask(bronze)).eql({ would: 'short' });
+    expect(poor.ask(bronze, { id: 'PeaceTerm:both' })).eql({ would: 'short' });
+
+    // Nor is it gold where it would make no peace.
+    const sworn = await atWarWith(5000);
+
+    meetingOf(sworn.negotiation)!.live.value = 100;
+    expect(sworn.ask({ id: 'PeaceTerm:both' }).would).equal('never');
+    sworn.set.game.rules.register(
+      new HasEmbassy(new Effect((): boolean => true))
+    );
+    expect(sworn.ask({ id: 'GoldTerm:other', amount: 10 })).eql({
+      would: 'never',
+      ids: [],
+    });
+  });
+
+  it('doesn’t say whether it has the gold to someone with nothing to give for it', async (): Promise<void> => {
+    const talks = await asking(
+        { gold: [0, 737, 0] },
+        ({ computer, game, person }) =>
+          [person, computer].forEach((player) =>
+            game.playerWorlds.register(
+              new PlayerWorld(player, game.world as any)
+            )
+          )
+      ),
+      ask = (amount: number) => talks.ask({ id: 'GoldTerm:other', amount });
+
+    expect(ask(737)).eql({ would: 'never', ids: [] });
+    expect(ask(738)).eql(ask(737));
+
+    // Nor by what else it names.
+    const withMaps = (id: string, amount: number) =>
+      talks.ask({ id, amount }, { id: 'MapsTerm:other' });
+
+    expect(withMaps('GoldTerm:other', 737)).eql({
+      would: 'never',
+      ids: ['MapsTerm:other'],
+    });
+    ['GoldTerm:other', 'GoldEachTurnTerm:other'].forEach((id) =>
+      expect(withMaps(id, 738)).eql(withMaps(id, 737))
+    );
+  });
+
+  it('answers before long, however much is asked for', async (): Promise<void> => {
+    const many = (name: string) =>
+        Array.from(
+          { length: 40 },
+          (_, index) =>
+            ({ [name + index]: class extends Advance {} }[
+              name + index
+            ] as typeof Advance)
+        ),
+      theirs = many('T'),
+      own = many('M'),
+      talks = await asking(
+        { gold: [0, 10, 0], known: [own, theirs, []], feeling: 60 },
+        ({ game }) => {
+          game.advances.register(...theirs, ...own);
+          game.rules.register(new HasEmbassy(new Effect((): boolean => true)));
+        }
+      ),
+      started = Date.now(),
+      { would } = talks.ask(
+        ...theirs.map(({ name }) => ({ id: `AdvanceTerm:other:${name}` }))
+      );
+
+    // It took 7 seconds when each was tried without each of the others.
+    expect(Date.now() - started).below(2500);
+    expect(would).equal('instead');
   });
 });
 
