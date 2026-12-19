@@ -75,7 +75,12 @@ contribute('@civ-clone/ui-deals', {
   requests: {
     // The table with another person, outside any talks, and why a deal can't be sent them or theirs accepted.
     'deals:between': (asked, { player }) =>
-      tableBetween(defaultGame, player, asked?.civilization) as any,
+      tableBetween(
+        defaultGame,
+        player,
+        asked?.civilization,
+        asked?.answering
+      ) as any,
     'deals:sendable': (asked, { player, isOnTurn }) =>
       isOnTurn()
         ? failureOf(defaultGame, player, asked?.civilization, asked?.put)

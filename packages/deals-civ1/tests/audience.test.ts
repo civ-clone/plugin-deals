@@ -1548,7 +1548,14 @@ describe('deals between two people', (): void => {
     expect(tableBetween(game, bob, 'Greek')!.standing).equal(null);
     await startTurn(dependencies, bob);
 
-    const answered = tableBetween(game, bob, 'Greek')!;
+    const answered = tableBetween(game, bob, 'Greek', offer.id())!;
+
+    // Only where it's the one being answered: a deal of their own can be started beside it.
+    ['another', undefined].forEach((id) => {
+      const beside = tableBetween(game, bob, 'Greek', id)!;
+
+      expect([beside.start, beside.standing]).eql([[], null]);
+    });
 
     expect(answered.start).eql([
       { id: 'GoldTerm:other', amount: 40 },

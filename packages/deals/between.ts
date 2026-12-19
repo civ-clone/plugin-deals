@@ -77,12 +77,14 @@ const dependenciesOf = (game: Game) => ({
 
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
- *  offer. It starts with what they have put to the player, or with what the player has sent them.
+ *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
+ *  otherwise with what the player has sent them.
  */
 export const tableBetween = (
   game: Game,
   player: Player,
-  civilization: unknown
+  civilization: unknown,
+  answering: unknown = null
 ): TableData | null => {
   const other = otherNamed(game, player, civilization);
 
@@ -92,7 +94,8 @@ export const tableBetween = (
 
   const offers = couldPut(game, player, other),
     rows = [...offers.values()].map(({ row }) => row),
-    theirs = theirsTo(game, player, other),
+    waiting = theirsTo(game, player, other),
+    theirs = waiting?.id() === answering ? waiting : null,
     ours = standingOffer(dependenciesOf(game), player, other),
     put = (offer: Offer | null): Put[] =>
       offer === null ? [] : putOf(offer.deal(), player, offers);

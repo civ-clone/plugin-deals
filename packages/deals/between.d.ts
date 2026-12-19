@@ -12,12 +12,14 @@ export declare const ACCEPT = 'accept',
   DECLINE = 'decline';
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
- *  offer. It starts with what they have put to the player, or with what the player has sent them.
+ *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
+ *  otherwise with what the player has sent them.
  */
 export declare const tableBetween: (
   game: Game,
   player: Player,
-  civilization: unknown
+  civilization: unknown,
+  answering?: unknown
 ) => TableData | null;
 /** The deal `player` is offering `other`, or `null` if what their page sent isn't one. */
 export declare const dealPut: (

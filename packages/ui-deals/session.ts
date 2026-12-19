@@ -121,7 +121,10 @@ export const offerSession = ({
     ],
     table: () =>
       transport.request(
-        new PluginRequest<TableData | null>('deals:between', { civilization })
+        new PluginRequest<TableData | null>('deals:between', {
+          civilization,
+          answering: offer?.id ?? null,
+        })
       ),
     putOn: async (put, standing) => {
       const failure = await transport.request(

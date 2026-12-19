@@ -772,6 +772,14 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     const theirs = between({ id: 'Offer-1' }, [null]);
 
     await settled();
+    expect(
+      'the table is asked for theirs only where it is being answered',
+      [fresh, theirs].map(({ asked }) => asked[0]),
+      [null, 'Offer-1'].map((answering) => ({
+        name: 'deals:between',
+        data: { civilization: 'Greek', answering },
+      }))
+    );
     expect('theirs can be agreed to or declined', theirs.labels(), [
       'Accept this deal',
       'Decline',

@@ -46,14 +46,15 @@ theirsTo = (game, player, other) => {
 };
 /**
  * What `player`'s page is told of the table with the person called `civilization`, or `null` if they can't be sent an
- *  offer. It starts with what they have put to the player, or with what the player has sent them.
+ *  offer. With the id of an offer of theirs that's waiting on the player's answer, `answering`, it starts with that, and
+ *  otherwise with what the player has sent them.
  */
-const tableBetween = (game, player, civilization) => {
+const tableBetween = (game, player, civilization, answering = null) => {
     const other = otherNamed(game, player, civilization);
     if (other === null) {
         return null;
     }
-    const offers = couldPut(game, player, other), rows = [...offers.values()].map(({ row }) => row), theirs = theirsTo(game, player, other), ours = (0, offers_1.standingOffer)(dependenciesOf(game), player, other), put = (offer) => offer === null ? [] : (0, rows_1.putOf)(offer.deal(), player, offers);
+    const offers = couldPut(game, player, other), rows = [...offers.values()].map(({ row }) => row), waiting = theirsTo(game, player, other), theirs = (waiting === null || waiting === void 0 ? void 0 : waiting.id()) === answering ? waiting : null, ours = (0, offers_1.standingOffer)(dependenciesOf(game), player, other), put = (offer) => offer === null ? [] : (0, rows_1.putOf)(offer.deal(), player, offers);
     return {
         own: rows.filter(({ from }) => from === 'own'),
         other: rows.filter(({ from }) => from === 'other'),
