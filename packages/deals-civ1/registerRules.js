@@ -15,6 +15,9 @@ const Accepted_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Prop
 const AgreementEnds_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementEnds"));
 const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const DealMargin_1 = __importDefault(require("@civ-clone/deals/Rules/DealMargin"));
+const Governments_1 = require("@civ-clone/civ1-government/Governments");
+const GoldCollected_1 = __importDefault(require("@civ-clone/deals/Rules/GoldCollected"));
+const governedBy_1 = __importDefault(require("@civ-clone/base-government-change/lib/governedBy"));
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
 const DealValid_1 = __importDefault(require("@civ-clone/core-deal/Rules/DealValid"));
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
@@ -198,7 +201,9 @@ const register = (game) => {
                     : {}),
             }
             : null;
-    })), new DealMargin_1.default(`${PREFIX}:margin/mood`, new Effect_1.default((player) => Math.max(0, (0, standing_1.mood)(dependencies, player)) * exports.MARGIN_FOR_MOOD)), 
+    })), 
+    // Civilization collects no taxes under Anarchy, nor pays for upkeep, though cities' yields show both.
+    new GoldCollected_1.default(`${PREFIX}:gold-collected/anarchy`, new Effect_1.default((player) => !(0, governedBy_1.default)(player, [Governments_1.Anarchy], game.playerGovernments))), new DealMargin_1.default(`${PREFIX}:margin/mood`, new Effect_1.default((player) => Math.max(0, (0, standing_1.mood)(dependencies, player)) * exports.MARGIN_FOR_MOOD)), 
     // Computer players trade while they're at peace and neither holds a grudge.
     new MayTrade_1.default(`${PREFIX}:may-trade`, new Effect_1.default((player, other) => ![player, other].some((one) => human(one) || (0, isBarbarian_1.default)(one)) &&
         (0, standing_1.atPeace)(dependencies, player, other) &&

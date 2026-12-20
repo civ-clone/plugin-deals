@@ -64,7 +64,7 @@ more of it than they have a use for.
 ## What can be asked for
 
 - **An advance** that the other has and the player lacks, with or without an embassy, as in Civilization.
-- **Gold**, any amount. How much they have is only shown with an embassy, and with gold each turn, what they gain a turn.
+- **Gold**, any amount. How much they have is only shown with an embassy, and with gold each turn, what they gain a turn: their cities', where taxes are collected, and their agreements'.
 - **Another plugin's kind** of term, where it has a `TermAsked` rule. Asked for more of one that's an amount than it has to give,
   such as a resource to lend, a computer player answers as if asked for as many as there are, embassy or not, and puts that
   on the table with its price. One it has none of comes off, or is named as what it won't give where there's nothing else.

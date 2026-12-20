@@ -556,15 +556,17 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       },
     }),
     mostShown = () =>
-      [...shown.element.querySelectorAll('.deals-on small')].map(
-        (small) => small.textContent
+      [...shown.element.querySelectorAll('.deals-on small')].map((small) =>
+        [...small.querySelectorAll('span')]
+          .map((part) => part.textContent)
+          .join(' ')
       );
 
   await settled();
   expect(
     'a city is shown with its size',
     shown.find('Athens')?.textContent,
-    'Athens(6)'
+    'Athens (6)'
   );
   shown.press('Gold each turn for joint research');
   shown.press('Athens');

@@ -254,7 +254,7 @@ export class TableWindow extends Window {
                 ),
                 ...(row.most === null
                   ? []
-                  : [element('<small></small>', this.#mostOf(row))])
+                  : [s('<small></small>', ...this.#mostOf(row))])
               );
               h(input, {
                 // Not drawn again: that would take the caret from what's being typed.
@@ -297,16 +297,21 @@ export class TableWindow extends Window {
         );
   }
 
-  // How much of `row` there is: gold each turn with what its giver gains a turn, where it's known, and research by the turn.
-  #mostOf(row: RowOffered): string {
+  // How much of `row` there is, in parts that each keep to a line: gold each turn with what its giver gains a turn, where
+  //  it's known, and research by the turn.
+  #mostOf(row: RowOffered): HTMLElement[] {
     const perTurn =
-      row.from === 'both' ? null : this.#data?.perTurn?.[row.from] ?? null;
+        row.from === 'both' ? null : this.#data?.perTurn?.[row.from] ?? null,
+      part = (text: string): HTMLElement => element('<span></span>', text);
 
     return row.kind === 'JointResearchTerm'
-      ? t('Deals.of-each-turn', { count: row.most! })
+      ? [part(t('Deals.of-each-turn', { count: row.most! }))]
       : row.kind === 'GoldEachTurnTerm' && perTurn !== null
-      ? t('Deals.of-gaining', { count: row.most!, perTurn })
-      : t('Deals.of', { count: row.most! });
+      ? [
+          part(t('Deals.of', { count: row.most! })),
+          part(t('Deals.gaining', { count: perTurn })),
+        ]
+      : [part(t('Deals.of', { count: row.most! }))];
   }
 
   #markAmount(input: HTMLInputElement, id: string): void {
@@ -320,10 +325,12 @@ export class TableWindow extends Window {
   }
 
   // A city's size, after its name.
-  #sizeOf(row: RowOffered): HTMLElement[] {
+  #sizeOf(row: RowOffered): Node[] {
     return row.size === undefined
       ? []
       : [
+          // A space that is read out, as the size is part of the city's name on a button.
+          document.createTextNode(' '),
           element(
             '<span class="deals-size"></span>',
             t('Deals.size', { count: row.size })

@@ -84,8 +84,15 @@
       width: 6em;
     }
 
+    // Each part keeps to a line, and a long one goes under the other.
     small {
-      white-space: nowrap;
+      display: flex;
+      flex-wrap: wrap;
+      column-gap: 0.3em;
+
+      span {
+        white-space: nowrap;
+      }
     }
 
     .deals-remove {
@@ -97,7 +104,6 @@
   .yield-icon {
     display: inline-flex;
     line-height: 0;
-    margin-inline-end: 0.25em;
     vertical-align: middle;
 
     img {
@@ -108,8 +114,12 @@
 
   .deals-size {
     font-weight: normal;
-    margin-inline-start: 0.3em;
     opacity: 0.75;
+  }
+
+  // In a button there's no gap to keep it from its label.
+  button .yield-icon {
+    margin-inline-end: 0.25em;
   }
 
   .deals-wrong {

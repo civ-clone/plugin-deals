@@ -20,7 +20,7 @@ export type Row = {
   };
   amount: number | null;
 };
-/** One that can be put: with the most there is, where it's an amount and the player knows, and a city's size. */
+/** One that can be put: with the most there is, where it's an amount and the player knows, and the size of a city of theirs or, with an embassy, the other's. */
 export type RowOffered = Row & {
   most: number | null;
   size?: number;
@@ -77,8 +77,6 @@ export type WouldReply =
   | {
       would: 'short';
     };
-/** The gold `player` gains each turn from their cities, less what those cost to keep up. */
-export declare const goldPerTurn: (game: Game, player: Player) => number;
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 export declare const perTurnOf: (
   game: Game,

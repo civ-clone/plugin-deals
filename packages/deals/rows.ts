@@ -7,7 +7,6 @@ import City from '@civ-clone/core-city/City';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Game from '@civ-clone/core-game/Game';
-import Gold from '@civ-clone/base-city-yield-gold/Gold';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
 import OpenTerm from '@civ-clone/core-deal/OpenTerm';
@@ -21,6 +20,7 @@ import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
 import { blankIn, ownFailure, replyWith, sameIn } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
+import { goldPerTurn } from './gold';
 import { kindsIn } from './kinds';
 import { knowsOf } from './knows';
 import { Would, wouldGive, wouldTake } from './table';
@@ -41,7 +41,7 @@ export type Row = {
   amount: number | null;
 };
 
-/** One that can be put: with the most there is, where it's an amount and the player knows, and a city's size. */
+/** One that can be put: with the most there is, where it's an amount and the player knows, and the size of a city of theirs or, with an embassy, the other's. */
 export type RowOffered = Row & { most: number | null; size?: number };
 
 /** What is put: rows by their ids, with how much of those that are amounts. */
@@ -61,7 +61,7 @@ export type TableData = {
   } | null;
   // What else could be said that no deal on the table would come to.
   others: string[];
-  // The gold each gains a turn from their cities, as their treasury shows it: the other's only with an embassy.
+  // The gold each gains a turn, as their treasury counts it (`goldPerTurn`): the other's only with an embassy.
   perTurn: { own: number; other: number | null };
 };
 
@@ -106,14 +106,6 @@ const nameOf = (value: unknown): string =>
 
 const sizeOf = (game: Game, city: City): number =>
   game.cityGrowth.getBy('city', city)[0]?.size() ?? 1;
-
-/** The gold `player` gains each turn from their cities, less what those cost to keep up. */
-export const goldPerTurn = (game: Game, player: Player): number =>
-  game.cities
-    .getByPlayer(player)
-    .flatMap((city) => city.yields())
-    .filter((cityYield) => cityYield instanceof Gold)
-    .reduce((total, cityYield) => total + cityYield.value(), 0);
 
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 export const perTurnOf = (
@@ -199,7 +191,9 @@ export const offersOf = (
           row: {
             ...row,
             most,
-            ...(terms[0] instanceof CityTerm
+            // What they can see of the other's cities is only ever how they were, unless they have an embassy.
+            ...(terms[0] instanceof CityTerm &&
+            (terms[0].from() === player || knowsOf(game, player, other))
               ? { size: sizeOf(game, terms[0].city()) }
               : {}),
           },
