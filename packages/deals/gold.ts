@@ -8,8 +8,9 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Term from '@civ-clone/core-deal/Term';
 
+// Exactly Gold, as gold each turn is paid (`treasuryOf`).
 const isGold = (Type: ReturnType<PlayerTreasury['yield']>): boolean =>
-  Type === Gold || Type.prototype instanceof Gold;
+  Type === Gold;
 
 /** What `terms` come to for `player`, in gold each turn: less than 0 where they pay. What goes into research is gone. */
 export const goldIn = (terms: Term[], player: Player): number =>

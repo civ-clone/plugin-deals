@@ -8,7 +8,8 @@ const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 const EachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm"));
 const Gold_1 = __importDefault(require("@civ-clone/base-city-yield-gold/Gold"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
-const isGold = (Type) => Type === Gold_1.default || Type.prototype instanceof Gold_1.default;
+// Exactly Gold, as gold each turn is paid (`treasuryOf`).
+const isGold = (Type) => Type === Gold_1.default;
 /** What `terms` come to for `player`, in gold each turn: less than 0 where they pay. What goes into research is gone. */
 const goldIn = (terms, player) => terms.reduce((total, term) => !(term instanceof EachTurnTerm_1.default)
     ? total
