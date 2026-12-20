@@ -1937,6 +1937,41 @@ describe('what a deal on the table does besides', (): void => {
     );
   });
 
+  it('says what it would give for something, and gives it', async (): Promise<void> => {
+    const bronze = { id: 'AdvanceTerm:own:Bronze' },
+      talks = await asking({ known: [[Bronze], [], []], feeling: 30 }),
+      said = talks.negotiation.interactions().length,
+      reply = talks.ask(bronze);
+
+    expect(talks.negotiation.interactions().length).equal(said);
+    expect(reply.would).equal('instead');
+    expect(reply.put.map(({ id }: { id: string }) => id)).members([
+      'GoldTerm:other',
+      'AdvanceTerm:own:Bronze',
+    ]);
+    expect(talks.ask(...reply.put)).eql({ would: 'agreed' });
+    expect(await talks.put(...reply.put)).eql(['Accept TableDeal']);
+
+    // Gold, which is on its own menu as a present.
+    const paid = await asking({ known: [[], [Writing], []] }),
+      given = paid.ask({ id: 'GoldTerm:own', amount: 400 });
+
+    expect(given).eql({
+      would: 'instead',
+      put: [
+        { id: 'AdvanceTerm:other:Writing' },
+        { id: 'GoldTerm:own', amount: 400 },
+      ],
+    });
+    expect(await paid.put(...given.put)).eql(['Accept TableDeal']);
+
+    // With nothing for it, it would still take it.
+    const broke = await asking({ known: [[Bronze], [], []], gold: [0, 0, 0] });
+
+    expect(broke.ask(bronze)).eql({ would: 'nothing' });
+    expect((await broke.put(bronze))[0]).match(/^Accept/);
+  });
+
   it('answers before long, however much is asked for', async (): Promise<void> => {
     const many = (name: string) =>
         Array.from(

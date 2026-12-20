@@ -33,11 +33,17 @@ i18next.addResources('en', 'default', {
   'Deals.put': 'Propose this deal',
   'Deals.accept': 'Accept this deal',
   'Deals.would': 'What would make this work?',
+  // With something on one side only.
+  'Deals.would_own': 'What would you give me for this?',
+  'Deals.would_other': 'What do you want for this?',
   // What the leader says to that.
   'Deals.would.agreed': 'We would agree to this as it is.',
   'Deals.would.asks':
     'We might, for something in return. Propose it, and we will say what.',
   'Deals.would.instead': 'We would agree to what is on the table now.',
+  'Deals.would.instead_own':
+    'For this, we would give you what is on the table now.',
+  'Deals.would.instead_other': 'For this, we want what is on the table now.',
   'Deals.would.instead-without':
     'We would agree to what is on the table now, without {{names}}.',
   'Deals.would.never': 'Nothing you could add would make us agree to this.',
@@ -45,6 +51,8 @@ i18next.addResources('en', 'default', {
     'We would not agree to {{names}}, whatever you gave us.',
   'Deals.would.never-take':
     'We would not accept {{names}}, whatever came with it.',
+  'Deals.would.nothing':
+    'We would take this, but we have nothing to offer you for it.',
   'Deals.would.short':
     'You have nothing more to offer that would make this worth our while.',
 

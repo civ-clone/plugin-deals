@@ -1083,6 +1083,18 @@ describe('a leader’s own meeting under Civilization', (): void => {
 
     const least = Math.ceil(wants * SETTLES_FOR);
 
+    // While it demands something, it isn't asked what it would give for it.
+    expect(
+      askedOn(
+        set.game,
+        person,
+        negotiation
+          .nextSteps()
+          .map((step, index) => ({ id: String(index), step })),
+        [{ id: 'GoldTerm:own', amount: least }]
+      )
+    ).eql({ would: 'agreed' });
+
     // Too little: the demand still stands, unanswered.
     expect(
       await put(negotiation, set, new GoldTerm(person, computer, least - 1))

@@ -261,9 +261,11 @@ exports.putOn = putOn;
  * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
  *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
  *  agreed to.
+ *
+ * Where only the player gives anything, they are asking what they would get for it.
  */
 const askedOn = (game, player, choices, put) => {
-    var _a, _b, _c;
+    var _a, _b;
     const open = openIn(choices, player);
     if (open === null || !Array.isArray(put)) {
         return { failure: 'gone', id: null };
@@ -283,7 +285,29 @@ const askedOn = (game, player, choices, put) => {
         };
     }
     // As putting it would go: to the rule set's own talks, where it comes to the same as something on their menu.
-    const askAbout = (asked) => (0, table_1.wouldTake)(game, negotiation, asked, blank, (0, reply_1.sameIn)(asked, steps)), would = askAbout(deal);
+    const askAbout = (asked) => (0, table_1.wouldTake)(game, negotiation, asked, blank, (0, reply_1.sameIn)(asked, steps)), 
+    // `made` as the player would put it, or `null` where it isn't all theirs to put, or wouldn't do put by them.
+    putInstead = (made) => {
+        var _a;
+        const instead = (0, exports.putOf)(made, player, offers), terms = (0, exports.termsPut)(offers, instead);
+        return 'failure' in terms ||
+            terms.length !== made.terms().length ||
+            ((_a = askAbout(new Deal_1.default(player, other, ...terms))) === null || _a === void 0 ? void 0 : _a.would) !== 'agreed'
+            ? null
+            : instead;
+    }, isGiving = deal
+        .terms()
+        .every((term) => !term.isTreaty() && term.from() === player), would = askAbout(deal);
+    if (isGiving && (would === null || would === void 0 ? void 0 : would.would) === 'agreed') {
+        const given = (0, table_1.wouldGive)(game, negotiation, deal, (0, reply_1.sameIn)(deal, steps));
+        if (given === null) {
+            return would;
+        }
+        const instead = given.would === 'instead' ? putInstead(given.deal) : null;
+        return instead === null
+            ? { would: 'nothing' }
+            : { would: 'instead', put: instead };
+    }
     if (would === null) {
         return { failure: 'gone', id: null };
     }
@@ -298,14 +322,10 @@ const askedOn = (game, player, choices, put) => {
     if (would.would !== 'instead') {
         return would;
     }
-    const instead = (0, exports.putOf)(would.deal, player, offers), made = (0, exports.termsPut)(offers, instead);
-    // Something it wants isn't the player's to put, or it wouldn't do put by them.
-    if ('failure' in made ||
-        made.length !== would.deal.terms().length ||
-        ((_c = askAbout(new Deal_1.default(player, other, ...made))) === null || _c === void 0 ? void 0 : _c.would) !== 'agreed') {
-        return { would: 'never', ids: [] };
-    }
-    return { would: 'instead', put: instead };
+    const instead = putInstead(would.deal);
+    return instead === null
+        ? { would: 'never', ids: [] }
+        : { would: 'instead', put: instead };
 };
 exports.askedOn = askedOn;
 //# sourceMappingURL=rows.js.map

@@ -251,6 +251,9 @@ const talksWith = async (person: any, other: any): Promise<any> => {
             ],
           ]),
           ...table.both.map((row) => [row.kind, [{ id: row.id }]]),
+          ...table.own.flatMap((row) =>
+            [20, 500].map((of) => [`giving ${row.kind}`, [amount(row, of)]])
+          ),
           ...table.other
             .slice(1)
             .map((row, index) => [
@@ -283,7 +286,11 @@ const talksWith = async (person: any, other: any): Promise<any> => {
           took = Number(process.hrtime.bigint() - since) / 1e6,
           would = reply.would ?? `failure ${reply.failure}`,
           suggestion =
-            would === 'instead' ? reply.put : would === 'agreed' ? put : null;
+            would === 'instead'
+              ? reply.put
+              : ['agreed', 'nothing'].includes(would)
+              ? put
+              : null;
 
         slowest = Math.max(slowest, took);
         said[sort] ??= {};

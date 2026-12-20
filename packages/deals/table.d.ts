@@ -78,6 +78,15 @@ export type Would =
   | {
       would: 'short';
     };
+/** What a computer player would give for something, if anything. */
+export type WouldGive =
+  | {
+      would: 'instead';
+      deal: Deal;
+    }
+  | {
+      would: 'nothing';
+    };
 /**
  * What the computer player in `negotiation` would say to `deal`, if the person put it on `blank`, or `null` where there is
  *  nobody to say. Nothing is said in the talks, so it costs no patience. `same` is the step of the rule set's own that
@@ -90,6 +99,17 @@ export declare const wouldTake: (
   blank: TableDeal,
   same?: IAction | null
 ) => Would | null;
+/**
+ * What the computer player in `negotiation` would give for `deal`, on which only the person gives anything (`giveFor`). It
+ *  is only for when it's asked: put as it is, `deal` is a present, and taken as one. It is `null` where they can't ask that:
+ *  what it raised has to be met or refused first. `same` is as for `wouldTake`.
+ */
+export declare const wouldGive: (
+  game: Game,
+  negotiation: Negotiation,
+  deal: Deal,
+  same?: IAction | null
+) => WouldGive | null;
 /**
  * What the computer player raised and the person hasn't answered, having gone to the table instead, or `null`. Nothing
  *  but the table's own deals can come after it.

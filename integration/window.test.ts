@@ -345,7 +345,8 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     told = () => asks.element.querySelector('.deals-told')?.textContent ?? null,
     markedAs = (how: string) =>
       asks.element.querySelectorAll(`.deals-${how}`).length,
-    work = 'What would make this work';
+    work = 'What would make this work',
+    give = 'What would you give me for this';
 
   await settled();
   expect(
@@ -354,8 +355,8 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     true
   );
   asks.press('World map');
-  asks.press(work);
-  asks.press(work);
+  asks.press(give);
+  asks.press(give);
   asks.press('Propose');
   await settled();
   expect(
@@ -433,14 +434,14 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
 
   await settled();
   taken.press('World map');
-  taken.press(work);
+  taken.press(give);
   await settled();
   expect(
     'what they would never take is said as that',
     taken.element.querySelector('.deals-told')?.textContent,
     'Frederick: We would not accept a map of the world, whatever came with it.'
   );
-  taken.press(work);
+  taken.press(give);
   await settled();
   expect(
     'that they would name a price once it is put, is said so',
@@ -453,6 +454,66 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
       'Propose this deal',
     ]
   );
+
+  const sided = open({
+      choiceId: 'sided',
+      replies: [
+        {
+          would: 'instead',
+          put: [{ id: 'GoldTerm:other', amount: 40 }, { id: 'MapsTerm:own' }],
+        },
+        { would: 'nothing' },
+        {
+          would: 'instead',
+          put: [{ id: 'GoldTerm:other', amount: 50 }, { id: 'MapsTerm:own' }],
+        },
+      ],
+    }),
+    button = () =>
+      sided.element.querySelector('[data-key="would"]')?.textContent,
+    saysNow = () => sided.element.querySelector('.deals-told')?.textContent,
+    // Each takes the rest of them with it, as they are drawn again.
+    clear = () => {
+      for (
+        let one = sided.element.querySelector('.deals-remove');
+        one !== null;
+        one = sided.element.querySelector('.deals-remove')
+      ) {
+        one.dispatchEvent(new Event('click', { bubbles: true }));
+      }
+    };
+
+  await settled();
+
+  const labels = [button()];
+
+  sided.press('World map');
+  labels.push(button());
+  sided.press(give);
+  await settled();
+  labels.push(saysNow(), button());
+  clear();
+  sided.press('World map');
+  sided.press(give);
+  await settled();
+  labels.push(saysNow());
+  clear();
+  sided.element
+    .querySelector('.deals-other .deals-add button')!
+    .dispatchEvent(new Event('click', { bubbles: true }));
+  labels.push(button());
+  sided.press('What do you want for this');
+  await settled();
+  labels.push(saysNow());
+  expect('what is asked is what the table has on it', labels, [
+    'What would make this work?',
+    'What would you give me for this?',
+    'Frederick: For this, we would give you what is on the table now.',
+    'What would make this work?',
+    'Frederick: We would take this, but we have nothing to offer you for it.',
+    'What do you want for this?',
+    'Frederick: For this, we want what is on the table now.',
+  ]);
 
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
 

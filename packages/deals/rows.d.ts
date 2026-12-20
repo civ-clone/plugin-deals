@@ -48,7 +48,8 @@ export type PutFailure = {
 /**
  * What the other player says when asked what would make a deal work: it would do as it is, that they would want something for
  *  it that they only name once it's put, what to put in its place, that
- *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way.
+ *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way. Asked what
+ *  they would give for what only the player gives, it may be that they'd take it, for `nothing`.
  */
 export type WouldReply =
   | {
@@ -64,6 +65,9 @@ export type WouldReply =
   | {
       would: 'never';
       ids: string[];
+    }
+  | {
+      would: 'nothing';
     }
   | {
       would: 'short';
@@ -140,6 +144,8 @@ export declare const putOn: (
  * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
  *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
  *  agreed to.
+ *
+ * Where only the player gives anything, they are asking what they would get for it.
  */
 export declare const askedOn: (
   game: Game,

@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.counterTo = exports.wantedBy = void 0;
+exports.counterTo = exports.wantedBy = exports.PUT_TOGETHER = exports.ROUNDED_TO = void 0;
 const judge_1 = require("./judge");
 const worth_1 = require("./worth");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
@@ -16,9 +16,9 @@ const amounts_1 = require("./amounts");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const terms_1 = require("@civ-clone/core-deal/terms");
 /** What a price is rounded up to, where whoever pays it has that much. */
-const ROUNDED_TO = 5;
+exports.ROUNDED_TO = 5;
 /** How many things may be asked for at once to make up for what gold can't. */
-const PUT_TOGETHER = 4;
+exports.PUT_TOGETHER = 4;
 /** Asked for more things than this, they don't look at going without each in turn until the dearest are off it. */
 const LOOKED_AT = 8;
 /** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
@@ -29,7 +29,7 @@ const wantedBy = (refusals) => refusals.flatMap(({ wants }) => wants === undefin
         : [wants]);
 exports.wantedBy = wantedBy;
 const half = (amount) => Math.floor(amount / 2);
-const roundedUp = (amount) => Math.ceil(amount / ROUNDED_TO) * ROUNDED_TO;
+const roundedUp = (amount) => Math.ceil(amount / exports.ROUNDED_TO) * exports.ROUNDED_TO;
 /** `terms` with no gold but the difference, where both pay some. */
 const netted = (terms, player, other) => {
     const gold = terms.filter((term) => term instanceof GoldTerm_1.default), paid = gold.reduce((total, term) => total + (term.from() === player ? term.amount() : 0 - term.amount()), 0);
@@ -142,7 +142,7 @@ before = []) => {
                 return null;
             }
             // What isn't given needs no margin on it either.
-            const less = by / (1 + (0, worth_1.marginWith)(game, player, other)), left = Math.floor((given.amount() - less) / ROUNDED_TO) * ROUNDED_TO;
+            const less = by / (1 + (0, worth_1.marginWith)(game, player, other)), left = Math.floor((given.amount() - less) / exports.ROUNDED_TO) * exports.ROUNDED_TO;
             return left > 0
                 ? [...without(given), new GoldTerm_1.default(player, other, left)]
                 : null;
@@ -231,7 +231,7 @@ before = []) => {
     // All their gold alone isn't enough, nor any one advance: several things, with gold for what is left.
     const added = [];
     let short = by;
-    while (added.length < PUT_TOGETHER) {
+    while (added.length < exports.PUT_TOGETHER) {
         const left = [AdvanceTerm_1.default, MapsTerm_1.default]
             .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
             .filter((choice) => ![...terms, ...added].some((term) => term.isSameAs(choice)))
