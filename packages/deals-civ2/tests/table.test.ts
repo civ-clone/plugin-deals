@@ -72,6 +72,7 @@ import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import { MapMaking } from '@civ-clone/base-science-advance-mapmaking/MapMaking';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import DealRefused from '@civ-clone/deals/Rules/DealRefused';
 import { marginWith } from '@civ-clone/deals/worth';
 import { priced } from '../price';
 import { proposals } from '@civ-clone/civ2-diplomacy/lib/proposals';
@@ -1964,6 +1965,37 @@ describe('what a deal on the table does besides', (): void => {
       ],
     });
     expect(await paid.put(...given.put)).eql(['Accept TableDeal']);
+
+    // Promised more than they have, it says how much it would count on, whether it has anything for that or not.
+    for (const known of [[], [Writing]]) {
+      const promised = await asking({
+          known: [[], known, []],
+          gold: [100, 1000, 0],
+        }),
+        counted = promised.ask({ id: 'GoldEachTurnTerm:own', amount: 90 }),
+        { amount } = counted.put.find(
+          ({ id }: { id: string }) => id === 'GoldEachTurnTerm:own'
+        );
+
+      expect(counted.would).equal('instead');
+      expect(amount).within(1, 20);
+      expect(await promised.put(...counted.put)).eql(['Accept TableDeal']);
+    }
+
+    // It only says what it would agree to put by them.
+    const turned = await asking({ known: [[Bronze], [], []] }, ({ game }) =>
+      game.rules.register(
+        new DealRefused(
+          new Effect((deal: Deal, player: Player) =>
+            deal.by() !== player && deal.terms(player).length > 0
+              ? { reason: 'test', term: deal.terms(player)[0] }
+              : null
+          )
+        )
+      )
+    );
+
+    expect(turned.ask(bronze)).eql({ would: 'nothing' });
 
     // With nothing for it, it would still take it.
     const broke = await asking({ known: [[Bronze], [], []], gold: [0, 0, 0] });

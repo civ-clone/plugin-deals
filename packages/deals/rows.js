@@ -298,14 +298,17 @@ const askedOn = (game, player, choices, put) => {
     }, isGiving = deal
         .terms()
         .every((term) => !term.isTreaty() && term.from() === player), would = askAbout(deal);
-    if (isGiving && (would === null || would === void 0 ? void 0 : would.would) === 'agreed') {
+    // Short of it, they may only have promised more than they have.
+    if (isGiving && ((would === null || would === void 0 ? void 0 : would.would) === 'agreed' || (would === null || would === void 0 ? void 0 : would.would) === 'short')) {
         const given = (0, table_1.wouldGive)(game, negotiation, deal, (0, reply_1.sameIn)(deal, steps));
         if (given === null) {
             return would;
         }
         const instead = given.would === 'instead' ? putInstead(given.deal) : null;
         return instead === null
-            ? { would: 'nothing' }
+            ? would.would === 'agreed'
+                ? { would: 'nothing' }
+                : would
             : { would: 'instead', put: instead };
     }
     if (would === null) {

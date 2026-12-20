@@ -187,6 +187,14 @@ const registerTable = (game, prefix, own, talks) => {
                 : whyNot(negotiation, computer, deal, least);
         }, isAsked);
     }, 
+    // `deal` with no more of anything on it than the computer player would count on the person for.
+    keptTo = (deal, computer) => {
+        const judged = (0, judge_1.judge)(game, deal, computer), refusals = judged.answer === 'refused' ? judged.refusals : [], lowered = new Map(refusals.flatMap(({ atMost, term }) => atMost === undefined || term === null ? [] : [[term, atMost]]));
+        // Each time there is less of something, so it ends.
+        return refusals.length === 0 || lowered.size < refusals.length
+            ? deal
+            : keptTo(new Deal_1.default(deal.by(), deal.other(), ...deal.terms().map((term) => { var _a; return (_a = lowered.get(term)) !== null && _a !== void 0 ? _a : term; })), computer);
+    }, 
     // The computer player's answer to a deal the person put.
     answerTo = (negotiation, computer, put) => {
         const deal = put.deal(), answer = deal === null ? null : would(negotiation, computer, deal, put);
@@ -304,10 +312,12 @@ const registerTable = (game, prefix, own, talks) => {
                     (0, exports.raisedIn)(negotiation, sides.computer) !== null
                     ? null
                     : talks.during(negotiation, () => {
-                        const given = (0, giveFor_1.giveFor)(game, deal, sides.computer);
-                        return given === null
-                            ? { would: 'nothing' }
-                            : { would: 'instead', deal: given };
+                        const kept = keptTo(deal, sides.computer), given = (0, giveFor_1.giveFor)(game, kept, sides.computer);
+                        return given !== null
+                            ? { would: 'instead', deal: given }
+                            : kept !== deal
+                                ? { would: 'instead', deal: kept }
+                                : { would: 'nothing' };
                     }, true);
             },
         },

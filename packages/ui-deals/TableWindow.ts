@@ -593,12 +593,18 @@ export class TableWindow extends Window {
                   ...asText,
                 })
               : t(`Deals.would.${reply.would}`, {
-                  // Something more than there was, from the side with nothing on it.
-                  context: instead.some(
-                    ({ id }) => !put.some((one) => one.id === id)
-                  )
-                    ? only
-                    : undefined,
+                  // Only where it's the side with nothing on it that gives something now.
+                  context:
+                    instead.length > put.length &&
+                    instead.every(
+                      ({ id }) =>
+                        put.some((one) => one.id === id) ||
+                        data[only === 'own' ? 'other' : 'own'].some(
+                          (row) => row.id === id
+                        )
+                    )
+                      ? only
+                      : undefined,
                 });
 
         this.#failure = null;

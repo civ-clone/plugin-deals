@@ -55,7 +55,7 @@ much it has, as they could by putting one deal after another.
 With something on only one side, the same button asks for the other. **What do you want for this?** has the computer player
 name its price for what it would give. **What would you give me for this?** has it say what it would give for what the
 player would (`giveFor`): as much gold as it would agree to, or advances and its map where it hasn't that much, or gold each
-turn for what runs. Without an embassy it offers gold only where it has enough for all it would pay, as less would say how
+turn for what runs. Without an embassy it offers gold only where it has enough for all it would pay, or for all that is left to pay on top of an advance, as less would say how
 much it has. It may have nothing to offer, though it would take what it's given. Proposed as it is, that is still a present.
 
 Computer players that trade with each other pay gold each turn for what runs over time, such as a loan, and ask for no

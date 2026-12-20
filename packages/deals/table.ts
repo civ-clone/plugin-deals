@@ -370,6 +370,28 @@ export const registerTable = (
         isAsked
       );
     },
+    // `deal` with no more of anything on it than the computer player would count on the person for.
+    keptTo = (deal: Deal, computer: Player): Deal => {
+      const judged = judge(game, deal, computer),
+        refusals = judged.answer === 'refused' ? judged.refusals : [],
+        lowered = new Map(
+          refusals.flatMap(({ atMost, term }): [Term, Term][] =>
+            atMost === undefined || term === null ? [] : [[term, atMost]]
+          )
+        );
+
+      // Each time there is less of something, so it ends.
+      return refusals.length === 0 || lowered.size < refusals.length
+        ? deal
+        : keptTo(
+            new Deal(
+              deal.by(),
+              deal.other(),
+              ...deal.terms().map((term) => lowered.get(term) ?? term)
+            ),
+            computer
+          );
+    },
     // The computer player's answer to a deal the person put.
     answerTo = (
       negotiation: Negotiation,
@@ -553,11 +575,14 @@ export const registerTable = (
           : talks.during(
               negotiation,
               (): WouldGive => {
-                const given = giveFor(game, deal, sides.computer);
+                const kept = keptTo(deal, sides.computer),
+                  given = giveFor(game, kept, sides.computer);
 
-                return given === null
-                  ? { would: 'nothing' }
-                  : { would: 'instead', deal: given };
+                return given !== null
+                  ? { would: 'instead', deal: given }
+                  : kept !== deal
+                  ? { would: 'instead', deal: kept }
+                  : { would: 'nothing' };
               },
               true
             );

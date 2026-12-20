@@ -502,7 +502,8 @@ export const askedOn = (
       .every((term) => !term.isTreaty() && term.from() === player),
     would = askAbout(deal);
 
-  if (isGiving && would?.would === 'agreed') {
+  // Short of it, they may only have promised more than they have.
+  if (isGiving && (would?.would === 'agreed' || would?.would === 'short')) {
     const given = wouldGive(game, negotiation, deal, sameIn(deal, steps));
 
     if (given === null) {
@@ -512,7 +513,9 @@ export const askedOn = (
     const instead = given.would === 'instead' ? putInstead(given.deal) : null;
 
     return instead === null
-      ? { would: 'nothing' }
+      ? would.would === 'agreed'
+        ? { would: 'nothing' }
+        : would
       : { would: 'instead', put: instead };
   }
 

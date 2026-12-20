@@ -1154,6 +1154,43 @@ describe('giveFor', (): void => {
     expect(given(set, new GoldEachTurnTerm(person, computer, 5))).equal(null);
   });
 
+  it('promises no more than half of its gold each turn, and gives no more than a few things', (): void => {
+    const set = setUpWith([0, 60], [[], []]),
+      { game, person, computer } = set;
+
+    class Loan extends Term {
+      runs(): boolean {
+        return true;
+      }
+    }
+
+    game.rules.register(
+      new TermValue(
+        new Criterion((term: Term): boolean => term instanceof Loan) as any,
+        new Effect((term: Term, player: Player): number =>
+          player === computer ? 1e5 : 0
+        ) as any
+      )
+    );
+
+    const [promised] = giveFor(
+      game,
+      new Deal(person, computer, new Loan(person, computer)),
+      computer
+    )!.terms(computer) as GoldEachTurnTerm[];
+
+    expect(promised.amount()).within(1, 30);
+
+    const many = setUpWith(
+      [1e5, 0],
+      [[], [Writing, Bronze, Pottery, Masonry, Currency, Alphabet]]
+    );
+
+    expect(given(many, new GoldTerm(many.person, many.computer, 50000))).length(
+      5
+    );
+  });
+
   it('matches research, and says so', (): void => {
     const set = setUpWith([1000, 1000], [[], []]);
 
