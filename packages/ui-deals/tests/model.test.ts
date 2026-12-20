@@ -50,6 +50,17 @@ describe('the table as it is put together', (): void => {
     expect(model.on('own').map(({ amount }) => amount)).eql([30]);
   });
 
+  it('starts a kind it knows nothing of at a few, or at what there is if that’s fewer', (): void => {
+    const lent = (key: string, most: number | null) =>
+        row('ResourceTerm', key, 'other', { amount: 1, most }),
+      model = new TableModel(
+        table({ other: [lent('a', null), lent('b', 9), lent('c', 3)] })
+      );
+
+    ['a', 'b', 'c'].forEach((key) => model.add(`ResourceTerm:other:${key}`));
+    expect(model.on('other').map(({ amount }) => amount)).eql([4, 4, 3]);
+  });
+
   it('won’t have an amount that isn’t whole, or is more than there is', (): void => {
     const model = new TableModel(table());
 

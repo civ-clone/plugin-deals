@@ -68,7 +68,7 @@ export class TableModel {
       id,
       row.amount === null
         ? null
-        : Math.min(STARTS_AT[row.kind] ?? 50, row.most ?? Infinity)
+        : Math.min(STARTS_AT[row.kind] ?? A_FEW, row.most ?? Infinity)
     );
   }
 
@@ -135,11 +135,13 @@ export class TableModel {
   }
 }
 
-// What an amount starts at, by its kind.
-const STARTS_AT: { [kind: string]: number } = {
-  GoldEachTurnTerm: 2,
-  GoldTerm: 50,
-  JointResearchTerm: 2,
-};
+// What an amount starts at where its kind has none of its own below, such as a resource another add-on lends.
+const A_FEW = 4,
+  // What an amount starts at, by its kind.
+  STARTS_AT: { [kind: string]: number } = {
+    GoldEachTurnTerm: 2,
+    GoldTerm: 50,
+    JointResearchTerm: 2,
+  };
 
 export default TableModel;
