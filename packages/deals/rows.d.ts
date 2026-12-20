@@ -20,9 +20,10 @@ export type Row = {
   };
   amount: number | null;
 };
-/** One that can be put: with the most there is, where it's an amount and the player knows. */
+/** One that can be put: with the most there is, where it's an amount and the player knows, and a city's size. */
 export type RowOffered = Row & {
   most: number | null;
+  size?: number;
 };
 /** What is put: rows by their ids, with how much of those that are amounts. */
 export type Put = {
@@ -40,6 +41,10 @@ export type TableData = {
     decline: string | null;
   } | null;
   others: string[];
+  perTurn: {
+    own: number;
+    other: number | null;
+  };
 };
 export type PutFailure = {
   failure: DealFailureReason | 'empty' | 'gone' | 'lapsed';
@@ -72,6 +77,14 @@ export type WouldReply =
   | {
       would: 'short';
     };
+/** The gold `player` gains each turn from their cities, less what those cost to keep up. */
+export declare const goldPerTurn: (game: Game, player: Player) => number;
+/** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
+export declare const perTurnOf: (
+  game: Game,
+  player: Player,
+  other: Player
+) => TableData['perTurn'];
 /** `term` as `player` is told of it. */
 export declare const rowOf: (term: Term, player: Player) => Row;
 /** `terms` as `player` is told of them: a treaty once, and nothing for what's still to be picked. */

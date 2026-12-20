@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/ui-deals",
-  "version": "0.1.12",
+  "version": "0.1.13",
   "description": "What civ-clone's renderer shows of Deals: the table in the talks, where a player puts together what each side gives.",
   "repository": "git@github.com:civ-clone/plugin-deals.git",
   "author": "dom111 <dom111@users.noreply.github.com>",
@@ -26,7 +26,8 @@
     "@civ-clone/core-data-object": "^0.1.0",
     "@civ-clone/core-game": "^0.1.20",
     "@civ-clone/core-player": "^0.1.10",
-    "@civ-clone/deals": "^0.1.12",
+    "@civ-clone/deals": "^0.1.13",
+    "@civ-clone/ui-city": "*",
     "@civ-clone/ui-client": "*",
     "@civ-clone/ui-component-button": "*",
     "@civ-clone/ui-component-window": "*",

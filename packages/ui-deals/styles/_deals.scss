@@ -93,6 +93,25 @@
     }
   }
 
+  // As the city screen draws a yield's icon, beside the amount or on the button that adds it.
+  .yield-icon {
+    display: inline-flex;
+    line-height: 0;
+    margin-inline-end: 0.25em;
+    vertical-align: middle;
+
+    img {
+      image-rendering: pixelated;
+      width: var(--tileset-icon);
+    }
+  }
+
+  .deals-size {
+    font-weight: normal;
+    margin-inline-start: 0.3em;
+    opacity: 0.75;
+  }
+
   .deals-wrong {
     outline: 2px solid currentcolor;
     outline-offset: 2px;

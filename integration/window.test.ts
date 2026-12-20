@@ -4,6 +4,7 @@
 // Must stay first: `Window.ts` reads `document.body` as it loads.
 import { document } from './lib/dom';
 import './lib/interfaces';
+import './lib/artPacks';
 import i18nOptions from '@civ-clone/ui-game/app/i18nOptions';
 import i18next from 'i18next';
 
@@ -537,6 +538,49 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     'Frederick: We would agree to what is on the table now.',
     'Frederick: We would make it 20 gold, and agree to what is on the table now.',
   ]);
+
+  const shown = open({
+      choiceId: 'shown',
+      table: {
+        ...data,
+        own: [
+          row('GoldEachTurnTerm', 'own', { amount: 1, most: 1456 }),
+          row('JointResearchTerm', 'own', { amount: 1, most: 7 }),
+          row('CityTerm', 'own', {
+            about: { city: 'Athens', cityFounder: 'Greek' },
+            size: 6,
+          }),
+        ],
+        other: [row('GoldEachTurnTerm', 'other', { amount: 1, most: 40 })],
+        perTurn: { own: 53, other: null },
+      },
+    }),
+    mostShown = () =>
+      [...shown.element.querySelectorAll('.deals-on small')].map(
+        (small) => small.textContent
+      );
+
+  await settled();
+  expect(
+    'a city is shown with its size',
+    shown.find('Athens')?.textContent,
+    'Athens(6)'
+  );
+  shown.press('Gold each turn for joint research');
+  shown.press('Athens');
+  [...shown.element.querySelectorAll('.deals-add button')]
+    .filter((one) => one.textContent === 'Gold each turn')
+    .forEach((one) => one.dispatchEvent(new Event('click', { bubbles: true })));
+  expect(
+    'gold each turn is shown with what its giver gains a turn, where that is known, and research by the turn',
+    mostShown(),
+    ['up to 7 / turn', 'of 1,456 (+53 / turn)', 'of 40']
+  );
+  expect(
+    'each yield has its icon',
+    shown.element.querySelectorAll('.deals-on .yield-icon').length,
+    3
+  );
 
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
 
