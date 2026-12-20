@@ -19,11 +19,14 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Term from '@civ-clone/core-deal/Term';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { counterTo } from '../counter';
 import { expect } from 'chai';
+import { giveFor } from '../giveFor';
 import { termWorth } from '../worth';
 import BuildCost from '@civ-clone/core-city-build/Rules/BuildCost';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
@@ -1017,6 +1020,209 @@ describe('counterTo, for a person who is waiting on it', (): void => {
       'computer: 2 for research',
       'person: 2 for research',
     ]);
+  });
+});
+
+describe('giveFor', (): void => {
+  const setUpWith = (
+      gold: number[],
+      known: (typeof Advance)[][],
+      embassy: boolean = true
+    ) => {
+      const set = setUp(gold, known);
+
+      set.game.advances.register(...known.flat());
+
+      if (embassy) {
+        set.game.rules.register(
+          new HasEmbassy(new Effect((): boolean => true))
+        );
+      }
+
+      return set;
+    },
+    given = (
+      { game, person, computer }: ReturnType<typeof setUp>,
+      ...terms: Term[]
+    ): string[] | null => {
+      const made = giveFor(
+        game,
+        new Deal(person, computer, ...terms),
+        computer
+      );
+
+      if (made !== null) {
+        expect(judge(game, made, computer).answer).equal('agreed');
+        expect(checkDeal(made, game.rules)).equal(null);
+        // It keeps no more back than the rounding.
+        expect(made.terms(person)).eql(terms);
+      }
+
+      return say(made);
+    };
+
+  it('pays gold for an advance, as much as it would agree to', (): void => {
+    const set = setUpWith([0, 1000], [[Bronze], [Writing]]),
+      { game, person, computer } = set,
+      bronze = new AdvanceTerm(person, computer, Bronze),
+      made = giveFor(game, new Deal(person, computer, bronze), computer)!,
+      [gold] = made.terms(computer) as GoldTerm[],
+      pays = (amount: number) =>
+        judge(
+          game,
+          new Deal(
+            computer,
+            person,
+            new GoldTerm(computer, person, amount),
+            bronze
+          ),
+          computer
+        ).answer;
+
+    expect(given(set, bronze)).eql([
+      `computer: ${gold.amount()}`,
+      'person: Bronze',
+    ]);
+    expect([pays(gold.amount()), pays(gold.amount() + 5)]).eql([
+      'agreed',
+      'short',
+    ]);
+    // The same as it comes to if asked for all it has.
+    expect(
+      say(
+        counterTo(
+          game,
+          new Deal(
+            person,
+            computer,
+            bronze,
+            new GoldTerm(computer, person, 1000)
+          ),
+          computer
+        )
+      )
+    ).include(`computer: ${gold.amount()}`);
+  });
+
+  it('gives an advance where it hasn’t the gold', (): void => {
+    const set = setUpWith([0, 10], [[Bronze, Pottery], [Writing]]),
+      both = [Bronze, Pottery].map(
+        (AdvanceType) => new AdvanceTerm(set.person, set.computer, AdvanceType)
+      );
+
+    expect(given(set, ...both)).include('computer: Writing');
+  });
+
+  it('gives an advance for gold, and never gold', (): void => {
+    const set = setUpWith([500, 500], [[], [Writing]]);
+
+    expect(given(set, new GoldTerm(set.person, set.computer, 300))).eql([
+      'computer: Writing',
+      'person: 300',
+    ]);
+    expect(given(set, new GoldTerm(set.person, set.computer, 5))).equal(null);
+  });
+
+  it('pays each turn for what runs, and nothing at once', (): void => {
+    const set = setUpWith([500, 5000], [[], [Writing]]),
+      { game, person, computer } = set;
+
+    class Loan extends Term {
+      runs(): boolean {
+        return true;
+      }
+    }
+
+    game.rules.register(
+      new TermValue(
+        new Criterion((term: Term): boolean => term instanceof Loan) as any,
+        new Effect((term: Term, player: Player): number =>
+          player === computer ? 200 : 0
+        ) as any
+      )
+    );
+
+    const made = giveFor(
+      game,
+      new Deal(person, computer, new Loan(person, computer)),
+      computer
+    )!;
+
+    expect(made.terms(computer)).length(1);
+    expect(made.terms(computer)[0]).instanceOf(GoldEachTurnTerm);
+    // Nor is gold each turn paid for with more of it.
+    expect(given(set, new GoldEachTurnTerm(person, computer, 5))).equal(null);
+  });
+
+  it('promises no more than half of its gold each turn, and gives no more than a few things', (): void => {
+    const set = setUpWith([0, 60], [[], []]),
+      { game, person, computer } = set;
+
+    class Loan extends Term {
+      runs(): boolean {
+        return true;
+      }
+    }
+
+    game.rules.register(
+      new TermValue(
+        new Criterion((term: Term): boolean => term instanceof Loan) as any,
+        new Effect((term: Term, player: Player): number =>
+          player === computer ? 1e5 : 0
+        ) as any
+      )
+    );
+
+    const [promised] = giveFor(
+      game,
+      new Deal(person, computer, new Loan(person, computer)),
+      computer
+    )!.terms(computer) as GoldEachTurnTerm[];
+
+    expect(promised.amount()).within(1, 30);
+
+    const many = setUpWith(
+      [1e5, 0],
+      [[], [Writing, Bronze, Pottery, Masonry, Currency, Alphabet]]
+    );
+
+    expect(given(many, new GoldTerm(many.person, many.computer, 50000))).length(
+      5
+    );
+  });
+
+  it('matches research, and says so', (): void => {
+    const set = setUpWith([1000, 1000], [[], []]);
+
+    set.game.advances.register(Pottery, Bronze);
+
+    const made = given(set, new JointResearchTerm(set.person, set.computer, 3));
+
+    expect(made).include('computer: 3 for research');
+  });
+
+  it('has nothing for what it has nothing to pay with', (): void => {
+    const set = setUpWith([0, 0], [[Bronze], []]);
+
+    expect(given(set, new AdvanceTerm(set.person, set.computer, Bronze))).equal(
+      null
+    );
+  });
+
+  it('says nothing of how little gold it has to someone with no embassy', (): void => {
+    const offered = (gold: number, embassy: boolean) => {
+      const set = setUpWith([0, gold], [[Bronze], []], embassy);
+
+      return given(set, new AdvanceTerm(set.person, set.computer, Bronze));
+    };
+
+    expect([offered(37, false), offered(21, false), offered(0, false)]).eql([
+      null,
+      null,
+      null,
+    ]);
+    expect(offered(37, true)).eql(['computer: 35', 'person: Bronze']);
+    expect(offered(1000, false)).eql(offered(1000, true));
   });
 });
 

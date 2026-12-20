@@ -3,6 +3,10 @@ import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
+/** What a price is rounded up to, where whoever pays it has that much. */
+export declare const ROUNDED_TO = 5;
+/** How many things may be asked for at once to make up for what gold can't. */
+export declare const PUT_TOGETHER = 4;
 /** What `refusals` want added before there's anything to talk about. A treaty is put by both. */
 export declare const wantedBy: (refusals: Refusal[]) => Term[];
 /**

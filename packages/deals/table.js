@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.registerTable = exports.raisedIn = exports.wouldTake = exports.AGREED = void 0;
+exports.registerTable = exports.raisedIn = exports.wouldGive = exports.wouldTake = exports.AGREED = void 0;
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Accepted_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/Accepted"));
 const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
@@ -22,6 +22,7 @@ const TableDeal_1 = __importDefault(require("./TableDeal"));
 const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
 const settle_1 = require("@civ-clone/core-deal/settle");
 const counter_1 = require("./counter");
+const giveFor_1 = require("./giveFor");
 const judge_1 = require("./judge");
 const knows_1 = require("./knows");
 /** What the computer player says once a deal has taken the place of what it raised, before it goes on. */
@@ -37,7 +38,7 @@ const asks = new WeakMap();
  */
 const wouldTake = (game, negotiation, deal, blank, same = null) => {
     var _a;
-    for (const ask of (_a = asks.get(game)) !== null && _a !== void 0 ? _a : []) {
+    for (const { ask } of (_a = asks.get(game)) !== null && _a !== void 0 ? _a : []) {
         const would = ask(negotiation, deal, blank, same);
         if (would !== null) {
             return would;
@@ -46,6 +47,22 @@ const wouldTake = (game, negotiation, deal, blank, same = null) => {
     return null;
 };
 exports.wouldTake = wouldTake;
+/**
+ * What the computer player in `negotiation` would give for `deal`, on which only the person gives anything (`giveFor`). It
+ *  is only for when it's asked: put as it is, `deal` is a present, and taken as one. It is `null` where they can't ask that:
+ *  what it raised has to be met or refused first. `same` is as for `wouldTake`.
+ */
+const wouldGive = (game, negotiation, deal, same = null) => {
+    var _a;
+    for (const { give } of (_a = asks.get(game)) !== null && _a !== void 0 ? _a : []) {
+        const given = give(negotiation, deal, same);
+        if (given !== null) {
+            return given;
+        }
+    }
+    return null;
+};
+exports.wouldGive = wouldGive;
 // The deal a computer player would take in place of the one it refused.
 const counters = new WeakMap(), 
 // What the computer player raised that a deal has settled, and the answer that agreed the deal.
@@ -170,6 +187,14 @@ const registerTable = (game, prefix, own, talks) => {
                 : whyNot(negotiation, computer, deal, least);
         }, isAsked);
     }, 
+    // `deal` with no more of anything on it than the computer player would count on the person for.
+    keptTo = (deal, computer) => {
+        const judged = (0, judge_1.judge)(game, deal, computer), refusals = judged.answer === 'refused' ? judged.refusals : [], lowered = new Map(refusals.flatMap(({ atMost, term }) => atMost === undefined || term === null ? [] : [[term, atMost]]));
+        // Each time there is less of something, so it ends.
+        return refusals.length === 0 || lowered.size < refusals.length
+            ? deal
+            : keptTo(new Deal_1.default(deal.by(), deal.other(), ...deal.terms().map((term) => { var _a; return (_a = lowered.get(term)) !== null && _a !== void 0 ? _a : term; })), computer);
+    }, 
     // The computer player's answer to a deal the person put.
     answerTo = (negotiation, computer, put) => {
         const deal = put.deal(), answer = deal === null ? null : would(negotiation, computer, deal, put);
@@ -273,11 +298,28 @@ const registerTable = (game, prefix, own, talks) => {
     };
     asks.set(game, [
         ...((_a = asks.get(game)) !== null && _a !== void 0 ? _a : []),
-        (negotiation, deal, blank, same) => {
-            const sides = talks.sides(negotiation);
-            return sides === null
-                ? null
-                : would(negotiation, sides.computer, deal, blank, same);
+        {
+            ask: (negotiation, deal, blank, same) => {
+                const sides = talks.sides(negotiation);
+                return sides === null
+                    ? null
+                    : would(negotiation, sides.computer, deal, blank, same);
+            },
+            give: (negotiation, deal, same) => {
+                const sides = talks.sides(negotiation);
+                return sides === null ||
+                    same instanceof Accept_1.default ||
+                    (0, exports.raisedIn)(negotiation, sides.computer) !== null
+                    ? null
+                    : talks.during(negotiation, () => {
+                        const kept = keptTo(deal, sides.computer), given = (0, giveFor_1.giveFor)(game, kept, sides.computer);
+                        return given !== null
+                            ? { would: 'instead', deal: given }
+                            : kept !== deal
+                                ? { would: 'instead', deal: kept }
+                                : { would: 'nothing' };
+                    }, true);
+            },
         },
     ]);
     ownRules.forEach((rule) => rules.replace(rule.id(), Object.assign(new Step_1.default(rule.id(), rule.priority(), new Criterion_1.default((negotiation) => rule.enabled() &&

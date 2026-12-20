@@ -84,6 +84,23 @@ describe('the table as it is put together', (): void => {
     expect(units()).eql([['Legion', 1]]);
   });
 
+  it('says which side gives all there is, where only one does', (): void => {
+    const model = new TableModel(table()),
+      seen = [model.only()];
+
+    model.add('GoldTerm:own:');
+    seen.push(model.only());
+    model.add('PeaceTerm:both:');
+    seen.push(model.only());
+    model.remove('PeaceTerm:both:');
+    model.add('GoldTerm:other:');
+    seen.push(model.only());
+    model.remove('GoldTerm:own:');
+    seen.push(model.only());
+
+    expect(seen).eql([undefined, 'own', undefined, undefined, 'other']);
+  });
+
   it('is agreed to only while it is as the other player put it', (): void => {
     const start = [
         { id: 'GoldTerm:own:', amount: 20 },

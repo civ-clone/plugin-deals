@@ -86,6 +86,15 @@ export class TableModel {
     return this.#on.size === 0;
   }
 
+  /** The side that gives all there is on the table, where only one does and there's no treaty with it. */
+  only(): 'other' | 'own' | undefined {
+    const [own, other, both] = (['own', 'other', 'both'] as const).map(
+      (side) => this.on(side).length > 0
+    );
+
+    return both || own === other ? undefined : own ? 'own' : 'other';
+  }
+
   /** Whether every amount on it is one that can be put, or the one of `only`. */
   isWhole(only: string | null = null): boolean {
     return [...this.#on].every(([id, amount]) => {

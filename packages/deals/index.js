@@ -14,7 +14,7 @@ var __exportStar = (this && this.__exportStar) || function(m, exports) {
     for (var p in m) if (p !== "default" && !Object.prototype.hasOwnProperty.call(exports, p)) __createBinding(exports, m, p);
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.ownFailure = exports.blankIn = exports.wouldTake = exports.registerTable = exports.AGREED = exports.breakOffById = exports.agreedFor = exports.agreedBy = exports.BreakOffAgreement = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.withAmount = exports.amountOf = exports.aboutOf = exports.TableDeal = void 0;
+exports.kindsIn = exports.lookForDeals = exports.dealBetween = exports.sameDeal = exports.replyWith = exports.ownFailure = exports.blankIn = exports.wouldTake = exports.wouldGive = exports.registerTable = exports.AGREED = exports.giveFor = exports.breakOffById = exports.agreedFor = exports.agreedBy = exports.BreakOffAgreement = exports.worthOf = exports.trustIn = exports.judge = exports.counterTo = exports.withAmount = exports.amountOf = exports.aboutOf = exports.TableDeal = void 0;
 require("./registerRules");
 __exportStar(require("./Rules"), exports);
 var TableDeal_1 = require("./TableDeal");
@@ -35,9 +35,12 @@ Object.defineProperty(exports, "BreakOffAgreement", { enumerable: true, get: fun
 Object.defineProperty(exports, "agreedBy", { enumerable: true, get: function () { return agreed_1.agreedBy; } });
 Object.defineProperty(exports, "agreedFor", { enumerable: true, get: function () { return agreed_1.agreedFor; } });
 Object.defineProperty(exports, "breakOffById", { enumerable: true, get: function () { return agreed_1.breakOffById; } });
+var giveFor_1 = require("./giveFor");
+Object.defineProperty(exports, "giveFor", { enumerable: true, get: function () { return giveFor_1.giveFor; } });
 var table_1 = require("./table");
 Object.defineProperty(exports, "AGREED", { enumerable: true, get: function () { return table_1.AGREED; } });
 Object.defineProperty(exports, "registerTable", { enumerable: true, get: function () { return table_1.registerTable; } });
+Object.defineProperty(exports, "wouldGive", { enumerable: true, get: function () { return table_1.wouldGive; } });
 Object.defineProperty(exports, "wouldTake", { enumerable: true, get: function () { return table_1.wouldTake; } });
 var reply_1 = require("./reply");
 Object.defineProperty(exports, "blankIn", { enumerable: true, get: function () { return reply_1.blankIn; } });

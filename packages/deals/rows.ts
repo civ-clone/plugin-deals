@@ -20,7 +20,7 @@ import Unit from '@civ-clone/core-unit/Unit';
 import { blankIn, ownFailure, replyWith, sameIn } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { kindsIn } from './kinds';
-import { Would, wouldTake } from './table';
+import { Would, wouldGive, wouldTake } from './table';
 
 /** A step the player may take, by the id their page answers with. */
 export type Choice = { id: string; step: IAction };
@@ -69,13 +69,15 @@ export type PutFailure = {
 /**
  * What the other player says when asked what would make a deal work: it would do as it is, that they would want something for
  *  it that they only name once it's put, what to put in its place, that
- *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way.
+ *  nothing the player has would make up the difference, or that they won't, with the rows that are in the way. Asked what
+ *  they would give for what only the player gives, it may be that they'd take it, for `nothing`.
  */
 export type WouldReply =
   | { would: 'agreed' }
   | { would: 'asks' }
   | { would: 'instead'; put: Put[] }
   | { would: 'never'; ids: string[] }
+  | { would: 'nothing' }
   | { would: 'short' };
 
 // The most gold that can be put, so that no sum of it goes wrong.
@@ -445,6 +447,8 @@ export const putOn = (
  * What the other player would make of `put`, at a step with these `choices`, without its being said in the talks, or why it
  *  can't be put, as far as `player` may know. What it would take instead is only told where putting just that would be
  *  agreed to.
+ *
+ * Where only the player gives anything, they are asking what they would get for it.
  */
 export const askedOn = (
   game: Game,
@@ -482,7 +486,38 @@ export const askedOn = (
   // As putting it would go: to the rule set's own talks, where it comes to the same as something on their menu.
   const askAbout = (asked: Deal): Would | null =>
       wouldTake(game, negotiation, asked, blank, sameIn(asked, steps)),
+    // `made` as the player would put it, or `null` where it isn't all theirs to put, or wouldn't do put by them.
+    putInstead = (made: Deal): Put[] | null => {
+      const instead = putOf(made, player, offers),
+        terms = termsPut(offers, instead);
+
+      return 'failure' in terms ||
+        terms.length !== made.terms().length ||
+        askAbout(new Deal(player, other, ...terms))?.would !== 'agreed'
+        ? null
+        : instead;
+    },
+    isGiving = deal
+      .terms()
+      .every((term) => !term.isTreaty() && term.from() === player),
     would = askAbout(deal);
+
+  // Short of it, they may only have promised more than they have.
+  if (isGiving && (would?.would === 'agreed' || would?.would === 'short')) {
+    const given = wouldGive(game, negotiation, deal, sameIn(deal, steps));
+
+    if (given === null) {
+      return would;
+    }
+
+    const instead = given.would === 'instead' ? putInstead(given.deal) : null;
+
+    return instead === null
+      ? would.would === 'agreed'
+        ? { would: 'nothing' }
+        : would
+      : { would: 'instead', put: instead };
+  }
 
   if (would === null) {
     return { failure: 'gone', id: null };
@@ -501,17 +536,9 @@ export const askedOn = (
     return would;
   }
 
-  const instead = putOf(would.deal, player, offers),
-    made = termsPut(offers, instead);
+  const instead = putInstead(would.deal);
 
-  // Something it wants isn't the player's to put, or it wouldn't do put by them.
-  if (
-    'failure' in made ||
-    made.length !== would.deal.terms().length ||
-    askAbout(new Deal(player, other, ...made))?.would !== 'agreed'
-  ) {
-    return { would: 'never', ids: [] };
-  }
-
-  return { would: 'instead', put: instead };
+  return instead === null
+    ? { would: 'never', ids: [] }
+    : { would: 'instead', put: instead };
 };

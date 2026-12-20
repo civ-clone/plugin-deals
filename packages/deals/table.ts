@@ -22,6 +22,7 @@ import Term from '@civ-clone/core-deal/Term';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { counterTo, wantedBy } from './counter';
+import { giveFor } from './giveFor';
 import { judge } from './judge';
 import { knowsOf } from './knows';
 
@@ -88,6 +89,9 @@ export type Would =
   | { would: 'never'; terms: Term[] }
   | { would: 'short' };
 
+/** What a computer player would give for something, if anything. */
+export type WouldGive = { would: 'instead'; deal: Deal } | { would: 'nothing' };
+
 type Ask = (
   negotiation: Negotiation,
   deal: Deal,
@@ -95,8 +99,14 @@ type Ask = (
   same: IAction | null
 ) => Would | null;
 
+type Give = (
+  negotiation: Negotiation,
+  deal: Deal,
+  same: IAction | null
+) => WouldGive | null;
+
 // Who answers for the computer players in each game.
-const asks = new WeakMap<Game, Ask[]>();
+const asks = new WeakMap<Game, { ask: Ask; give: Give }[]>();
 
 /**
  * What the computer player in `negotiation` would say to `deal`, if the person put it on `blank`, or `null` where there is
@@ -110,11 +120,33 @@ export const wouldTake = (
   blank: TableDeal,
   same: IAction | null = null
 ): Would | null => {
-  for (const ask of asks.get(game) ?? []) {
+  for (const { ask } of asks.get(game) ?? []) {
     const would = ask(negotiation, deal, blank, same);
 
     if (would !== null) {
       return would;
+    }
+  }
+
+  return null;
+};
+
+/**
+ * What the computer player in `negotiation` would give for `deal`, on which only the person gives anything (`giveFor`). It
+ *  is only for when it's asked: put as it is, `deal` is a present, and taken as one. It is `null` where they can't ask that:
+ *  what it raised has to be met or refused first. `same` is as for `wouldTake`.
+ */
+export const wouldGive = (
+  game: Game,
+  negotiation: Negotiation,
+  deal: Deal,
+  same: IAction | null = null
+): WouldGive | null => {
+  for (const { give } of asks.get(game) ?? []) {
+    const given = give(negotiation, deal, same);
+
+    if (given !== null) {
+      return given;
     }
   }
 
@@ -338,6 +370,28 @@ export const registerTable = (
         isAsked
       );
     },
+    // `deal` with no more of anything on it than the computer player would count on the person for.
+    keptTo = (deal: Deal, computer: Player): Deal => {
+      const judged = judge(game, deal, computer),
+        refusals = judged.answer === 'refused' ? judged.refusals : [],
+        lowered = new Map(
+          refusals.flatMap(({ atMost, term }): [Term, Term][] =>
+            atMost === undefined || term === null ? [] : [[term, atMost]]
+          )
+        );
+
+      // Each time there is less of something, so it ends.
+      return refusals.length === 0 || lowered.size < refusals.length
+        ? deal
+        : keptTo(
+            new Deal(
+              deal.by(),
+              deal.other(),
+              ...deal.terms().map((term) => lowered.get(term) ?? term)
+            ),
+            computer
+          );
+    },
     // The computer player's answer to a deal the person put.
     answerTo = (
       negotiation: Negotiation,
@@ -503,12 +557,36 @@ export const registerTable = (
 
   asks.set(game, [
     ...(asks.get(game) ?? []),
-    (negotiation, deal, blank, same) => {
-      const sides = talks.sides(negotiation);
+    {
+      ask: (negotiation, deal, blank, same) => {
+        const sides = talks.sides(negotiation);
 
-      return sides === null
-        ? null
-        : would(negotiation, sides.computer, deal, blank, same);
+        return sides === null
+          ? null
+          : would(negotiation, sides.computer, deal, blank, same);
+      },
+      give: (negotiation, deal, same) => {
+        const sides = talks.sides(negotiation);
+
+        return sides === null ||
+          same instanceof Accept ||
+          raisedIn(negotiation, sides.computer) !== null
+          ? null
+          : talks.during(
+              negotiation,
+              (): WouldGive => {
+                const kept = keptTo(deal, sides.computer),
+                  given = giveFor(game, kept, sides.computer);
+
+                return given !== null
+                  ? { would: 'instead', deal: given }
+                  : kept !== deal
+                  ? { would: 'instead', deal: kept }
+                  : { would: 'nothing' };
+              },
+              true
+            );
+      },
     },
   ]);
 

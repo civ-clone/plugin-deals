@@ -15,10 +15,10 @@ import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 
 /** What a price is rounded up to, where whoever pays it has that much. */
-const ROUNDED_TO = 5;
+export const ROUNDED_TO = 5;
 
 /** How many things may be asked for at once to make up for what gold can't. */
-const PUT_TOGETHER = 4;
+export const PUT_TOGETHER = 4;
 
 /** Asked for more things than this, they don't look at going without each in turn until the dearest are off it. */
 const LOOKED_AT = 8;

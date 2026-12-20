@@ -420,9 +420,13 @@ export class TableWindow extends Window {
       would === undefined || model === null || standing
         ? []
         : [
-            named(t('Deals.would'), () => void this.#ask(), {
-              disabled: model.isEmpty() || !model.isWhole(),
-            }),
+            named(
+              t('Deals.would', { context: model.only() }),
+              () => void this.#ask(),
+              {
+                disabled: model.isEmpty() || !model.isWhole(),
+              }
+            ),
           ];
 
     asking.forEach((button) => {
@@ -556,6 +560,7 @@ export class TableWindow extends Window {
     const { ask, speaker } = this.#session.would!,
       data = this.#data!,
       put = this.#model!.put(),
+      only = this.#model!.only(),
       rows = (['own', 'other', 'both'] as const).flatMap((side) =>
         this.#model!.on(side)
       ),
@@ -587,7 +592,20 @@ export class TableWindow extends Window {
                   names: namesOf(wrong),
                   ...asText,
                 })
-              : t(`Deals.would.${reply.would}`);
+              : t(`Deals.would.${reply.would}`, {
+                  // Only where it's the side with nothing on it that gives something now.
+                  context:
+                    instead.length > put.length &&
+                    instead.every(
+                      ({ id }) =>
+                        put.some((one) => one.id === id) ||
+                        data[only === 'own' ? 'other' : 'own'].some(
+                          (row) => row.id === id
+                        )
+                    )
+                      ? only
+                      : undefined,
+                });
 
         this.#failure = null;
         this.#model = new TableModel(data, instead);
