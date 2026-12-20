@@ -1,10 +1,8 @@
 import { Row, rowsOfTerms } from './rows';
 import Action from '@civ-clone/core-player/Rules/Action';
 import Agreement, { agreements } from '@civ-clone/core-agreement/Agreement';
-import EachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
-import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import Player from '@civ-clone/core-player/Player';
 import PlayerAction from '@civ-clone/core-player/PlayerAction';
 import Term from '@civ-clone/core-deal/Term';

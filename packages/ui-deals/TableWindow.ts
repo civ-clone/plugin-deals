@@ -362,7 +362,12 @@ export class TableWindow extends Window {
           iconsOf(row)
         );
 
-        (made.querySelector('.btn-label') ?? made).append(...this.#sizeOf(row));
+        // Several of a name together have only their count, not each one's size.
+        if (left.length === 1) {
+          (made.querySelector('.btn-label') ?? made).append(
+            ...this.#sizeOf(row)
+          );
+        }
 
         return made;
       });
