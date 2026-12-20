@@ -3,12 +3,13 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = void 0;
+exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const City_1 = __importDefault(require("@civ-clone/core-city/City"));
+const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const Decline_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Decline"));
 const OpenTerm_1 = __importDefault(require("@civ-clone/core-deal/OpenTerm"));
 const Player_1 = __importDefault(require("@civ-clone/core-player/Player"));
@@ -20,7 +21,9 @@ const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiati
 const Unit_1 = __importDefault(require("@civ-clone/core-unit/Unit"));
 const reply_1 = require("./reply");
 const terms_1 = require("@civ-clone/core-deal/terms");
+const gold_1 = require("./gold");
 const kinds_1 = require("./kinds");
+const knows_1 = require("./knows");
 const table_1 = require("./table");
 // The most gold that can be put, so that no sum of it goes wrong.
 const MOST = 1e6;
@@ -40,6 +43,13 @@ keyOf = (value) => {
         ? value.name
         : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
 };
+const sizeOf = (game, city) => { var _a, _b; return (_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 1; };
+/** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
+const perTurnOf = (game, player, other) => ({
+    own: (0, gold_1.goldPerTurn)(game, player),
+    other: (0, knows_1.knowsOf)(game, player, other) ? (0, gold_1.goldPerTurn)(game, other) : null,
+});
+exports.perTurnOf = perTurnOf;
 /** `term` as `player` is told of it. */
 const rowOf = (term, player) => {
     const from = term.isTreaty()
@@ -83,7 +93,18 @@ const offersOf = (game, player, other, { mayAsk = () => true, putAs, standing, }
     const offers = new Map(), add = (terms, most) => {
         const row = (0, exports.rowOf)(terms[0], player);
         if (!offers.has(row.id)) {
-            offers.set(row.id, { row: { ...row, most }, terms });
+            offers.set(row.id, {
+                row: {
+                    ...row,
+                    most,
+                    // What they can see of the other's cities is only ever how they were, unless they have an embassy.
+                    ...(terms[0] instanceof CityTerm_1.default &&
+                        (terms[0].from() === player || (0, knows_1.knowsOf)(game, player, other))
+                        ? { size: sizeOf(game, terms[0].city()) }
+                        : {}),
+                },
+                terms,
+            });
         }
     }, 
     // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
@@ -193,6 +214,7 @@ const tableOf = (game, player, choices) => {
                     !isOnTable(dealOf(step)));
         })
             .map(({ id }) => id),
+        perTurn: (0, exports.perTurnOf)(game, player, other),
     };
 };
 exports.tableOf = tableOf;

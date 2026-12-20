@@ -12,6 +12,7 @@ import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
 import { kindName, rowName, theirWords } from './words';
 import { s } from '@dom111/element';
+import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 import { t } from 'i18next';
 
 const asText = { interpolation: { escapeValue: false } };
@@ -36,19 +37,31 @@ const element = <T extends HTMLElement = HTMLElement>(
   return made;
 };
 
-// A button whose label is text from the game.
+// A button whose label is text from the game, after any icons.
 const named = (
   label: string,
   press: () => void,
-  options: Parameters<typeof button>[1] = {}
+  options: Parameters<typeof button>[1] = {},
+  icons: HTMLElement[] = []
 ): HTMLButtonElement => {
   const made = button('', options),
     holder = made.querySelector('.btn-label') ?? made;
 
-  holder.textContent = label;
+  holder.replaceChildren(...icons, label);
 
   return h(made, { click: press });
 };
+
+// The yield each kind that is an amount of one is in.
+const YIELDS: { [kind: string]: string } = {
+  GoldEachTurnTerm: 'Gold',
+  GoldTerm: 'Gold',
+  JointResearchTerm: 'Research',
+};
+
+// The icon for `row`'s yield, if it's an amount of one.
+const iconsOf = ({ kind }: Pick<RowOffered, 'kind'>): HTMLElement[] =>
+  kind in YIELDS ? [yieldIcon(YIELDS[kind])] : [];
 
 /**
  * The table: what the player gives on one side, what they ask for on the other, and the treaties between them. Deals are
@@ -217,7 +230,7 @@ export class TableWindow extends Window {
               );
 
             if (row.amount === null) {
-              item.append(element('<span></span>', name));
+              item.append(element('<span></span>', name), ...this.#sizeOf(row));
             } else {
               const input = s<HTMLInputElement>(
                 `<input type="number" min="1" step="1" inputmode="numeric">`
@@ -233,15 +246,15 @@ export class TableWindow extends Window {
               }
 
               item.append(
-                s('<label></label>', input, element('<span></span>', name)),
+                s(
+                  '<label></label>',
+                  input,
+                  ...iconsOf(row),
+                  element('<span></span>', name)
+                ),
                 ...(row.most === null
                   ? []
-                  : [
-                      element(
-                        '<small></small>',
-                        t('Deals.of', { count: row.most })
-                      ),
-                    ])
+                  : [s('<small></small>', ...this.#mostOf(row))])
               );
               h(input, {
                 // Not drawn again: that would take the caret from what's being typed.
@@ -284,6 +297,23 @@ export class TableWindow extends Window {
         );
   }
 
+  // How much of `row` there is, in parts that each keep to a line: gold each turn with what its giver gains a turn, where
+  //  it's known, and research by the turn.
+  #mostOf(row: RowOffered): HTMLElement[] {
+    const perTurn =
+        row.from === 'both' ? null : this.#data?.perTurn?.[row.from] ?? null,
+      part = (text: string): HTMLElement => element('<span></span>', text);
+
+    return row.kind === 'JointResearchTerm'
+      ? [part(t('Deals.of-each-turn', { count: row.most! }))]
+      : row.kind === 'GoldEachTurnTerm' && perTurn !== null
+      ? [
+          part(t('Deals.of', { count: row.most! })),
+          part(t('Deals.gaining', { count: perTurn })),
+        ]
+      : [part(t('Deals.of', { count: row.most! }))];
+  }
+
   #markAmount(input: HTMLInputElement, id: string): void {
     if (this.#failure?.id === id || !this.#model!.isWhole(id)) {
       input.setAttribute('aria-invalid', 'true');
@@ -292,6 +322,20 @@ export class TableWindow extends Window {
       input.removeAttribute('aria-invalid');
       input.removeAttribute('aria-describedby');
     }
+  }
+
+  // A city's size, after its name.
+  #sizeOf(row: RowOffered): Node[] {
+    return row.size === undefined
+      ? []
+      : [
+          // A space that is read out, as the size is part of the city's name on a button.
+          document.createTextNode(' '),
+          element(
+            '<span class="deals-size"></span>',
+            t('Deals.size', { count: row.size })
+          ),
+        ];
   }
 
   // What can be added to one side: a button for a kind there is one of, and a list to open for any other.
@@ -304,8 +348,8 @@ export class TableWindow extends Window {
       holder = s('<div class="deals-add"></div>');
 
     [...model.left(side)].forEach(([kind, groups]) => {
-      const buttons = groups.map(({ row, left }) =>
-        named(
+      const buttons = groups.map(({ row, left }) => {
+        const made = named(
           left.length > 1
             ? t('Deals.several', {
                 name: rowName(row),
@@ -313,9 +357,20 @@ export class TableWindow extends Window {
                 ...asText,
               })
             : rowName(row),
-          () => add(left[0].id)
-        )
-      );
+          () => add(left[0].id),
+          {},
+          iconsOf(row)
+        );
+
+        // Several of a name together have only their count, not each one's size.
+        if (left.length === 1) {
+          (made.querySelector('.btn-label') ?? made).append(
+            ...this.#sizeOf(row)
+          );
+        }
+
+        return made;
+      });
 
       if (groups.length === 1) {
         holder.append(buttons[0]);

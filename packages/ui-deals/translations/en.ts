@@ -26,8 +26,14 @@ i18next.addResources('en', 'default', {
   'Deals.other': '{{leader}} gives',
   'Deals.both': 'You both agree to',
   'Deals.nothing': 'Nothing yet',
-  'Deals.of': 'of {{count}}',
-  'Deals.several': '{{name}} ({{count}})',
+  'Deals.of': 'of {{count, number}}',
+  // Gold each turn: what there is in the treasury, and what it gains a turn.
+  'Deals.gaining': '({{count, number(signDisplay: exceptZero)}} / turn)',
+  // Research: the most that can be put in each turn.
+  'Deals.of-each-turn': 'up to {{count, number}} / turn',
+  // A city's size, after its name.
+  'Deals.size': '({{count, number}})',
+  'Deals.several': '{{name}} ({{count, number}})',
   'Deals.remove': 'Take {{name}} off the table',
   'Deals.others': 'Something else…',
   'Deals.put': 'Propose this deal',

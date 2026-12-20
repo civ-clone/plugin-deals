@@ -4,6 +4,7 @@ import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import DataObject from '@civ-clone/core-data-object/DataObject';
 import Deal from '@civ-clone/core-deal/Deal';
 import City from '@civ-clone/core-city/City';
+import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Decline from '@civ-clone/core-diplomacy/Proposal/Decline';
 import Game from '@civ-clone/core-game/Game';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
@@ -19,7 +20,9 @@ import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
 import { blankIn, ownFailure, replyWith, sameIn } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
+import { goldPerTurn } from './gold';
 import { kindsIn } from './kinds';
+import { knowsOf } from './knows';
 import { Would, wouldGive, wouldTake } from './table';
 
 /** A step the player may take, by the id their page answers with. */
@@ -38,8 +41,8 @@ export type Row = {
   amount: number | null;
 };
 
-/** One that can be put: with the most there is, where it's an amount and the player knows. */
-export type RowOffered = Row & { most: number | null };
+/** One that can be put: with the most there is, where it's an amount and the player knows, and the size of a city of theirs or, with an embassy, the other's. */
+export type RowOffered = Row & { most: number | null; size?: number };
 
 /** What is put: rows by their ids, with how much of those that are amounts. */
 export type Put = { id: string; amount?: number };
@@ -58,6 +61,8 @@ export type TableData = {
   } | null;
   // What else could be said that no deal on the table would come to.
   others: string[];
+  // The gold each gains a turn, as their treasury counts it (`goldPerTurn`): the other's only with an embassy.
+  perTurn: { own: number; other: number | null };
 };
 
 export type PutFailure = {
@@ -98,6 +103,19 @@ const nameOf = (value: unknown): string =>
     typeof value === 'function'
       ? value.name
       : (value as { id?: () => string } | null)?.id?.() ?? String(value);
+
+const sizeOf = (game: Game, city: City): number =>
+  game.cityGrowth.getBy('city', city)[0]?.size() ?? 1;
+
+/** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
+export const perTurnOf = (
+  game: Game,
+  player: Player,
+  other: Player
+): TableData['perTurn'] => ({
+  own: goldPerTurn(game, player),
+  other: knowsOf(game, player, other) ? goldPerTurn(game, other) : null,
+});
 
 /** `term` as `player` is told of it. */
 export const rowOf = (term: Term, player: Player): Row => {
@@ -169,7 +187,18 @@ export const offersOf = (
       const row = rowOf(terms[0], player);
 
       if (!offers.has(row.id)) {
-        offers.set(row.id, { row: { ...row, most }, terms });
+        offers.set(row.id, {
+          row: {
+            ...row,
+            most,
+            // What they can see of the other's cities is only ever how they were, unless they have an embassy.
+            ...(terms[0] instanceof CityTerm &&
+            (terms[0].from() === player || knowsOf(game, player, other))
+              ? { size: sizeOf(game, terms[0].city()) }
+              : {}),
+          },
+          terms,
+        });
       }
     },
     // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
@@ -347,6 +376,7 @@ export const tableOf = (
             !isOnTable(dealOf(step)))
       )
       .map(({ id }) => id),
+    perTurn: perTurnOf(game, player, other),
   };
 };
 

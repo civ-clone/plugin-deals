@@ -71,6 +71,7 @@ const tableBetween = (game, player, civilization, answering = null) => {
         standing: theirs === null
             ? null
             : { put: put(theirs), accept: exports.ACCEPT, decline: exports.DECLINE },
+        perTurn: (0, rows_1.perTurnOf)(game, player, other),
         others: [],
     };
 };

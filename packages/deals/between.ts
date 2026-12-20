@@ -4,6 +4,7 @@ import {
   Row,
   TableData,
   offersOf,
+  perTurnOf,
   putOf,
   rowOf,
   rowsOf,
@@ -123,6 +124,7 @@ export const tableBetween = (
       theirs === null
         ? null
         : { put: put(theirs), accept: ACCEPT, decline: DECLINE },
+    perTurn: perTurnOf(game, player, other),
     others: [],
   };
 };
