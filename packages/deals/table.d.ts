@@ -58,7 +58,8 @@ export interface TableTalks {
  * - `instead`: it would take `deal`;
  * - `asks`: it would want something for it that it only names once it's put;
  * - `short`: it would want more for it than the person has to give;
- * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
+ * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made, unless that's
+ *  only for asking for more than there is.
  */
 export type Would =
   | {

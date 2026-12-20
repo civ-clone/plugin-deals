@@ -18,9 +18,11 @@ import Resolved from '@civ-clone/core-diplomacy/Rules/Proposal/Resolved';
 import Rule from '@civ-clone/core-rule/Rule';
 import Step from '@civ-clone/core-diplomacy/Rules/Negotiation/Step';
 import TableDeal from './TableDeal';
-import Term from '@civ-clone/core-deal/Term';
+import Term, { TermType } from '@civ-clone/core-deal/Term';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
+import { amountOf, withAmount } from './amounts';
 import { checkDeal } from '@civ-clone/core-deal/settle';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo, wantedBy } from './counter';
 import { giveFor } from './giveFor';
 import { judge } from './judge';
@@ -80,7 +82,8 @@ export interface TableTalks {
  * - `instead`: it would take `deal`;
  * - `asks`: it would want something for it that it only names once it's put;
  * - `short`: it would want more for it than the person has to give;
- * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made.
+ * - `never`: it won't at any price, for `terms` where it's only some of them. It's also all it says of what can't be made, unless that's
+ *  only for asking for more than there is.
  */
 export type Would =
   | { would: 'agreed' }
@@ -276,6 +279,50 @@ export const registerTable = (
             .filter(
               (term) => term instanceof GoldTerm || term instanceof EachTurnTerm
             ),
+    // What `deal` has more of than the computer player has to give: `fewer` is `deal` with as many as there are, and without
+    //  any there are none of, or `null` where that's no less, or leaves nothing of theirs. `none` is those there are none of.
+    //  How much gold it has is never told this way.
+    asManyAsThereAre = (
+      deal: Deal,
+      computer: Player
+    ): { fewer: Deal | null; none: Term[] } => {
+      const most = (term: Term): number => {
+          const all = choicesOf(
+            computer,
+            term.to(),
+            term.constructor as TermType,
+            rules
+          ).find((choice) => choice.isSameAs(term));
+
+          return all === undefined ? 0 : amountOf(all) ?? 0;
+        },
+        over = new Map(
+          deal
+            .terms(computer)
+            .filter(
+              (term) =>
+                amountOf(term) !== null &&
+                !(term instanceof GoldTerm || term instanceof EachTurnTerm)
+            )
+            .map((term): [Term, number] => [term, most(term)])
+            .filter(([term, has]) => has < amountOf(term)!)
+        ),
+        none = [...over.keys()].filter((term) => over.get(term)! < 1),
+        left = deal
+          .terms()
+          .filter((term) => !none.includes(term))
+          .map((term) =>
+            over.has(term) ? withAmount(term, over.get(term)!) : term
+          );
+
+      return {
+        fewer:
+          over.size > 0 && left.some((term) => term.from() === computer)
+            ? new Deal(deal.by(), computer, ...left)
+            : null,
+        none,
+      };
+    },
     // That it won't. With `hidden` on it, what it names is the same whether or not it has that.
     never = (
       negotiation: Negotiation,
@@ -328,34 +375,46 @@ export const registerTable = (
           const least =
             raised === null ? 0 : talks.leastFor(negotiation, raised);
 
-          // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
-          if (checkDeal(deal, rules, put) !== null) {
+          const canBeMade = checkDeal(deal, rules, put) === null,
+            { fewer, none } = canBeMade
+              ? { fewer: null, none: [] }
+              : asManyAsThereAre(deal, computer),
+            asked = fewer ?? deal,
+            // `asked` as the computer player would put it.
+            made = new Deal(computer, deal.by(), ...asked.terms()),
+            // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+            canBePut = (one: Deal): boolean =>
+              checkDeal(
+                one,
+                rules,
+                new TableDeal(computer, negotiation, { deal: one }, rules)
+              ) === null;
+
+          // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no, unless all that's
+          //  wrong is that it asks for more of something than there is.
+          if (fewer === null ? !canBeMade : !canBePut(made)) {
             return said === 'asks'
               ? { would: 'asks' }
               : hidden.length > 0
               ? never(negotiation, computer, deal, put, least, hidden)
-              : { would: 'never', terms: [] };
+              : { would: 'never', terms: none };
           }
 
-          const judged = judge(game, deal, computer, least);
+          const judged = judge(game, asked, computer, least);
 
           if (judged.answer === 'agreed') {
             return said === 'refused'
               ? { would: 'never', terms: [] }
-              : { would: said === 'asks' ? 'asks' : 'agreed' };
+              : said === 'asks'
+              ? { would: 'asks' }
+              : fewer === null
+              ? { would: 'agreed' }
+              : { would: 'instead', deal: made };
           }
 
-          const counter = counterTo(game, deal, computer, least, true);
+          const counter = counterTo(game, asked, computer, least, true);
 
-          // Not one that the person couldn't agree to, such as a war on someone they haven't met.
-          if (
-            counter !== null &&
-            checkDeal(
-              counter,
-              rules,
-              new TableDeal(computer, negotiation, { deal: counter }, rules)
-            ) === null
-          ) {
+          if (counter !== null && canBePut(counter)) {
             return { would: 'instead', deal: counter };
           }
 
@@ -365,7 +424,7 @@ export const registerTable = (
 
           return hidden.length > 0
             ? never(negotiation, computer, deal, put, least, hidden)
-            : whyNot(negotiation, computer, deal, least);
+            : whyNot(negotiation, computer, asked, least);
         },
         isAsked
       );

@@ -579,10 +579,24 @@ export class TableWindow extends Window {
           gone = put
             .filter(({ id }) => !instead.some((one) => one.id === id))
             .map(({ id }) => id),
+          // What they would give less of than was asked for, as it is now.
+          fewer = this.#model!.on('other').flatMap((row) => {
+            const { amount = null } =
+              instead.find(({ id }) => id === row.id) ?? {};
+
+            return row.amount !== null && amount !== null && amount < row.amount
+              ? [{ ...row, amount }]
+              : [];
+          }),
           text =
             reply.would === 'instead' && gone.length > 0
               ? t('Deals.would.instead-without', {
                   names: namesOf(gone),
+                  ...asText,
+                })
+              : fewer.length > 0
+              ? t('Deals.would.instead-fewer', {
+                  names: theirWords(fewer),
                   ...asText,
                 })
               : asked.length > 0

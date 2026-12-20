@@ -44,6 +44,8 @@ i18next.addResources('en', 'default', {
   'Deals.would.instead_own':
     'For this, we would give you what is on the table now.',
   'Deals.would.instead_other': 'For this, we want what is on the table now.',
+  'Deals.would.instead-fewer':
+    'We would make it {{names}}, and agree to what is on the table now.',
   'Deals.would.instead-without':
     'We would agree to what is on the table now, without {{names}}.',
   'Deals.would.never': 'Nothing you could add would make us agree to this.',
