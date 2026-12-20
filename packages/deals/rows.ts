@@ -259,7 +259,7 @@ export const putOf = (
 /**
  * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
  *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
- *  the player can change.
+ *  the player can change. One that can be left empty, as help that needn't be given, is.
  */
 export const startOf = (
   game: Game,
@@ -268,9 +268,12 @@ export const startOf = (
   offers: Map<string, CouldPut>
 ): Put[] => {
   const closed = putOf(deal, player, offers),
+    taken = new Set(closed.map(({ id }) => id)),
     picked = deal
       .terms()
-      .filter((term): term is OpenTerm => term instanceof OpenTerm)
+      .filter(
+        (term): term is OpenTerm => term instanceof OpenTerm && !term.optional()
+      )
       .flatMap((open): Put[] => {
         const from = open.from() === player ? 'own' : 'other',
           worth = ({ terms }: CouldPut): number =>
@@ -282,17 +285,21 @@ export const startOf = (
                 row.from === from &&
                 terms.length === 1 &&
                 open.kinds().some((kind) => terms[0] instanceof kind) &&
-                !closed.some(({ id }) => id === row.id)
+                !taken.has(row.id)
             )
             .sort((a, b) => worth(b) - worth(a));
 
-        return best === undefined
-          ? []
-          : [
-              best.row.amount === null
-                ? { id: best.row.id }
-                : { id: best.row.id, amount: best.row.amount },
-            ];
+        if (best === undefined) {
+          return [];
+        }
+
+        taken.add(best.row.id);
+
+        return [
+          best.row.amount === null
+            ? { id: best.row.id }
+            : { id: best.row.id, amount: best.row.amount },
+        ];
       });
 
   return [...closed, ...picked];

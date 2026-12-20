@@ -122,7 +122,7 @@ export declare const putOf: (
 /**
  * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
  *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
- *  the player can change.
+ *  the player can change. One that can be left empty, as help that needn't be given, is.
  */
 export declare const startOf: (
   game: Game,

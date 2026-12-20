@@ -1201,13 +1201,11 @@ describe('a leader’s own meeting under Civilization', (): void => {
         .map((step, index) => ({ id: `${index}`, step })),
       { start } = tableOf(set.game, set.person, choices)!;
 
+    // Of the person's, the one the leader would most want.
     expect(start.map(({ id }) => id).sort()).eql([
       'AdvanceTerm:other:Bronze',
-      start.find(({ id }) => id.startsWith('AdvanceTerm:own:'))!.id,
+      'AdvanceTerm:own:Writing',
     ]);
-    expect(start.filter(({ id }) => id.startsWith('AdvanceTerm:own:'))).length(
-      1
-    );
   });
 
   it('may have the knowledge it offers to swap bought instead, and swaps none besides', async (): Promise<void> => {

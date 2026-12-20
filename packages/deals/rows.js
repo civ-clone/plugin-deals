@@ -143,27 +143,29 @@ exports.putOf = putOf;
 /**
  * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
  *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
- *  the player can change.
+ *  the player can change. One that can be left empty, as help that needn't be given, is.
  */
 const startOf = (game, deal, player, offers) => {
-    const closed = (0, exports.putOf)(deal, player, offers), picked = deal
+    const closed = (0, exports.putOf)(deal, player, offers), taken = new Set(closed.map(({ id }) => id)), picked = deal
         .terms()
-        .filter((term) => term instanceof OpenTerm_1.default)
+        .filter((term) => term instanceof OpenTerm_1.default && !term.optional())
         .flatMap((open) => {
         const from = open.from() === player ? 'own' : 'other', worth = ({ terms }) => (0, worth_1.worthOf)(game, new Deal_1.default(open.from(), open.to(), ...terms), open.to())
             .gains, [best] = [...offers.values()]
             .filter(({ row, terms }) => row.from === from &&
             terms.length === 1 &&
             open.kinds().some((kind) => terms[0] instanceof kind) &&
-            !closed.some(({ id }) => id === row.id))
+            !taken.has(row.id))
             .sort((a, b) => worth(b) - worth(a));
-        return best === undefined
-            ? []
-            : [
-                best.row.amount === null
-                    ? { id: best.row.id }
-                    : { id: best.row.id, amount: best.row.amount },
-            ];
+        if (best === undefined) {
+            return [];
+        }
+        taken.add(best.row.id);
+        return [
+            best.row.amount === null
+                ? { id: best.row.id }
+                : { id: best.row.id, amount: best.row.amount },
+        ];
     });
     return [...closed, ...picked];
 };
