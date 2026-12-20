@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = void 0;
+exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = void 0;
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
@@ -23,6 +23,7 @@ const reply_1 = require("./reply");
 const terms_1 = require("@civ-clone/core-deal/terms");
 const gold_1 = require("./gold");
 const kinds_1 = require("./kinds");
+const worth_1 = require("./worth");
 const knows_1 = require("./knows");
 const table_1 = require("./table");
 // The most gold that can be put, so that no sum of it goes wrong.
@@ -139,6 +140,34 @@ const putOf = (deal, player, offers) => (0, exports.rowsOf)(deal, player)
     .filter(({ id }) => offers.has(id))
     .map(({ id, amount }) => (amount === null ? { id } : { id, amount }));
 exports.putOf = putOf;
+/**
+ * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
+ *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
+ *  the player can change.
+ */
+const startOf = (game, deal, player, offers) => {
+    const closed = (0, exports.putOf)(deal, player, offers), picked = deal
+        .terms()
+        .filter((term) => term instanceof OpenTerm_1.default)
+        .flatMap((open) => {
+        const from = open.from() === player ? 'own' : 'other', worth = ({ terms }) => (0, worth_1.worthOf)(game, new Deal_1.default(open.from(), open.to(), ...terms), open.to())
+            .gains, [best] = [...offers.values()]
+            .filter(({ row, terms }) => row.from === from &&
+            terms.length === 1 &&
+            open.kinds().some((kind) => terms[0] instanceof kind) &&
+            !closed.some(({ id }) => id === row.id))
+            .sort((a, b) => worth(b) - worth(a));
+        return best === undefined
+            ? []
+            : [
+                best.row.amount === null
+                    ? { id: best.row.id }
+                    : { id: best.row.id, amount: best.row.amount },
+            ];
+    });
+    return [...closed, ...picked];
+};
+exports.startOf = startOf;
 const dealOf = (step) => {
     const proposal = step instanceof Resolution_1.default ? step.proposal() : step;
     return proposal instanceof ProposeDeal_1.default ? proposal.deal() : null;
@@ -187,15 +216,13 @@ const tableOf = (game, player, choices) => {
         (!isClosed(standing) ||
             said.indexOf(refused) > said.indexOf(proposal))
         ? refused.deal()
-        : isClosed(standing)
-            ? standing
-            : null, isOnTable = (deal) => isClosed(deal) &&
+        : standing, isOnTable = (deal) => isClosed(deal) &&
         deal.terms().every((term) => offers.has((0, exports.rowOf)(term, player).id));
     return {
         own: rows.filter(({ from }) => from === 'own'),
         other: rows.filter(({ from }) => from === 'other'),
         both: rows.filter(({ from }) => from === 'both'),
-        start: start === null ? [] : (0, exports.putOf)(start, player, offers),
+        start: start === null ? [] : (0, exports.startOf)(game, start, player, offers),
         standing: proposal === null
             ? null
             : {

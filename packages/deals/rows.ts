@@ -22,6 +22,7 @@ import { blankIn, ownFailure, replyWith, sameIn } from './reply';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { goldPerTurn } from './gold';
 import { kindsIn } from './kinds';
+import { worthOf } from './worth';
 import { knowsOf } from './knows';
 import { Would, wouldGive, wouldTake } from './table';
 
@@ -255,6 +256,48 @@ export const putOf = (
     .filter(({ id }) => offers.has(id))
     .map(({ id, amount }) => (amount === null ? { id } : { id, amount }));
 
+/**
+ * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
+ *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
+ *  the player can change.
+ */
+export const startOf = (
+  game: Game,
+  deal: Deal,
+  player: Player,
+  offers: Map<string, CouldPut>
+): Put[] => {
+  const closed = putOf(deal, player, offers),
+    picked = deal
+      .terms()
+      .filter((term): term is OpenTerm => term instanceof OpenTerm)
+      .flatMap((open): Put[] => {
+        const from = open.from() === player ? 'own' : 'other',
+          worth = ({ terms }: CouldPut): number =>
+            worthOf(game, new Deal(open.from(), open.to(), ...terms), open.to())
+              .gains,
+          [best] = [...offers.values()]
+            .filter(
+              ({ row, terms }) =>
+                row.from === from &&
+                terms.length === 1 &&
+                open.kinds().some((kind) => terms[0] instanceof kind) &&
+                !closed.some(({ id }) => id === row.id)
+            )
+            .sort((a, b) => worth(b) - worth(a));
+
+        return best === undefined
+          ? []
+          : [
+              best.row.amount === null
+                ? { id: best.row.id }
+                : { id: best.row.id, amount: best.row.amount },
+            ];
+      });
+
+  return [...closed, ...picked];
+};
+
 const dealOf = (step: IAction): Deal | null => {
     const proposal = step instanceof Resolution ? step.proposal() : step;
 
@@ -345,9 +388,7 @@ export const tableOf = (
       (!isClosed(standing) ||
         said.indexOf(refused as any) > said.indexOf(proposal as any))
         ? refused.deal()
-        : isClosed(standing)
-        ? standing
-        : null,
+        : standing,
     isOnTable = (deal: Deal | null): boolean =>
       isClosed(deal) &&
       deal.terms().every((term) => offers.has(rowOf(term, player).id));
@@ -356,7 +397,7 @@ export const tableOf = (
     own: rows.filter(({ from }) => from === 'own'),
     other: rows.filter(({ from }) => from === 'other'),
     both: rows.filter(({ from }) => from === 'both'),
-    start: start === null ? [] : putOf(start, player, offers),
+    start: start === null ? [] : startOf(game, start, player, offers),
     standing:
       proposal === null
         ? null
