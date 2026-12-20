@@ -1176,7 +1176,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
 
   // The Agreements report, and the notice that one is over.
   {
-    const { agreementLines, agreementsGold, noticeFormat } = await import(
+    const { agreementLines, noticeFormat } = await import(
         '@civ-clone/ui-deals/agreements'
       ),
       { endingOf } = await import('@civ-clone/ui-deals/ending'),
@@ -1283,13 +1283,9 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     }
 
     expect(
-      'what they come to is one figure, and none where it is nothing',
-      [
-        agreementsGold([agreed, { gold: -4 }]),
-        agreementsGold([]),
-        agreementsGold([{ gold: 2 }, { gold: -2 }]),
-      ],
-      [{ label: 'Agreements', perTurn: -7 }, null, null]
+      "their part of the treasury's gain each turn is labelled",
+      i18next.t('PlayerDetails.Treasury.Breakdown.agreements'),
+      'Agreements'
     );
 
     const ours = {} as any,

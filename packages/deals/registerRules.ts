@@ -7,6 +7,9 @@ import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from './Rules/DealMargin';
 import DealRefused, { Refusal } from './Rules/DealRefused';
 import Effect from '@civ-clone/core-rule/Effect';
+import Income, { IncomePart } from '@civ-clone/core-treasury/Rules/Income';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import { agreementsIncome } from './gold';
 import Game from '@civ-clone/core-game/Game';
 import EachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
@@ -96,6 +99,13 @@ export const register = (game: Game): void => {
       'deals:term/in-rules/city',
       kindIs(CityTerm),
       new Effect((): boolean => true)
+    ),
+    // What agreements give and take, in what a treasury gains each turn.
+    new Income(
+      'deals:treasury/income/agreements',
+      new Effect((treasury: PlayerTreasury): IncomePart[] =>
+        agreementsIncome(game, treasury)
+      )
     ),
     // So that one taken back isn't paid for again.
     new TermCarriedOut(

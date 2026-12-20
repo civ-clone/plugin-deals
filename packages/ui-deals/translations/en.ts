@@ -91,6 +91,8 @@ i18next.addResources('en', 'default', {
   'Deals.failure.unavailable': 'You can’t offer that at the moment.',
 
   'Deals.agreements.title': 'Agreements',
+  // Their part of what the treasury gains each turn (the `agreements` part of core-treasury's `Income`).
+  'PlayerDetails.Treasury.Breakdown.agreements': 'Agreements',
   'Deals.agreements.none':
     'We have no agreements running. One is made when a deal has something on it that goes on over time, such as gold each turn.',
   'Deals.agreements.with': 'With the {{nation}}',

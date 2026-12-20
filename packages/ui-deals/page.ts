@@ -7,8 +7,7 @@ import { Opened, closesWithGame } from '@civ-clone/ui-platform/lib/opened';
 import PluginRequest from '@civ-clone/ui-protocol/Requests/PluginRequest';
 import type Transport from '@civ-clone/ui-client/Transport';
 import { playerActions } from '@civ-clone/ui-client/lib/playerActions';
-import { playerGold } from '@civ-clone/ui-client/lib/playerGold';
-import { agreementLines, agreementsGold, noticeFormat } from './agreements';
+import { agreementLines, noticeFormat } from './agreements';
 import { dealWords, offeredWords } from './words';
 import { offerSession, talksSession } from './session';
 import type { OfferedTold } from '@civ-clone/deals/between';
@@ -129,9 +128,6 @@ export default (scope: GameScope): void => {
 
   // What an agreement was for, in the notice that it's over: `{{rows, dealRows}}`.
   i18next.services.formatter?.add('dealRows', noticeFormat);
-  scope.register(playerGold, 'agreements', (player) =>
-    agreementsGold(agreementsOf(player))
-  );
   registerReport(scope, 'agreementsReport', {
     label: 'Deals.agreements.title',
     group: 'reports',

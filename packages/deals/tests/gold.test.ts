@@ -3,7 +3,8 @@ import Deal from '@civ-clone/core-deal/Deal';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import Gold from '@civ-clone/base-city-yield-gold/Gold';
-import GoldCollected from '../Rules/GoldCollected';
+import Income from '@civ-clone/core-treasury/Rules/Income';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
@@ -27,6 +28,9 @@ const setUp = () => {
 
     player.setCivilization(new Type());
     game.players.register(player);
+    game.playerTreasuries.register(
+      new PlayerTreasury(player, Gold, undefined, game.rules)
+    );
 
     return player;
   });
@@ -54,23 +58,29 @@ describe('the gold a player gains each turn', (): void => {
     ]);
   });
 
-  it("counts the cities' gold, less upkeep, and leaves it out only where it isn't collected", (): void => {
+  it("is what their treasury counts, agreements' part with the rest", (): void => {
     const { game, greek } = setUp();
 
-    // Cities as far as their yields go: what they make, and what they cost to keep up.
-    game.cities.getByPlayer = (player: Player): any[] =>
-      player === greek
-        ? [
-            { yields: () => [new Gold(10), new Gold(-3)] },
-            { yields: () => [new Gold(4)] },
-          ]
-        : [];
+    // A rule set's cities, as its treasury counts them.
+    game.rules.register(
+      new Income(
+        new Effect((treasury: PlayerTreasury) =>
+          treasury.player() === greek
+            ? [
+                { source: 'income', value: 14 },
+                { source: 'upkeep', value: -3 },
+              ]
+            : []
+        )
+      )
+    );
 
+    expect(game.playerTreasuries.getByPlayer(greek)[0].income()).eql([
+      { source: 'agreements', value: -6 },
+      { source: 'income', value: 14 },
+      { source: 'upkeep', value: -3 },
+    ]);
     expect(goldPerTurn(game, greek)).eql(5);
-
-    game.rules.register(new GoldCollected(new Effect((): boolean => false)));
-
-    expect(goldPerTurn(game, greek)).eql(-6);
   });
 
   it("tells a player the other's only with an embassy", (): void => {
