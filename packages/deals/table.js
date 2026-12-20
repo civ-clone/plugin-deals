@@ -20,7 +20,9 @@ const Resolved_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Prop
 const Step_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Negotiation/Step"));
 const TableDeal_1 = __importDefault(require("./TableDeal"));
 const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
+const amounts_1 = require("./amounts");
 const settle_1 = require("@civ-clone/core-deal/settle");
+const terms_1 = require("@civ-clone/core-deal/terms");
 const counter_1 = require("./counter");
 const giveFor_1 = require("./giveFor");
 const judge_1 = require("./judge");
@@ -134,6 +136,26 @@ const registerTable = (game, prefix, own, talks) => {
         : deal
             .terms(computer)
             .filter((term) => term instanceof GoldTerm_1.default || term instanceof EachTurnTerm_1.default), 
+    // `deal` with no more of anything on it than the computer player has to give, or `null` where that's no less, or
+    //  none at all. How much gold it has is never told this way.
+    asManyAsThereAre = (deal, computer) => {
+        const terms = deal.terms().map((term) => {
+            var _a;
+            const amount = (0, amounts_1.amountOf)(term);
+            if (amount === null ||
+                term.from() !== computer ||
+                term instanceof GoldTerm_1.default ||
+                term instanceof EachTurnTerm_1.default) {
+                return term;
+            }
+            const all = (0, terms_1.choicesOf)(computer, term.to(), term.constructor, rules).find((choice) => choice.isSameAs(term)), most = all === undefined ? 0 : (_a = (0, amounts_1.amountOf)(all)) !== null && _a !== void 0 ? _a : 0;
+            return most < 1 ? null : most < amount ? (0, amounts_1.withAmount)(term, most) : term;
+        });
+        return terms.includes(null) ||
+            terms.every((term, at) => term === deal.terms()[at])
+            ? null
+            : new Deal_1.default(deal.by(), computer, ...terms);
+    }, 
     // That it won't. With `hidden` on it, what it names is the same whether or not it has that.
     never = (negotiation, computer, deal, put, least, hidden) => {
         const rest = deal.terms().filter((term) => !hidden.includes(term)), left = new Deal_1.default(deal.by(), computer, ...rest);
@@ -159,24 +181,36 @@ const registerTable = (game, prefix, own, talks) => {
                 return { would: 'agreed' };
             }
             const least = raised === null ? 0 : talks.leastFor(negotiation, raised);
-            // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no.
-            if ((0, settle_1.checkDeal)(deal, rules, put) !== null) {
+            const fewer = (0, settle_1.checkDeal)(deal, rules, put) === null
+                ? null
+                : asManyAsThereAre(deal, computer), asked = fewer !== null && fewer !== void 0 ? fewer : deal, 
+            // `asked` as the computer player would put it.
+            made = new Deal_1.default(computer, deal.by(), ...asked.terms()), 
+            // Not one that the person couldn't agree to, such as a war on someone they haven't met.
+            canBePut = (one) => (0, settle_1.checkDeal)(one, rules, new TableDeal_1.default(computer, negotiation, { deal: one }, rules)) === null;
+            // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no, unless all that's
+            //  wrong is that it asks for more of something than there is.
+            if (fewer === null
+                ? (0, settle_1.checkDeal)(deal, rules, put) !== null
+                : !canBePut(made)) {
                 return said === 'asks'
                     ? { would: 'asks' }
                     : hidden.length > 0
                         ? never(negotiation, computer, deal, put, least, hidden)
                         : { would: 'never', terms: [] };
             }
-            const judged = (0, judge_1.judge)(game, deal, computer, least);
+            const judged = (0, judge_1.judge)(game, asked, computer, least);
             if (judged.answer === 'agreed') {
                 return said === 'refused'
                     ? { would: 'never', terms: [] }
-                    : { would: said === 'asks' ? 'asks' : 'agreed' };
+                    : said === 'asks'
+                        ? { would: 'asks' }
+                        : fewer === null
+                            ? { would: 'agreed' }
+                            : { would: 'instead', deal: made };
             }
-            const counter = (0, counter_1.counterTo)(game, deal, computer, least, true);
-            // Not one that the person couldn't agree to, such as a war on someone they haven't met.
-            if (counter !== null &&
-                (0, settle_1.checkDeal)(counter, rules, new TableDeal_1.default(computer, negotiation, { deal: counter }, rules)) === null) {
+            const counter = (0, counter_1.counterTo)(game, asked, computer, least, true);
+            if (counter !== null && canBePut(counter)) {
                 return { would: 'instead', deal: counter };
             }
             if (said === 'asks') {
@@ -184,7 +218,7 @@ const registerTable = (game, prefix, own, talks) => {
             }
             return hidden.length > 0
                 ? never(negotiation, computer, deal, put, least, hidden)
-                : whyNot(negotiation, computer, deal, least);
+                : whyNot(negotiation, computer, asked, least);
         }, isAsked);
     }, 
     // `deal` with no more of anything on it than the computer player would count on the person for.

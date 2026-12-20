@@ -66,6 +66,13 @@ import Rank from '@civ-clone/core-power/Rules/Rank';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
+import TermAsked from '@civ-clone/deals/Rules/TermAsked';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
+import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TermValid from '@civ-clone/core-deal/Rules/TermValid';
+import TermValue from '@civ-clone/core-deal/Rules/TermValue';
+import { choosing, kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import WarTerm from '@civ-clone/base-deal-term-war/WarTerm';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
@@ -1936,6 +1943,106 @@ describe('what a deal on the table does besides', (): void => {
     ['GoldTerm:other', 'GoldEachTurnTerm:other'].forEach((id) =>
       expect(withMaps(id, 738)).eql(withMaps(id, 737))
     );
+  });
+
+  it('puts as many as it has in place of more, with its price, and says no to what it has none of', async (): Promise<void> => {
+    // As another plugin's would be, such as a resource to lend.
+    class HorsesTerm extends Term {
+      private _amount: number;
+
+      constructor(from: Player, to: Player, amount: number) {
+        super(from, to);
+
+        this._amount = amount;
+        this.addKey('amount');
+      }
+
+      amount(): number {
+        return this._amount;
+      }
+    }
+
+    const horses = (amount: number) => ({ id: 'HorsesTerm:other', amount }),
+      withHorses = (has: number, gold = [500, 300, 500]) =>
+        asking({ gold }, ({ computer, game }) => {
+          game.classes.register(HorsesTerm as any);
+          game.rules.register(
+            new TermInRules(
+              kindIs(HorsesTerm as any),
+              new Effect((): boolean => true)
+            ),
+            new TermChoices(
+              choosing(HorsesTerm as any),
+              new Effect((from: Player, to: Player): Term[] =>
+                from === computer && has > 0
+                  ? [new HorsesTerm(from, to, has)]
+                  : []
+              )
+            ),
+            new TermAsked(
+              choosing(HorsesTerm as any) as any,
+              new Effect((from: Player, to: Player) => [
+                { term: new HorsesTerm(from, to, 1), most: null },
+              ])
+            ),
+            new TermCarriedOut(termIs(HorsesTerm as any), new Effect(() => {})),
+            new TermValid(
+              termIs(HorsesTerm as any),
+              new Effect(
+                (term: Term): boolean => (term as HorsesTerm).amount() <= has
+              )
+            ),
+            new TermValue(
+              termIs(HorsesTerm as any),
+              new Effect(
+                (term: Term, player: Player): number =>
+                  (term as HorsesTerm).amount() *
+                  (player === term.from() ? -20 : 20)
+              )
+            )
+          );
+        }),
+      talks = await withHorses(2),
+      exactly = talks.ask(horses(2)),
+      more = talks.ask(horses(4));
+
+    expect(exactly.would).equal('instead');
+    expect(exactly.put).deep.include(horses(2));
+    // The same as if they had asked for what there is.
+    expect(more).eql(exactly);
+    expect(talks.ask(...more.put)).eql({ would: 'agreed' });
+
+    // With more than enough for it, it takes that for what there is.
+    const offered = { id: 'GoldTerm:own', amount: 200 },
+      lowered = talks.ask(horses(4), offered);
+
+    expect(lowered.would).equal('instead');
+    expect(lowered.put).deep.members([horses(2), offered]);
+
+    // Put without asking, it's answered with that too.
+    expect(await talks.put(horses(4), offered)).eql(['Decline TableDeal']);
+    await say(talks.negotiation, talks.negotiation.nextSteps()[0]);
+
+    const [back] = talks.negotiation.nextSteps() as TableDeal[];
+
+    expect(
+      back
+        .deal()!
+        .terms()
+        .map((term) => (term as any).amount())
+    ).members([2, 200]);
+
+    const none = await withHorses(0);
+
+    expect(none.ask(horses(4), offered)).eql({ would: 'never', ids: [] });
+
+    // How much gold it has isn't told the same way, nor by what it says of the rest.
+    const fresh = await withHorses(2);
+
+    expect(fresh.ask(horses(4), { id: 'GoldTerm:other', amount: 301 })).eql({
+      would: 'never',
+      ids: [],
+    });
   });
 
   it('says what it would give for something, and gives it', async (): Promise<void> => {

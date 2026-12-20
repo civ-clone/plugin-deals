@@ -471,6 +471,10 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
           would: 'instead',
           put: [{ id: 'MapsTerm:own' }, { id: 'GoldTerm:own', amount: 35 }],
         },
+        {
+          would: 'instead',
+          put: [{ id: 'GoldTerm:other', amount: 20 }, { id: 'MapsTerm:own' }],
+        },
       ],
     }),
     button = () =>
@@ -514,6 +518,13 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
   sided.press(give);
   await settled();
   labels.push(saysNow());
+  clear();
+  sided.element
+    .querySelector('.deals-other .deals-add button')!
+    .dispatchEvent(new Event('click', { bubbles: true }));
+  sided.press('What do you want for this');
+  await settled();
+  labels.push(saysNow());
   expect('what is asked is what the table has on it', labels, [
     'What would make this work?',
     'What would you give me for this?',
@@ -524,6 +535,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     'Frederick: For this, we want what is on the table now.',
     // It wants more, as while it demands something.
     'Frederick: We would agree to what is on the table now.',
+    'Frederick: We would agree to no more than 20 gold, for what is on the table now.',
   ]);
 
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });
