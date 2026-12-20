@@ -1193,6 +1193,21 @@ describe('a leader’s own meeting under Civilization', (): void => {
     ]);
   });
 
+  it('starts the table with the exchange it offered, an advance from each side', async (): Promise<void> => {
+    const set = setUp({ known: [[Writing, Pottery], [Bronze], []] }),
+      { negotiation } = await raise(set, ExchangeKnowledge),
+      choices = negotiation
+        .nextSteps()
+        .map((step, index) => ({ id: `${index}`, step })),
+      { start } = tableOf(set.game, set.person, choices)!;
+
+    // Of the person's, the one the leader would most want.
+    expect(start.map(({ id }) => id).sort()).eql([
+      'AdvanceTerm:other:Bronze',
+      'AdvanceTerm:own:Writing',
+    ]);
+  });
+
   it('may have the knowledge it offers to swap bought instead, and swaps none besides', async (): Promise<void> => {
     const set = setUp({ known: [[Writing], [Bronze], []] }),
       { person, computer, purse, knows } = set,

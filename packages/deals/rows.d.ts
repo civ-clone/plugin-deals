@@ -120,6 +120,17 @@ export declare const putOf: (
   offers: Map<string, CouldPut>
 ) => Put[];
 /**
+ * What the table starts with for `deal`, which was put to `player`: all of it that can be put. An open term, such as each
+ *  side's advance in an exchange of knowledge, is put as whichever of what could fill it its receiver would most want, which
+ *  the player can change. One that can be left empty, as help that needn't be given, is.
+ */
+export declare const startOf: (
+  game: Game,
+  deal: Deal,
+  player: Player,
+  offers: Map<string, CouldPut>
+) => Put[];
+/**
  * What `player`'s page is told of the table, at a step with these `choices`, or `null` if there is none to open. It says
  *  nothing of how much gold the other player has without an embassy. Which advances each has that the other lacks is there
  *  for all to see, as in a rule set's own talks.
