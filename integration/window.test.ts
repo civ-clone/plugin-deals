@@ -535,7 +535,7 @@ const settled = () => new Promise((resolve) => setTimeout(resolve, 0)),
     'Frederick: For this, we want what is on the table now.',
     // It wants more, as while it demands something.
     'Frederick: We would agree to what is on the table now.',
-    'Frederick: We would agree to no more than 20 gold, for what is on the table now.',
+    'Frederick: We would make it 20 gold, and agree to what is on the table now.',
   ]);
 
   const left = open({ choiceId: 'left', replies: [{ answer: 'deal' }] });

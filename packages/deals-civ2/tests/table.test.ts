@@ -1964,7 +1964,7 @@ describe('what a deal on the table does besides', (): void => {
 
     const horses = (amount: number) => ({ id: 'HorsesTerm:other', amount }),
       withHorses = (has: number, gold = [500, 300, 500]) =>
-        asking({ gold }, ({ computer, game }) => {
+        asking({ gold, known: [[], [Writing], []] }, ({ computer, game }) => {
           game.classes.register(HorsesTerm as any);
           game.rules.register(
             new TermInRules(
@@ -2034,7 +2034,27 @@ describe('what a deal on the table does besides', (): void => {
 
     const none = await withHorses(0);
 
-    expect(none.ask(horses(4), offered)).eql({ would: 'never', ids: [] });
+    expect(none.ask(horses(4), offered)).eql({
+      would: 'never',
+      ids: ['HorsesTerm:other'],
+    });
+
+    // With something else there, that's what it answers for.
+    const writing = { id: 'AdvanceTerm:other:Writing' },
+      without = none.ask(horses(4), writing, offered);
+
+    expect(without.would).equal('instead');
+    expect(without.put).deep.include(writing);
+    expect(
+      without.put.some(({ id }: { id: string }) => id === 'HorsesTerm:other')
+    ).equal(false);
+    expect(none.ask(...without.put)).eql({ would: 'agreed' });
+
+    // Someone who can't pay for any is told that, as they would be if they had asked for what there is.
+    const poor = await withHorses(2, [0, 300, 500]);
+
+    expect(poor.ask(horses(2))).eql({ would: 'short' });
+    expect(poor.ask(horses(4))).eql({ would: 'short' });
 
     // How much gold it has isn't told the same way, nor by what it says of the rest.
     const fresh = await withHorses(2);

@@ -136,25 +136,29 @@ const registerTable = (game, prefix, own, talks) => {
         : deal
             .terms(computer)
             .filter((term) => term instanceof GoldTerm_1.default || term instanceof EachTurnTerm_1.default), 
-    // `deal` with no more of anything on it than the computer player has to give, or `null` where that's no less, or
-    //  none at all. How much gold it has is never told this way.
+    // What `deal` has more of than the computer player has to give: `fewer` is `deal` with as many as there are, and without
+    //  any there are none of, or `null` where that's no less, or leaves nothing of theirs. `none` is those there are none of.
+    //  How much gold it has is never told this way.
     asManyAsThereAre = (deal, computer) => {
-        const terms = deal.terms().map((term) => {
+        const most = (term) => {
             var _a;
-            const amount = (0, amounts_1.amountOf)(term);
-            if (amount === null ||
-                term.from() !== computer ||
-                term instanceof GoldTerm_1.default ||
-                term instanceof EachTurnTerm_1.default) {
-                return term;
-            }
-            const all = (0, terms_1.choicesOf)(computer, term.to(), term.constructor, rules).find((choice) => choice.isSameAs(term)), most = all === undefined ? 0 : (_a = (0, amounts_1.amountOf)(all)) !== null && _a !== void 0 ? _a : 0;
-            return most < 1 ? null : most < amount ? (0, amounts_1.withAmount)(term, most) : term;
-        });
-        return terms.includes(null) ||
-            terms.every((term, at) => term === deal.terms()[at])
-            ? null
-            : new Deal_1.default(deal.by(), computer, ...terms);
+            const all = (0, terms_1.choicesOf)(computer, term.to(), term.constructor, rules).find((choice) => choice.isSameAs(term));
+            return all === undefined ? 0 : (_a = (0, amounts_1.amountOf)(all)) !== null && _a !== void 0 ? _a : 0;
+        }, over = new Map(deal
+            .terms(computer)
+            .filter((term) => (0, amounts_1.amountOf)(term) !== null &&
+            !(term instanceof GoldTerm_1.default || term instanceof EachTurnTerm_1.default))
+            .map((term) => [term, most(term)])
+            .filter(([term, has]) => has < (0, amounts_1.amountOf)(term))), none = [...over.keys()].filter((term) => over.get(term) < 1), left = deal
+            .terms()
+            .filter((term) => !none.includes(term))
+            .map((term) => over.has(term) ? (0, amounts_1.withAmount)(term, over.get(term)) : term);
+        return {
+            fewer: over.size > 0 && left.some((term) => term.from() === computer)
+                ? new Deal_1.default(deal.by(), computer, ...left)
+                : null,
+            none,
+        };
     }, 
     // That it won't. With `hidden` on it, what it names is the same whether or not it has that.
     never = (negotiation, computer, deal, put, least, hidden) => {
@@ -181,8 +185,8 @@ const registerTable = (game, prefix, own, talks) => {
                 return { would: 'agreed' };
             }
             const least = raised === null ? 0 : talks.leastFor(negotiation, raised);
-            const fewer = (0, settle_1.checkDeal)(deal, rules, put) === null
-                ? null
+            const canBeMade = (0, settle_1.checkDeal)(deal, rules, put) === null, { fewer, none } = canBeMade
+                ? { fewer: null, none: [] }
                 : asManyAsThereAre(deal, computer), asked = fewer !== null && fewer !== void 0 ? fewer : deal, 
             // `asked` as the computer player would put it.
             made = new Deal_1.default(computer, deal.by(), ...asked.terms()), 
@@ -190,14 +194,12 @@ const registerTable = (game, prefix, own, talks) => {
             canBePut = (one) => (0, settle_1.checkDeal)(one, rules, new TableDeal_1.default(computer, negotiation, { deal: one }, rules)) === null;
             // It can't be made, for want of something the person wasn't told of (`ownFailure`): a plain no, unless all that's
             //  wrong is that it asks for more of something than there is.
-            if (fewer === null
-                ? (0, settle_1.checkDeal)(deal, rules, put) !== null
-                : !canBePut(made)) {
+            if (fewer === null ? !canBeMade : !canBePut(made)) {
                 return said === 'asks'
                     ? { would: 'asks' }
                     : hidden.length > 0
                         ? never(negotiation, computer, deal, put, least, hidden)
-                        : { would: 'never', terms: [] };
+                        : { would: 'never', terms: none };
             }
             const judged = (0, judge_1.judge)(game, asked, computer, least);
             if (judged.answer === 'agreed') {
