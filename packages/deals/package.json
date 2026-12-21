@@ -1,6 +1,6 @@
 {
   "name": "@civ-clone/deals",
-  "version": "0.1.13",
+  "version": "0.1.14",
   "description": "Deals between players in a civ-clone game: what each term is worth, what a computer player makes of a deal, and what it puts back.",
   "main": "index.js",
   "repository": "git@github.com:civ-clone/plugin-deals.git",
@@ -38,6 +38,7 @@
     "@civ-clone/core-registry": "^0.1.6",
     "@civ-clone/core-rule": "^0.1.13",
     "@civ-clone/core-science": "^0.1.11",
+    "@civ-clone/core-treasury": "^0.1.11",
     "@civ-clone/core-unit": "^0.1.36"
   }
 }

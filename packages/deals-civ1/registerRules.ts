@@ -17,9 +17,6 @@ import { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
 import Criterion from '@civ-clone/core-rule/Criterion';
 import Deal from '@civ-clone/core-deal/Deal';
 import DealMargin from '@civ-clone/deals/Rules/DealMargin';
-import { Anarchy } from '@civ-clone/civ1-government/Governments';
-import GoldCollected from '@civ-clone/deals/Rules/GoldCollected';
-import governedBy from '@civ-clone/base-government-change/lib/governedBy';
 import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
 import DealValid from '@civ-clone/core-deal/Rules/DealValid';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
@@ -352,14 +349,6 @@ export const register = (game: Game): void => {
             }
           : null;
       })
-    ),
-    // Civilization collects no taxes under Anarchy, nor pays for upkeep, though cities' yields show both.
-    new GoldCollected(
-      `${PREFIX}:gold-collected/anarchy`,
-      new Effect(
-        (player: Player): boolean =>
-          !governedBy(player, [Anarchy], game.playerGovernments)
-      )
     ),
     new DealMargin(
       `${PREFIX}:margin/mood`,

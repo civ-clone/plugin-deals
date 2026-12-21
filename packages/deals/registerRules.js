@@ -46,6 +46,8 @@ const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
+const Income_1 = __importDefault(require("@civ-clone/core-treasury/Rules/Income"));
+const gold_1 = require("./gold");
 const EachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/EachTurnTerm"));
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
@@ -93,6 +95,8 @@ const mostOf = (deal, term, keeps) => {
 const register = (game) => {
     game.classes.register(TableDeal_1.default, CityGiven_1.default);
     game.rules.register(...(0, values_1.default)(game), ...(0, asked_1.default)(game), ...(0, agreed_1.agreedRules)(game), ...(0, offered_1.default)(game), new TermInRules_1.default('deals:term/in-rules/gold-each-turn', (0, criteria_1.kindIs)(GoldEachTurnTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/joint-research', (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => true)), new TermInRules_1.default('deals:term/in-rules/city', (0, criteria_1.kindIs)(CityTerm_1.default), new Effect_1.default(() => true)), 
+    // What agreements give and take, in what a treasury gains each turn.
+    new Income_1.default('deals:treasury/income/agreements', new Effect_1.default((treasury) => (0, gold_1.agreementsIncome)(game, treasury))), 
     // So that one taken back isn't paid for again.
     new TermCarriedOut_1.default('deals:term/carried-out/city-given', (0, criteria_1.termIs)(CityTerm_1.default), new Effect_1.default((term) => {
         const given = game.extension(CityGiven_1.citiesGiven), city = term.city();
