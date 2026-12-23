@@ -14,12 +14,21 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # No lock file, so this tests what a host resolves. This project's dependencies' releases are often only minutes
-      #  old, and nothing here needs a dependency's build script.
+      # No lock file, so this tests what a host resolves. Several @civ-clone packages depend on each other as `github:`
+      #  URLs, and nothing here needs a dependency's build script.
+      # pnpm won't install a release until it's a day old, except our own (@civ-clone), which are often only minutes old.
+      #  The wait is strict: when no version older than a day fits, the install fails rather than take a newer one.
+      #  The file is gitignored, so each job that installs here writes it.
+      - run: |
+          cat > pnpm-workspace.yaml <<'YAML'
+          minimumReleaseAge: 1440
+          minimumReleaseAgeStrict: true
+          minimumReleaseAgeExclude:
+            - '@civ-clone/*'
+          YAML
       - run: >-
           pnpm install --no-frozen-lockfile
           --config.block-exotic-subdeps=false
-          --config.minimum-release-age=0
           --config.strict-dep-builds=false
       - run: npm run prettier:check
       - run: npm run ts:compile -- --force
@@ -48,11 +57,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # The plugin's own, for the engine packages `main` hasn't got yet (`integration/install.js`).
+      # As in the build job: only our own packages skip pnpm's one-day wait.
+      - run: |
+          cat > pnpm-workspace.yaml <<'YAML'
+          minimumReleaseAge: 1440
+          minimumReleaseAgeStrict: true
+          minimumReleaseAgeExclude:
+            - '@civ-clone/*'
+          YAML
+      # The plugin's own, for the engine packages `main` hasn't got yet (`integration/install.js`). Not
+      #  `--ignore-workspace`, which would skip the file above; web-renderer's install finds its own.
       - run: >-
-          pnpm install --no-frozen-lockfile --ignore-scripts --ignore-workspace
+          pnpm install --no-frozen-lockfile --ignore-scripts
           --config.block-exotic-subdeps=false
-          --config.minimum-release-age=0
           --config.strict-dep-builds=false
       - run: pnpm install --frozen-lockfile --ignore-scripts
         working-directory: web-renderer
