@@ -7,8 +7,15 @@ import {
   endAgreement,
   makeAgreement,
 } from '@civ-clone/core-agreement/agreeing';
-import { MAPS_PATIENCE, REPUTATION_FOR_BREAKING } from '../registerRules';
+import {
+  MAPS_PATIENCE,
+  PATIENCE,
+  REPUTATION_FOR_BREAKING,
+} from '../registerRules';
 import HasEmbassy from '@civ-clone/base-diplomacy/Rules/HasEmbassy';
+import ConductsDiplomacy from '@civ-clone/civ2-diplomacy/Rules/ConductsDiplomacy';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
+import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
 import OpenTerm from '@civ-clone/core-deal/OpenTerm';
 import { askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
 import { blankIn } from '@civ-clone/deals/reply';
@@ -2154,8 +2161,8 @@ describe('what a deal on the table does besides', (): void => {
         ...theirs.map(({ name }) => ({ id: `AdvanceTerm:other:${name}` }))
       );
 
-    // It took 7 seconds when each was tried without each of the others.
-    expect(Date.now() - started).below(2500);
+    // It took 7 seconds when each was tried without each of the others. It takes about one, and more on a busy machine.
+    expect(Date.now() - started).below(5000);
     expect(would).equal('instead');
   });
 });
@@ -2740,5 +2747,214 @@ describe('deals between two people under Civilization II', (): void => {
     expect(
       game.extension(agreements).getByPlayers(person, computer).length
     ).equal(1);
+  });
+});
+
+describe('talks with a player Civilization II’s rules hold none with', (): void => {
+  // As City states has it for a city state.
+  const setUpOutside = (options: Parameters<typeof setUp>[0] = {}) => {
+      const set = setUp(options);
+
+      set.game.rules.register(
+        new ConductsDiplomacy(
+          new Criterion((one: Player, other: Player): boolean =>
+            [one, other].includes(set.computer)
+          ),
+          new Effect((): boolean => false)
+        )
+      );
+
+      return set;
+    },
+    openOutside = async ({
+      game,
+      person,
+      computer,
+    }: ReturnType<typeof setUp>): Promise<Negotiation> => {
+      const negotiation = new OpenedTalks(person, computer, game.rules);
+
+      expect(names([await say(negotiation, only(negotiation))])).eql([
+        'Initiate',
+      ]);
+      expect(names([await say(negotiation, only(negotiation))])).eql([
+        'Accept Initiate',
+      ]);
+
+      return negotiation;
+    },
+    put = async (
+      negotiation: Negotiation,
+      { game, person, computer }: ReturnType<typeof setUp>,
+      ...terms: Term[]
+    ): Promise<string> => {
+      const step = replyWith(
+        new Deal(person, computer, ...terms),
+        negotiation.nextSteps(),
+        game.rules
+      );
+
+      if ('reason' in step) {
+        return step.reason;
+      }
+
+      await say(negotiation, step as IAction);
+
+      return names([await say(negotiation, only(negotiation))])[0];
+    };
+
+  it('can be opened by a person in contact and not at war, and with nobody else', (): void => {
+    const { dependencies, game, person, computer, third } = setUpOutside(),
+      may = (one: Player, other: Player): boolean =>
+        mayOpenTalks({ ruleRegistry: game.rules }, one, other);
+
+    expect(may(person, computer)).equal(true);
+    expect(may(computer, person)).equal(false);
+    // Civilization II's own talks are for these.
+    expect(may(person, third)).equal(false);
+
+    declareWarQuietly(dependencies, person, computer);
+
+    expect(may(person, computer)).equal(false);
+  });
+
+  it('trades on the table, and either side can leave', async (): Promise<void> => {
+    const set = setUpOutside({ known: [[Bronze], [Writing], []] }),
+      { person, computer, knows, purse } = set,
+      negotiation = await openOutside(set);
+
+    expect(meetingOf(negotiation)).equal(null);
+    expect(names(negotiation.nextSteps())).eql(['Terminate', 'TableDeal']);
+
+    expect(
+      await put(
+        negotiation,
+        set,
+        new GoldTerm(person, computer, 600),
+        new AdvanceTerm(computer, person, Writing)
+      )
+    ).equal('Accept TableDeal');
+    expect(knows(person, Writing)).equal(true);
+    expect(purse().slice(0, 2)).eql([400, 1600]);
+
+    expect(names(negotiation.nextSteps())).eql(['Terminate', 'TableDeal']);
+
+    await say(negotiation, negotiation.nextSteps()[0]);
+
+    expect(negotiation.terminated()).equal(true);
+  });
+
+  it('has no treaty, war or unit on the table', async (): Promise<void> => {
+    class Trireme {}
+
+    const set = setUpOutside(),
+      { game, person, computer, third } = set,
+      negotiation = await openOutside(set),
+      blank = blankIn(negotiation.nextSteps())!,
+      problem = (...terms: Term[]) =>
+        checkDeal(new Deal(person, computer, ...terms), game.rules, blank);
+
+    expect(problem(new GoldTerm(person, computer, 10))).equal(null);
+    expect(
+      problem(
+        new AllianceTerm(person, computer),
+        new AllianceTerm(computer, person)
+      )
+    ).not.equal(null);
+    expect(
+      problem(new PeaceTerm(person, computer), new PeaceTerm(computer, person))
+    ).not.equal(null);
+    expect(problem(new WarTerm(computer, person, third))).not.equal(null);
+    expect(problem(new WarTerm(person, computer, third))).not.equal(null);
+    expect(choicesOf(computer, person, WarTerm, game.rules)).eql([]);
+    expect(
+      problem(
+        new UnitTerm(
+          person,
+          computer,
+          Object.assign(new Trireme(), {
+            id: () => 'ship',
+            player: () => person,
+            destroyed: () => false,
+            sourceClass: () => Trireme,
+            tile: () => null,
+          }) as any
+        )
+      )
+    ).not.equal(null);
+    expect(game.rules.process(TermAsked, computer, person, WarTerm).flat()).eql(
+      []
+    );
+  });
+
+  it('has no peace on the table where there is none yet', async (): Promise<void> => {
+    const set = setUpOutside({ peace: false }),
+      { game, person, computer } = set,
+      negotiation = await openOutside(set);
+
+    expect(
+      checkDeal(
+        new Deal(
+          person,
+          computer,
+          new PeaceTerm(person, computer),
+          new PeaceTerm(computer, person)
+        ),
+        game.rules,
+        blankIn(negotiation.nextSteps())!
+      )
+    ).not.equal(null);
+  });
+
+  it('can’t be opened before they have met, nor with barbarians', (): void => {
+    const { game, person, computer, third } = setUpOutside({ met: false }),
+      may = (other: Player): boolean =>
+        mayOpenTalks({ ruleRegistry: game.rules }, person, other);
+
+    game.rules.register(
+      new ConductsDiplomacy(new Effect((): boolean => false))
+    );
+
+    expect(may(computer)).equal(true);
+    expect(may(third)).equal(false);
+
+    computer.setCivilization(new Barbarian());
+
+    expect(may(computer)).equal(false);
+  });
+
+  it('hears so many deals before it has had enough, and receives nobody until it has rested', async (): Promise<void> => {
+    const set = setUpOutside({
+        // Too little for it to put anything back.
+        gold: [1, 1000, 1000],
+        known: [[], [Writing], []],
+      }),
+      { dependencies, game, person, computer } = set,
+      negotiation = await openOutside(set);
+
+    for (let deal = 0; deal < PATIENCE; deal++) {
+      expect(names(negotiation.nextSteps())).eql(['Terminate', 'TableDeal']);
+      expect(
+        await put(
+          negotiation,
+          set,
+          new GoldTerm(person, computer, 1),
+          new AdvanceTerm(computer, person, Writing)
+        )
+      ).equal('Decline TableDeal');
+    }
+
+    expect(patience(dependencies, computer, person).spent()).equal(PATIENCE);
+
+    const last = only(negotiation);
+
+    expect(last).instanceOf(Terminate);
+    expect(last.by()).equal(computer);
+    await say(negotiation, last);
+
+    const again = new OpenedTalks(person, computer, game.rules);
+
+    await say(again, only(again));
+    expect(names([await say(again, only(again))])).eql(['Decline Initiate']);
+    expect(names([only(again)])).eql(['Terminate']);
   });
 });

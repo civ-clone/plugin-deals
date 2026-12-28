@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.TRADES_UP_TO = exports.COLD = exports.REPUTATION_FOR_BREAKING = exports.HELP_FOR_HIRE = exports.MAPS_PATIENCE = exports.SETTLES_FOR = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
+exports.register = exports.TRADES_UP_TO = exports.COLD = exports.REPUTATION_FOR_BREAKING = exports.HELP_FOR_HIRE = exports.MAPS_PATIENCE = exports.SETTLES_FOR = exports.PATIENCE = exports.TRUST_FOR_REPUTATION = exports.MARGIN_FOR_REPUTATION = exports.MARGIN_FOR_ATTITUDE = void 0;
 // Their rules are the ones this puts the table beside.
 require("@civ-clone/civ2-diplomacy/registerRules");
 require("@civ-clone/deals/registerRules");
@@ -13,8 +13,11 @@ const talks_1 = require("@civ-clone/civ2-diplomacy/lib/talks");
 const talks_2 = require("@civ-clone/civ2-diplomacy/lib/rules/talks");
 const standing_1 = require("@civ-clone/civ2-diplomacy/lib/standing");
 const relations_1 = require("@civ-clone/civ2-diplomacy/lib/relations");
+const personMeeting_1 = require("@civ-clone/base-diplomacy/lib/personMeeting");
+const conductsDiplomacy_1 = require("@civ-clone/civ2-diplomacy/lib/conductsDiplomacy");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const table_1 = require("@civ-clone/deals/table");
+const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Accepted_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/Accepted"));
 const AgreementEnded_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementEnded"));
 const AllianceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance/AllianceTerm"));
@@ -26,11 +29,18 @@ const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefuse
 const EndTreatyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-end-treaty/EndTreatyTerm"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
+const Initiate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Initiate"));
+const Interaction_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Negotiation/Interaction"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
+const MayOpenTalks_1 = __importDefault(require("@civ-clone/base-diplomacy/Rules/MayOpenTalks"));
 const MayTrade_1 = __importDefault(require("@civ-clone/deals/Rules/MayTrade"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
+const OpenedTalks_1 = __importDefault(require("@civ-clone/base-diplomacy/OpenedTalks"));
 const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
+const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
+const Step_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Negotiation/Step"));
+const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
 const settle_1 = require("@civ-clone/core-deal/settle");
 const TableDeal_1 = __importDefault(require("@civ-clone/deals/TableDeal"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
@@ -51,13 +61,15 @@ const terms_1 = require("@civ-clone/core-deal/terms");
 const price_1 = __importDefault(require("./price"));
 const senate_1 = require("@civ-clone/civ2-diplomacy/lib/senate");
 const worth_1 = require("@civ-clone/deals/worth");
-const PREFIX = 'deals-civ2', TALKS = 'civ2-diplomacy:negotiation/step';
+const PREFIX = 'deals-civ2', TALKS = 'civ2-diplomacy:negotiation/step', STEP = `${PREFIX}:negotiation/step`;
 /** How much more a player wants for each band colder its attitude is than the warmest, as a part of what it gives. */
 exports.MARGIN_FOR_ATTITUDE = 0.05;
 /** The same for each point of the other's reputation it holds against them. */
 exports.MARGIN_FOR_REPUTATION = 0.1;
 /** How much less of a promise it counts on for each of those points. */
 exports.TRUST_FOR_REPUTATION = 0.1;
+/** How many deals one its talks leave out hears before it has had enough, for now: as many as under Civilization. */
+exports.PATIENCE = 4;
 /** What part of what it demanded a computer player that isn't cold settles for. */
 exports.SETTLES_FOR = 0.75;
 /** The patience showing its map costs a computer player, as its talks have it. */
@@ -76,6 +88,43 @@ exports.TRADES_UP_TO = 61;
  */
 const register = (game) => {
     const dependencies = (0, dependenciesOf_1.dependenciesOf)(game), talks = (0, talks_1.talks)({ dependencies, random: game.rng }), priceOf = (0, price_1.default)(game, talks), { rules } = game;
+    // Those Civilization II's rules hold no talks with (`ConductsDiplomacy`), as a city state: a person opens talks with
+    //  them for the table alone, and there are no treaties, wars or units on it.
+    const talksWith = (one, other) => (0, conductsDiplomacy_1.conductsDiplomacy)(dependencies, one, other), outsideSides = (negotiation) => {
+        const [person, computer] = negotiation.players();
+        return negotiation instanceof OpenedTalks_1.default &&
+            (0, standing_1.human)(dependencies, person) &&
+            !(0, standing_1.human)(dependencies, computer) &&
+            !talksWith(person, computer)
+            ? { computer, person }
+            : null;
+    }, tableSides = (negotiation) => { var _a; return (_a = (0, talks_1.sidesOf)(dependencies, negotiation)) !== null && _a !== void 0 ? _a : outsideSides(negotiation); }, hears = (negotiation) => {
+        const { computer, person } = outsideSides(negotiation);
+        return (0, patience_1.patience)(dependencies, computer, person).spent() < exports.PATIENCE;
+    }, 
+    // Where the person may put a deal, or leave.
+    isOpen = (negotiation) => {
+        const last = negotiation.lastInteraction();
+        return (outsideSides(negotiation) !== null &&
+            last instanceof Resolution_1.default &&
+            (last.proposal() instanceof TableDeal_1.default ||
+                (last instanceof Accept_1.default && last.proposal() instanceof Initiate_1.default)));
+    }, steps = [
+        ...(0, personMeeting_1.audience)(dependencies, {
+            isHuman: (player) => (0, standing_1.human)(dependencies, player),
+            answer: (_, negotiation) => hears(negotiation),
+        }).map(([applies, next]) => [
+            (negotiation) => outsideSides(negotiation) !== null && applies(negotiation),
+            next,
+        ]),
+        [
+            isOpen,
+            (negotiation) => {
+                const { computer, person } = outsideSides(negotiation);
+                return new Terminate_1.default(hears(negotiation) ? person : computer, negotiation, rules);
+            },
+        ],
+    ];
     // The meeting a deal is being judged in. A treaty or a war is only worth something in one.
     let held = null;
     const during = (negotiation, run, asked = false) => {
@@ -104,20 +153,39 @@ const register = (game) => {
     }, heldAgainst = (player, other) => Math.max(0, (0, relations_1.effectiveReputation)(dependencies, other, player)), 
     // What the talks answer about a term of either side's.
     only = (...kinds) => new Criterion_1.default((term) => kinds.some((kind) => term instanceof kind)), onTheTable = new Criterion_1.default((term, deal, putAs) => putAs instanceof TableDeal_1.default), raisedOn = (putAs) => {
-        const negotiation = putAs.negotiation(), sides = (0, talks_1.sidesOf)(dependencies, negotiation);
+        const negotiation = putAs.negotiation(), sides = tableSides(negotiation);
         return sides === null ? null : (0, table_1.raisedIn)(negotiation, sides.computer);
     }, isComputer = (player, putAs) => {
         var _a;
-        return ((_a = (0, talks_1.sidesOf)(dependencies, putAs.negotiation())) === null || _a === void 0 ? void 0 : _a.computer) === player;
+        return ((_a = tableSides(putAs.negotiation())) === null || _a === void 0 ? void 0 : _a.computer) === player;
     }, available = (name, kind, may) => new TermAvailable_1.default(`${PREFIX}:term/available/${name}`, (0, criteria_1.termIs)(kind), onTheTable, new Effect_1.default((term, deal, putAs) => may(term, putAs))), goodwill = new WeakMap(), 
     // Whom a computer player last named as the enemy they would fight together for an alliance.
     enemies = new WeakMap(), meetingFor = (proposal) => (0, talks_1.meetingOf)(proposal.negotiation()), tableDeal = new Criterion_1.default((proposal) => proposal instanceof TableDeal_1.default && meetingFor(proposal) !== null);
-    rules.register(
+    rules.register(new MayOpenTalks_1.default(`${PREFIX}:may-open-talks/outside-talks`, 
+    // It says nothing of anyone else, whose talks aren't these.
+    new Criterion_1.default((player, other) => player !== other &&
+        (0, standing_1.human)(dependencies, player) &&
+        !(0, standing_1.human)(dependencies, other) &&
+        !(0, isBarbarian_1.default)(other) &&
+        !talksWith(player, other)), new Effect_1.default((player, other) => (0, standing_1.inContact)(dependencies, player, other) &&
+        !(0, standing_1.atWar)(dependencies, player, other))), ...steps.map(([applies, next], index) => new Step_1.default(`${STEP}/${index}`, new Criterion_1.default((negotiation) => applies(negotiation)), new Effect_1.default((negotiation) => next(negotiation)))), 
+    // The talks spend it in a meeting of theirs, and it comes back as theirs does.
+    new Interaction_1.default(`${PREFIX}:negotiation/interaction/spend-patience`, new Criterion_1.default((interaction, negotiation) => {
+        var _a;
+        return interaction instanceof TableDeal_1.default &&
+            interaction.by() === ((_a = outsideSides(negotiation)) === null || _a === void 0 ? void 0 : _a.person);
+    }), new Effect_1.default((_, negotiation) => {
+        const { computer, person } = outsideSides(negotiation);
+        (0, patience_1.patience)(dependencies, computer, person).spend(1);
+    })), 
     // What may be put down, as the talks' menu has it (`proposalAvailableRules`). These are the table's alone.
-    available('peace', PeaceTerm_1.default, (term) => !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
+    available('peace', PeaceTerm_1.default, (term) => talksWith(term.from(), term.to()) &&
+        !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => talksWith(term.from(), term.to()) &&
+        (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
         !(0, standing_1.allied)(dependencies, term.from(), term.to())), available('ceasefire', CeasefireTerm_1.default, (term, putAs) => raisedOn(putAs) instanceof Proposals_1.OfferCeasefire), available('war', WarTerm_1.default, (term, putAs) => {
         var _a;
-        return (0, standing_1.inContact)(dependencies, term.from(), term.against()) &&
+        return talksWith(term.from(), term.to()) &&
+            (0, standing_1.inContact)(dependencies, term.from(), term.against()) &&
             !(0, standing_1.atWar)(dependencies, term.from(), term.against()) &&
             // A person's Senate keeps a war of their own idea off the table. One the computer player asks for is as it is in
             //  its talks, where a person may always say yes.
@@ -137,12 +205,15 @@ const register = (game) => {
     // It never gives its units away. Nothing is handed over with others aboard, whose ships they would still be on.
     available('unit', UnitTerm_1.default, (term, putAs) => {
         var _a, _b;
-        return !isComputer(term.from(), putAs) &&
+        // The talks say which units a computer player would take, and one they leave out isn't asked.
+        return talksWith(term.from(), term.to()) &&
+            !isComputer(term.from(), putAs) &&
             ((_b = (_a = term.unit()).hasCargo) === null || _b === void 0 ? void 0 : _b.call(_a)) !== true;
     }), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
         .entries()
         .filter((player) => player !== from &&
         player !== to &&
+        talksWith(from, to) &&
         (0, standing_1.inContact)(dependencies, from, player) &&
         // Only whoever might fight them need have met them: that the other player hasn't is theirs to know.
         ((0, standing_1.human)(dependencies, from) ||
@@ -157,6 +228,7 @@ const register = (game) => {
             .entries()
             .filter((player) => player !== from &&
             player !== to &&
+            talksWith(from, to) &&
             (0, standing_1.inContact)(dependencies, to, player))
             .map((player) => new WarTerm_1.default(from, to, player))).map((term) => ({ term, most: null })))), 
     // What it would ask for a treaty, a war or a withdrawal is what that costs it.
@@ -306,15 +378,21 @@ const register = (game) => {
     (0, table_1.registerTable)(game, PREFIX, [
         `${TALKS}/computer`,
         ...Array.from({ length: talks_2.PERSON_STEPS }, (_, index) => `${TALKS}/person/${index}`),
+        ...steps.map((_, index) => `${STEP}/${index}`),
     ], {
         sides: (negotiation) => (0, talks_1.meetingOf)(negotiation) === null
-            ? null
+            ? outsideSides(negotiation)
             : (0, talks_1.sidesOf)(dependencies, negotiation),
         isPatient: (negotiation) => {
-            const meeting = (0, talks_1.meetingOf)(negotiation), { computer, person } = meeting.sides;
+            const meeting = (0, talks_1.meetingOf)(negotiation);
+            if (meeting === null) {
+                return hears(negotiation);
+            }
+            const { computer, person } = meeting.sides;
             return ((0, patience_1.patience)(dependencies, computer, person).spent() <
                 talks.limitOf(meeting));
         },
+        mayPropose: (negotiation) => outsideSides(negotiation) === null || hears(negotiation),
         // A gift isn't haggled over, nor the price it asks in the middle of answering.
         isNegotiable: (negotiation, raised) => !(raised instanceof Proposals_1.Gift) && (0, talks_1.askedFor)(raised) === null,
         leastFor: (negotiation, raised) => {
@@ -338,7 +416,8 @@ const register = (game) => {
                     // Peace is more than the ceasefire it was asked for.
                     (term instanceof CeasefireTerm_1.default && one instanceof PeaceTerm_1.default))),
         wouldSay: (negotiation, proposal) => {
-            if (![Proposals_1.OfferPeace, Proposals_1.ProposeAlliance, Proposals_1.ShareMaps, Proposals_1.Gift, Proposals_1.JoinWar].some((kind) => proposal instanceof kind)) {
+            if ((0, talks_1.meetingOf)(negotiation) === null ||
+                ![Proposals_1.OfferPeace, Proposals_1.ProposeAlliance, Proposals_1.ShareMaps, Proposals_1.Gift, Proposals_1.JoinWar].some((kind) => proposal instanceof kind)) {
                 return null;
             }
             const answer = talks.answerTo(negotiation, (0, talks_1.meetingOf)(negotiation), proposal);
