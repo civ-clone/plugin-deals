@@ -85,6 +85,9 @@ more of it than they have a use for.
 - Each deal put costs patience, as a proposal does.
 - A worse attitude or reputation means a wider margin, and promises that count for less. Being given more than it wanted
   warms a computer player, as a gift does.
+- A player its rules hold no talks with (`ConductsDiplomacy`), as a city state, can still be traded with: a person who has met
+  them and isn't at war with them opens talks from the Foreign Advisor, and the table is all there is in them, with no
+  treaty or war on it. They hear 4 deals before they have had enough, and get over one every third turn.
 
 ## Under Civilization
 
