@@ -29,6 +29,7 @@ const versionOf = (directory) =>
 module.exports = (webRenderer) => {
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
   [
+    'civ2-diplomacy',
     'core-agreement',
     'base-agreement-ends-at-war',
     'base-deal-term-city',

@@ -2805,15 +2805,7 @@ describe('talks with a player Civilization II’s rules hold none with', (): voi
   it('can be opened by a person in contact and not at war, and with nobody else', (): void => {
     const { dependencies, game, person, computer, third } = setUpOutside(),
       may = (one: Player, other: Player): boolean =>
-        mayOpenTalks(
-          {
-            interactionRegistry: game.interactions,
-            ruleRegistry: game.rules,
-            turn: game.turn,
-          },
-          one,
-          other
-        );
+        mayOpenTalks({ ruleRegistry: game.rules }, one, other);
 
     expect(may(person, computer)).equal(true);
     expect(may(computer, person)).equal(false);
@@ -2851,7 +2843,7 @@ describe('talks with a player Civilization II’s rules hold none with', (): voi
     expect(negotiation.terminated()).equal(true);
   });
 
-  it('has no treaty, war or unit of theirs on the table', async (): Promise<void> => {
+  it('has no treaty, war or unit on the table', async (): Promise<void> => {
     const set = setUpOutside(),
       { game, person, computer, third } = set,
       negotiation = await openOutside(set),
@@ -2872,6 +2864,55 @@ describe('talks with a player Civilization II’s rules hold none with', (): voi
     expect(problem(new WarTerm(computer, person, third))).not.equal(null);
     expect(problem(new WarTerm(person, computer, third))).not.equal(null);
     expect(choicesOf(computer, person, WarTerm, game.rules)).eql([]);
+    expect(
+      problem(
+        new UnitTerm(person, computer, {
+          id: () => 'unit',
+          player: () => person,
+          destroyed: () => false,
+        } as any),
+        new GoldTerm(computer, person, 10)
+      )
+    ).not.equal(null);
+    expect(game.rules.process(TermAsked, computer, person, WarTerm).flat()).eql(
+      []
+    );
+  });
+
+  it('has no peace on the table where there is none yet', async (): Promise<void> => {
+    const set = setUpOutside({ peace: false }),
+      { game, person, computer } = set,
+      negotiation = await openOutside(set);
+
+    expect(
+      checkDeal(
+        new Deal(
+          person,
+          computer,
+          new PeaceTerm(person, computer),
+          new PeaceTerm(computer, person)
+        ),
+        game.rules,
+        blankIn(negotiation.nextSteps())!
+      )
+    ).not.equal(null);
+  });
+
+  it('can’t be opened before they have met, nor with barbarians', (): void => {
+    const { game, person, computer, third } = setUpOutside({ met: false }),
+      may = (other: Player): boolean =>
+        mayOpenTalks({ ruleRegistry: game.rules }, person, other);
+
+    game.rules.register(
+      new ConductsDiplomacy(new Effect((): boolean => false))
+    );
+
+    expect(may(computer)).equal(true);
+    expect(may(third)).equal(false);
+
+    computer.setCivilization(new Barbarian());
+
+    expect(may(computer)).equal(false);
   });
 
   it('hears so many deals before it has had enough, and receives nobody until it has rested', async (): Promise<void> => {

@@ -152,7 +152,7 @@ export const register = (game: Game): void => {
     { rules } = game;
 
   // Those Civilization II's rules hold no talks with (`ConductsDiplomacy`), as a city state: a person opens talks with
-  //  them for the table alone, and there is no treaty or war on it.
+  //  them for the table alone, and there are no treaties, wars or units on it.
   const talksWith = (one: Player, other: Player): boolean =>
       conductsDiplomacy(dependencies, one, other),
     outsideSides = (
@@ -301,13 +301,17 @@ export const register = (game: Game): void => {
   rules.register(
     new MayOpenTalks(
       `${PREFIX}:may-open-talks/outside-talks`,
-      new Effect(
+      // It says nothing of anyone else, whose talks aren't these.
+      new Criterion(
         (player: Player, other: Player): boolean =>
           player !== other &&
           human(dependencies, player) &&
           !human(dependencies, other) &&
           !isBarbarian(other) &&
-          !talksWith(player, other) &&
+          !talksWith(player, other)
+      ),
+      new Effect(
+        (player: Player, other: Player): boolean =>
           inContact(dependencies, player, other) &&
           !atWar(dependencies, player, other)
       )
@@ -340,7 +344,9 @@ export const register = (game: Game): void => {
     available(
       'peace',
       PeaceTerm,
-      (term) => !atPeace(dependencies, term.from(), term.to())
+      (term) =>
+        talksWith(term.from(), term.to()) &&
+        !atPeace(dependencies, term.from(), term.to())
     ),
     available(
       'alliance',
@@ -395,6 +401,8 @@ export const register = (game: Game): void => {
       'unit',
       UnitTerm,
       (term: UnitTerm, putAs) =>
+        // The talks say which units a computer player would take, and one they leave out isn't asked.
+        talksWith(term.from(), term.to()) &&
         !isComputer(term.from(), putAs) &&
         (term.unit() as Unit & { hasCargo?(): boolean }).hasCargo?.() !== true
     ),

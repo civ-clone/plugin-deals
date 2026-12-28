@@ -89,7 +89,7 @@ exports.TRADES_UP_TO = 61;
 const register = (game) => {
     const dependencies = (0, dependenciesOf_1.dependenciesOf)(game), talks = (0, talks_1.talks)({ dependencies, random: game.rng }), priceOf = (0, price_1.default)(game, talks), { rules } = game;
     // Those Civilization II's rules hold no talks with (`ConductsDiplomacy`), as a city state: a person opens talks with
-    //  them for the table alone, and there is no treaty or war on it.
+    //  them for the table alone, and there are no treaties, wars or units on it.
     const talksWith = (one, other) => (0, conductsDiplomacy_1.conductsDiplomacy)(dependencies, one, other), outsideSides = (negotiation) => {
         const [person, computer] = negotiation.players();
         return negotiation instanceof OpenedTalks_1.default &&
@@ -161,12 +161,13 @@ const register = (game) => {
     }, available = (name, kind, may) => new TermAvailable_1.default(`${PREFIX}:term/available/${name}`, (0, criteria_1.termIs)(kind), onTheTable, new Effect_1.default((term, deal, putAs) => may(term, putAs))), goodwill = new WeakMap(), 
     // Whom a computer player last named as the enemy they would fight together for an alliance.
     enemies = new WeakMap(), meetingFor = (proposal) => (0, talks_1.meetingOf)(proposal.negotiation()), tableDeal = new Criterion_1.default((proposal) => proposal instanceof TableDeal_1.default && meetingFor(proposal) !== null);
-    rules.register(new MayOpenTalks_1.default(`${PREFIX}:may-open-talks/outside-talks`, new Effect_1.default((player, other) => player !== other &&
+    rules.register(new MayOpenTalks_1.default(`${PREFIX}:may-open-talks/outside-talks`, 
+    // It says nothing of anyone else, whose talks aren't these.
+    new Criterion_1.default((player, other) => player !== other &&
         (0, standing_1.human)(dependencies, player) &&
         !(0, standing_1.human)(dependencies, other) &&
         !(0, isBarbarian_1.default)(other) &&
-        !talksWith(player, other) &&
-        (0, standing_1.inContact)(dependencies, player, other) &&
+        !talksWith(player, other)), new Effect_1.default((player, other) => (0, standing_1.inContact)(dependencies, player, other) &&
         !(0, standing_1.atWar)(dependencies, player, other))), ...steps.map(([applies, next], index) => new Step_1.default(`${STEP}/${index}`, new Criterion_1.default((negotiation) => applies(negotiation)), new Effect_1.default((negotiation) => next(negotiation)))), 
     // The talks spend it in a meeting of theirs, and it comes back as theirs does.
     new Interaction_1.default(`${PREFIX}:negotiation/interaction/spend-patience`, new Criterion_1.default((interaction, negotiation) => {
@@ -178,7 +179,8 @@ const register = (game) => {
         (0, patience_1.patience)(dependencies, computer, person).spend(1);
     })), 
     // What may be put down, as the talks' menu has it (`proposalAvailableRules`). These are the table's alone.
-    available('peace', PeaceTerm_1.default, (term) => !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => talksWith(term.from(), term.to()) &&
+    available('peace', PeaceTerm_1.default, (term) => talksWith(term.from(), term.to()) &&
+        !(0, standing_1.atPeace)(dependencies, term.from(), term.to())), available('alliance', AllianceTerm_1.default, (term) => talksWith(term.from(), term.to()) &&
         (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
         !(0, standing_1.allied)(dependencies, term.from(), term.to())), available('ceasefire', CeasefireTerm_1.default, (term, putAs) => raisedOn(putAs) instanceof Proposals_1.OfferCeasefire), available('war', WarTerm_1.default, (term, putAs) => {
         var _a;
@@ -203,7 +205,9 @@ const register = (game) => {
     // It never gives its units away. Nothing is handed over with others aboard, whose ships they would still be on.
     available('unit', UnitTerm_1.default, (term, putAs) => {
         var _a, _b;
-        return !isComputer(term.from(), putAs) &&
+        // The talks say which units a computer player would take, and one they leave out isn't asked.
+        return talksWith(term.from(), term.to()) &&
+            !isComputer(term.from(), putAs) &&
             ((_b = (_a = term.unit()).hasCargo) === null || _b === void 0 ? void 0 : _b.call(_a)) !== true;
     }), new TermChoices_1.default(`${PREFIX}:term/choices/war`, (0, criteria_1.choosing)(WarTerm_1.default), new Effect_1.default((from, to) => game.players
         .entries()
