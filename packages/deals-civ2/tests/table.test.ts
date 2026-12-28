@@ -2620,6 +2620,143 @@ describe('what a computer player raises', (): void => {
     expect(names(negotiation.nextSteps())).not.include('DemandTribute');
   });
 
+  // With its units near the person's city and more to demand, it demands a second advance once the first is met
+  //  (civ-clone/web-renderer#2206).
+  describe('an advance, over a barrel', (): void => {
+    const besieged = async () => {
+        const set = setUp({ known: [[Bronze, Writing, Pottery], [], []] }),
+          { game, person, computer } = set,
+          negotiation = new Negotiation(computer, person, game.rules);
+
+        await say(negotiation, only(negotiation));
+
+        const meeting = meetingOf(negotiation)!;
+
+        meeting.aggressive = true;
+        meeting.evaluation.unitsNearCities = true;
+        meeting.evaluation.requestMode = 2;
+        meeting.tribute = 0;
+        meeting.warTarget = null;
+
+        await untilAsked(negotiation);
+
+        return { ...set, negotiation };
+      },
+      // Goes on to where the person has a choice, or the talks are over.
+      untilAsked = async (negotiation: Negotiation): Promise<void> => {
+        while (!negotiation.terminated()) {
+          const steps = negotiation.nextSteps(),
+            receives = steps.find(
+              (step) =>
+                step instanceof Accept && step.proposal() instanceof Initiate
+            );
+
+          if (steps.length > 1 && receives === undefined) {
+            return;
+          }
+
+          await say(negotiation, receives ?? steps[0]);
+        }
+      },
+      demanded = (negotiation: Negotiation): (typeof Advance)[] =>
+        negotiation
+          .interactions()
+          .filter(
+            (action): action is DemandTribute => action instanceof DemandTribute
+          )
+          .map((demand) => demand.tribute().constructor as typeof Advance),
+      // What it demands after `terms` are given for the first, and what comes of giving that too.
+      meeting = async (
+        terms: (
+          set: Awaited<ReturnType<typeof besieged>>,
+          first: typeof Advance
+        ) => Term[]
+      ) => {
+        const set = await besieged(),
+          { dependencies, game, negotiation, person, computer } = set,
+          [first] = demanded(negotiation);
+
+        await put(negotiation, game, person, computer, ...terms(set, first));
+        await untilAsked(negotiation);
+
+        const demands = demanded(negotiation),
+          asked = answerIn(negotiation, Accept) !== undefined;
+
+        if (asked) {
+          await say(negotiation, answerIn(negotiation, Accept));
+          await untilAsked(negotiation);
+        }
+
+        return {
+          demands: demands.length,
+          asked,
+          knowsSecond: demands.length > 1 && set.knows(computer, demands[1]),
+          ended: atWar(dependencies, computer, person) ? 'war' : 'peace',
+          paid: meetingOf(negotiation)!.paid,
+          over: negotiation.terminated(),
+        };
+      },
+      demandedTwice = {
+        demands: 2,
+        asked: true,
+        knowsSecond: true,
+        ended: 'peace',
+        paid: true,
+        over: false,
+      };
+
+    it('met by it with gold besides: the second is demanded, and given it is satisfied', async (): Promise<void> => {
+      expect(
+        await meeting(({ person, computer }, first) => [
+          new AdvanceTerm(person, computer, first),
+          new GoldTerm(person, computer, 1),
+        ])
+      ).eql(demandedTwice);
+    });
+
+    it('met by gold in its place: the second is demanded, and given it is satisfied', async (): Promise<void> => {
+      expect(
+        await meeting(({ person, computer }) => [
+          new GoldTerm(person, computer, 900),
+        ])
+      ).eql(demandedTwice);
+    });
+
+    it('met by every advance there is: nothing is left to demand, and it is satisfied', async (): Promise<void> => {
+      expect(
+        await meeting(({ person, computer }) =>
+          [Bronze, Writing, Pottery].map(
+            (AdvanceType) => new AdvanceTerm(person, computer, AdvanceType)
+          )
+        )
+      ).eql({
+        ...demandedTwice,
+        demands: 1,
+        asked: false,
+        knowsSecond: false,
+      });
+    });
+
+    it('met by gold, and the second refused: it declares war', async (): Promise<void> => {
+      const { dependencies, game, negotiation, person, computer } =
+        await besieged();
+
+      await put(
+        negotiation,
+        game,
+        person,
+        computer,
+        new GoldTerm(person, computer, 900)
+      );
+      await untilAsked(negotiation);
+      await say(negotiation, answerIn(negotiation, Decline));
+      await untilAsked(negotiation);
+
+      expect(demanded(negotiation)).length(2);
+      expect(atWar(dependencies, computer, person)).true;
+    });
+  });
+
   it('stands while a deal in its place is refused', async (): Promise<void> => {
     const set = setUp({
         gold: [1000, 1000],
