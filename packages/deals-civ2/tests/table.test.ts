@@ -2844,6 +2844,8 @@ describe('talks with a player Civilization II’s rules hold none with', (): voi
   });
 
   it('has no treaty, war or unit on the table', async (): Promise<void> => {
+    class Trireme {}
+
     const set = setUpOutside(),
       { game, person, computer, third } = set,
       negotiation = await openOutside(set),
@@ -2866,12 +2868,17 @@ describe('talks with a player Civilization II’s rules hold none with', (): voi
     expect(choicesOf(computer, person, WarTerm, game.rules)).eql([]);
     expect(
       problem(
-        new UnitTerm(person, computer, {
-          id: () => 'unit',
-          player: () => person,
-          destroyed: () => false,
-        } as any),
-        new GoldTerm(computer, person, 10)
+        new UnitTerm(
+          person,
+          computer,
+          Object.assign(new Trireme(), {
+            id: () => 'ship',
+            player: () => person,
+            destroyed: () => false,
+            sourceClass: () => Trireme,
+            tile: () => null,
+          }) as any
+        )
       )
     ).not.equal(null);
     expect(game.rules.process(TermAsked, computer, person, WarTerm).flat()).eql(
