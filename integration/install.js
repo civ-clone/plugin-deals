@@ -43,6 +43,38 @@ const offer = (webRenderer) => {
 
 // `DEALS_WITH`: other plugins' repositories to play with, comma separated, whose `packages/*` are copied in too.
 module.exports = (webRenderer) => {
+  // Puts the package at `source` in, if the checkout hasn't one as new, and whatever it depends on that isn't there.
+  const bring = (name, source) => {
+    const target = path.join(webRenderer, 'node_modules/@civ-clone', name);
+
+    if (
+      name !== 'civ3' &&
+      fs.existsSync(target) &&
+      fs.lstatSync(target).isSymbolicLink() &&
+      !isOlder(versionOf(target), versionOf(source))
+    ) {
+      return;
+    }
+
+    put(webRenderer, name, source, ['tests']);
+
+    Object.keys(
+      JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'))
+        .dependencies ?? {}
+    )
+      .filter((dependency) => dependency.startsWith('@civ-clone/'))
+      .map((dependency) => dependency.split('/')[1])
+      .filter(
+        (dependency) =>
+          !fs.existsSync(
+            path.join(webRenderer, 'node_modules/@civ-clone', dependency)
+          )
+      )
+      .forEach((dependency) =>
+        bring(dependency, fs.realpathSync(path.join(source, '..', dependency)))
+      );
+  };
+
   offer(webRenderer);
 
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
@@ -61,21 +93,14 @@ module.exports = (webRenderer) => {
     'base-deal-term-resource',
     'base-deal-term-right-of-passage',
     ...(process.env.DEALS_ENGINE ?? '').split(',').filter(Boolean),
-  ].forEach((name) => {
-    const source = fs.realpathSync(
+  ].forEach((name) =>
+    bring(
+      name,
+      fs.realpathSync(
         path.resolve(__dirname, '../node_modules/@civ-clone', name)
-      ),
-      target = path.join(webRenderer, 'node_modules/@civ-clone', name);
-
-    if (
-      name === 'civ3' ||
-      !fs.existsSync(target) ||
-      !fs.lstatSync(target).isSymbolicLink() ||
-      isOlder(versionOf(target), versionOf(source))
-    ) {
-      put(webRenderer, name, source, ['tests']);
-    }
-  });
+      )
+    )
+  );
 
   [
     path.resolve(__dirname, '..'),
