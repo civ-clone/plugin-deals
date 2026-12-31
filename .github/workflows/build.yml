@@ -47,10 +47,19 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      # A change that needs one in web-renderer too is played with that, from its branch of the same name, until it's merged.
+      - id: host
+        run: |
+          if git ls-remote --exit-code --heads https://github.com/civ-clone/web-renderer "refs/heads/$GITHUB_REF_NAME"; then
+            echo "ref=$GITHUB_REF_NAME" >> "$GITHUB_OUTPUT"
+          else
+            echo "ref=main" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/checkout@v4
         with:
           repository: civ-clone/web-renderer
           path: web-renderer
+          ref: ${{ steps.host.outputs.ref }}
       - uses: pnpm/action-setup@v4
         with:
           version: 11
