@@ -2,7 +2,9 @@ import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
 import '@civ-clone/base-deal-term-alliance-against/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
+import '@civ-clone/base-deal-term-resource/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
+import '@civ-clone/civ3/resources/registerRules';
 import '@civ-clone/deals/registerRules';
 import { AttitudeLevel } from '@civ-clone/civ3/diplomacy/lib/attitude';
 import Game from '@civ-clone/core-game/Game';
@@ -16,6 +18,12 @@ export declare const GIFT_FOR_ONE = 10;
 export declare const WAR_WORTH = 15;
 /** The most of those cities that count towards either. */
 export declare const WAR_CITIES = 12;
+/**
+ * What a leader wants for each source it can spare, as a part of what one could be worth to whoever borrows it. Low enough
+ *  that two leaders of a few cities each can agree on it, as each wants a margin, and counts on less of what runs than
+ *  it's told.
+ */
+export declare const LENT_FOR = 0.35;
 /**
  * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader
  *  wants for a deal goes by how it feels about them.

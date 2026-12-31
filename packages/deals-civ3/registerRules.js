@@ -3,13 +3,15 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
+exports.register = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-embassy/registerRules");
 require("@civ-clone/base-deal-term-alliance-against/registerRules");
 require("@civ-clone/base-deal-term-mutual-protection/registerRules");
+require("@civ-clone/base-deal-term-resource/registerRules");
 require("@civ-clone/base-deal-term-right-of-passage/registerRules");
+require("@civ-clone/civ3/resources/registerRules");
 require("@civ-clone/deals/registerRules");
 const attitude_1 = require("@civ-clone/civ3/diplomacy/lib/attitude");
 const standing_1 = require("@civ-clone/civ3/diplomacy/lib/standing");
@@ -25,6 +27,10 @@ const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 const protection_1 = require("@civ-clone/civ3/diplomacy/lib/protection");
 const allies_1 = require("@civ-clone/base-deal-term-alliance-against/allies");
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
+const ResourceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-resource/ResourceTerm"));
+const lending_1 = require("@civ-clone/base-deal-term-resource/lending");
+const network_1 = __importDefault(require("@civ-clone/civ3/resources/lib/network"));
+const worth_1 = require("@civ-clone/civ3/resources/lib/worth");
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -63,6 +69,14 @@ exports.GIFT_FOR_ONE = 10;
 exports.WAR_WORTH = 15;
 /** The most of those cities that count towards either. */
 exports.WAR_CITIES = 12;
+/**
+ * What a leader wants for each source it can spare, as a part of what one could be worth to whoever borrows it. Low enough
+ *  that two leaders of a few cities each can agree on it, as each wants a margin, and counts on less of what runs than
+ *  it's told.
+ */
+exports.LENT_FOR = 0.35;
+/** What a leader would want for its last, which it won't lend at all. */
+const PRICELESS = 100000;
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
 /**
@@ -77,7 +91,11 @@ const register = (game) => {
         .process(TermAvailable_1.default, term, new Deal_1.default(term.to(), term.from(), term), null)
         .every((answer) => answer), 
     // What help in a war is worth from `whose`, or what a war with them costs.
-    warWith = (whose) => exports.WAR_WORTH * Math.min(exports.WAR_CITIES, game.cities.getByPlayer(whose).length), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other), eitherHasEmbassy = (term) => haveEmbassy(term.from(), term.to()) ||
+    warWith = (whose) => exports.WAR_WORTH * Math.min(exports.WAR_CITIES, game.cities.getByPlayer(whose).length), 
+    // How many more a leader would lend, which keeps one for itself.
+    canSpare = (player, resource) => Math.max(0, (0, network_1.default)(game).supplied(player, resource) -
+        (0, lending_1.lentBy)(game, player, resource) -
+        1), isLast = (term) => term.amount() > canSpare(term.from(), term.resource()), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other), eitherHasEmbassy = (term) => haveEmbassy(term.from(), term.to()) ||
         haveEmbassy(term.to(), term.from());
     (0, leaders_1.default)(game, {
         dependencies,
@@ -154,6 +172,44 @@ const register = (game) => {
             : player === term.from() && !(0, standing_1.atWar)(dependencies, player, against)
                 ? 0 - warWith(against)
                 : 0;
+    })), 
+    // A resource is worth 1 gold a turn for each citizen it makes happy, or each city that could build with it, however much
+    //  of it there is. Its lender wants part of that for each, whether or not they have a use for it.
+    new TermValue_1.default(`${PREFIX}:term/value/resource`, (0, criteria_1.termIs)(ResourceTerm_1.default), new Effect_1.default((term, player) => {
+        const lent = term;
+        return player === lent.to()
+            ? (0, worth_1.worthOf)(game, lent.to(), lent.resource()) * exports.LENGTH
+            : player !== lent.from()
+                ? 0
+                : isLast(lent)
+                    ? 0 - PRICELESS
+                    : 0 -
+                        Math.ceil((0, worth_1.valueTo)(game, lent.to(), lent.resource()) *
+                            exports.LENGTH *
+                            exports.LENT_FOR *
+                            lent.amount());
+    })), 
+    // What the other has is theirs to put on the table, whoever has an embassy with whom.
+    new TermAsked_1.default(`${PREFIX}:term/asked/resource`, (0, criteria_1.choosing)(ResourceTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
+        term,
+        most: term.amount(),
+    })))), new DealRefused_1.default(`${PREFIX}:refused/last-resource`, new Effect_1.default((deal, player) => {
+        const term = deal
+            .terms(player)
+            .find((term) => term instanceof ResourceTerm_1.default && isLast(term));
+        if (term === undefined || (0, isHuman_1.default)(player, game.clients)) {
+            return null;
+        }
+        const most = canSpare(player, term.resource());
+        return {
+            reason: 'last',
+            term,
+            ...(most > 0
+                ? {
+                    atMost: new ResourceTerm_1.default(player, term.to(), term.resource(), most),
+                }
+                : {}),
+        };
     })), 
     // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
     new TermAsked_1.default(`${PREFIX}:term/asked/treaties`, new Criterion_1.default((from, to, kind) => kind === EmbassyTerm_1.default || kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
