@@ -35,6 +35,7 @@ import { helpedAgainst } from '@civ-clone/civ3/diplomacy/lib/protection';
 import { alliancesAgainst } from '@civ-clone/base-deal-term-alliance-against/allies';
 import ContactTerm from '@civ-clone/base-deal-term-contact/ContactTerm';
 import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
+import { embargoesOn } from '@civ-clone/base-deal-term-embargo/embargoes';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import ResourceTerm, {
   Lendable,
@@ -115,10 +116,10 @@ export const CONTACT_WORTH = 40;
 export const CONTACT_COST = 20;
 
 /**
- * What it is worth to somebody at war that another trades nothing with their enemy, and what it costs whoever does it: 2
- *  gold a turn, and 1.
+ * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
+ *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
  */
-export const EMBARGO_WORTH = 2 * LENGTH;
+export const EMBARGO_WORTH = 3 * LENGTH;
 
 export const EMBARGO_COST = LENGTH;
 
@@ -338,23 +339,21 @@ export const register = (game: Game): void => {
           : 0
       )
     ),
-    // Only somebody at war gains by it, and it is trade forgone for anybody who isn't.
+    // Only somebody at war gains by it, and only from somebody who isn't, nor has agreed to one already: they trade nothing
+    //  with their enemy as it is, and give nothing up.
     new TermValue(
       `${PREFIX}:term/value/embargo`,
       termIs(EmbargoTerm) as any,
       new Effect((term: Term, player: Player): number => {
-        const fights = atWar(
-          dependencies,
-          player,
-          (term as EmbargoTerm).against()
-        );
+        const against = (term as EmbargoTerm).against();
 
-        return player === term.to()
-          ? fights
-            ? EMBARGO_WORTH
-            : 0
-          : player === term.from() && !fights
+        return atWar(dependencies, term.from(), against) ||
+          embargoesOn(game, term.from(), against).length > 0
+          ? 0
+          : player === term.from()
           ? 0 - EMBARGO_COST
+          : player === term.to() && atWar(dependencies, player, against)
+          ? EMBARGO_WORTH
           : 0;
       })
     ),

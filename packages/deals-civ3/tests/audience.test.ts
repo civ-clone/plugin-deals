@@ -1493,32 +1493,51 @@ describe('an audience under Civilization III', (): void => {
     expect(judge(game, deal, computer).answer).equal('refused');
     feel(computer, person, -5);
 
+    // Somebody who gives something up by it.
     declareWar(dependencies, third, computer);
     expect(deal.terms().map((term) => worth(term, computer))).eql([
       EMBARGO_WORTH,
       0,
     ]);
     expect(judge(game, deal, computer).answer).equal('agreed');
+
+    // Who is in one already, or at war with them.
+    const fourth = new Player(game.rules);
+
+    fourth.setCivilization(new Greek());
+    game.players.register(fourth);
+    await carryOut(embargo(person, fourth, third), game.rules);
+    expect(worth(deal.terms()[0], computer)).equal(0);
+    expect(worth(deal.terms()[0], person)).equal(0);
+    game
+      .extension(agreements)
+      .entries()
+      .forEach((agreement) => game.extension(agreements).unregister(agreement));
+    expect(worth(deal.terms()[0], computer)).equal(EMBARGO_WORTH);
+    declareWar(dependencies, third, person);
+    expect(worth(deal.terms()[0], computer)).equal(0);
   });
 
-  it('has computer players at war agree on one', async (): Promise<void> => {
+  it('has a computer player at war pay another to join one', async (): Promise<void> => {
     const { computer, dependencies, feel, game, person, third } =
-      withThird(false);
+        withThird(false),
+      kinds = (): string[] =>
+        dealBetween(game, person, computer)
+          ?.terms()
+          .map((term) => term.constructor.name)
+          .sort() ?? [];
 
-    [person, computer].forEach((player) => {
-      declareWar(dependencies, third, player);
-      game.playerResearch.getByPlayer(player).addAdvance(Nationalism);
-    });
+    [person, computer].forEach((player) =>
+      game.playerResearch.getByPlayer(player).addAdvance(Nationalism)
+    );
     feel(computer, person, -5);
     feel(person, computer, -5);
+    feel(computer, third, 5);
+    expect(kinds()).not.include('EmbargoTerm');
 
-    const deal = dealBetween(game, person, computer)!;
-
-    expect(deal.terms().map((term) => term.constructor.name)).eql([
-      'EmbargoTerm',
-      'EmbargoTerm',
-    ]);
-    await carryOut(deal, game.rules);
+    declareWar(dependencies, third, person);
+    expect(kinds()).eql(['EmbargoTerm', 'EmbargoTerm', 'GoldEachTurnTerm']);
+    await carryOut(dealBetween(game, person, computer)!, game.rules);
     expect(isEmbargoed(game, third, computer)).equal(true);
   });
 
