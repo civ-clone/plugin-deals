@@ -84,11 +84,11 @@ exports.LENT_FOR = 0.35;
 /** What a leader would want for its last, which it won't lend at all. */
 const PRICELESS = 100000;
 /**
- * What it's worth to meet somebody, and what a leader wants for introducing them: they would be met in time, and it has one
- *  fewer to sell to who can buy from nobody else.
+ * What it's worth to meet somebody, and what a leader wants for introducing them. Less than an embassy (`EMBASSY_WORTH`), or
+ *  the many a leader could introduce would be all a computer player ever asked it for.
  */
-exports.CONTACT_WORTH = 40;
-exports.CONTACT_COST = 20;
+exports.CONTACT_WORTH = 25;
+exports.CONTACT_COST = 12;
 /**
  * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
  *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
@@ -248,7 +248,8 @@ const register = (game) => {
                 : {}),
         };
     })), 
-    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway.
+    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway. Whom one of them
+    //  has met and the other hasn't is there for both to see, as in the game, though an embargo on them says less.
     new TermAsked_1.default(`${PREFIX}:term/asked/once-agreed`, new Criterion_1.default((from, to, kind) => kind === ContactTerm_1.default ||
         kind === EmbassyTerm_1.default ||
         kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)

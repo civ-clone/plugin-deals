@@ -37,7 +37,8 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
 - **A resource lent** in Civilization III is 1 gold a turn for each citizen it would make happy, or for each city that could
   build with it, and nothing to one that has it or can't use it yet. Its lender wants about a third of that for each source, use or
   not, and never lends its last.
-- **Communications** with somebody the player hasn't met are 40 gold in Civilization III, and half that to give.
+- **Communications** with somebody the player hasn't met are 25 gold in Civilization III, and 12 to give. Both see whom one of
+  them has met and the other hasn't, as in the game. Two people can't offer it to each other yet, nor an embassy or an embargo.
 - **A trade embargo** in Civilization III is 60 gold to somebody at war with whoever it's on, and costs whoever joins it 20.
   It's nothing either way from somebody at war with them too, or in an embargo on them already. A leader not at war with
   them joins none on anybody it likes as well as whoever asks, or has any agreement with.

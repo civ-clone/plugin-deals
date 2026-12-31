@@ -46,6 +46,7 @@ import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import ContactTerm from '@civ-clone/base-deal-term-contact/ContactTerm';
+import { EMBASSY_WORTH } from '@civ-clone/deals/values';
 import registerContactTerm from '@civ-clone/base-deal-term-contact/registerRules';
 import registerEmbargo from '@civ-clone/base-deal-term-embargo/registerRules';
 import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
@@ -1566,7 +1567,8 @@ describe('an audience under Civilization III', (): void => {
     expect(checkDeal(deal, game.rules)).equal(null);
     // One it hasn't met either isn't named.
     expect(asked()).equal(1);
-    expect(valueOf(term, person, game.rules)).equal(CONTACT_WORTH);
+    expect(valueOf(term, person, game.rules)).equal(25);
+    expect(CONTACT_WORTH).below(EMBASSY_WORTH);
     expect(judge(game, deal, computer)).include({ answer: 'short' });
 
     const table = await tableWith(set);
@@ -1581,9 +1583,10 @@ describe('an audience under Civilization III', (): void => {
     expect(atPeace(dependencies, person, third)).equal(true);
   });
 
-  it('has computer players trade it only once they can, and other things till then', (): void => {
+  it('has computer players trade it only once they can, and other things till then', async (): Promise<void> => {
     const { game, person, computer } = setUp({ people: false }),
       research = game.playerResearch.getByPlayer(person),
+      purse = game.playerTreasuries.getByPlayerAndType(person, Gold),
       terms = (): string[] =>
         dealBetween(game, person, computer)
           ?.terms()
@@ -1599,7 +1602,13 @@ describe('an audience under Civilization III', (): void => {
     });
     research.addAdvance(Writing);
     expect(terms()).eql(['EmbassyTerm', 'EmbassyTerm']);
+    // Nor do those it can't pay for.
     research.addAdvance(PrintingPress);
+    purse.set(0);
+    expect(terms()).eql(['EmbassyTerm', 'EmbassyTerm']);
+
+    purse.set(1000);
+    await carryOut(dealBetween(game, person, computer)!, game.rules);
     expect(terms()).eql(['ContactTerm', 'GoldTerm']);
   });
 

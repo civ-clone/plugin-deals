@@ -107,12 +107,12 @@ export const LENT_FOR = 0.35;
 const PRICELESS = 100000;
 
 /**
- * What it's worth to meet somebody, and what a leader wants for introducing them: they would be met in time, and it has one
- *  fewer to sell to who can buy from nobody else.
+ * What it's worth to meet somebody, and what a leader wants for introducing them. Less than an embassy (`EMBASSY_WORTH`), or
+ *  the many a leader could introduce would be all a computer player ever asked it for.
  */
-export const CONTACT_WORTH = 40;
+export const CONTACT_WORTH = 25;
 
-export const CONTACT_COST = 20;
+export const CONTACT_COST = 12;
 
 /**
  * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
@@ -417,7 +417,8 @@ export const register = (game: Game): void => {
         };
       })
     ),
-    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway.
+    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway. Whom one of them
+    //  has met and the other hasn't is there for both to see, as in the game, though an embargo on them says less.
     new TermAsked(
       `${PREFIX}:term/asked/once-agreed`,
       new Criterion(
