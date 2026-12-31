@@ -46,7 +46,9 @@ module.exports = (webRenderer) => {
   offer(webRenderer);
 
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
+  //  Civilization III has no releases to tell apart, and what's here goes with its latest rules, so it's always this one.
   [
+    'civ3',
     'civ2-diplomacy',
     'core-agreement',
     'base-agreement-ends-at-war',
@@ -66,6 +68,7 @@ module.exports = (webRenderer) => {
       target = path.join(webRenderer, 'node_modules/@civ-clone', name);
 
     if (
+      name === 'civ3' ||
       !fs.existsSync(target) ||
       !fs.lstatSync(target).isSymbolicLink() ||
       isOlder(versionOf(target), versionOf(source))
