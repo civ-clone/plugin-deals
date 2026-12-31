@@ -29,6 +29,7 @@ const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 const protection_1 = require("@civ-clone/civ3/diplomacy/lib/protection");
 const allies_1 = require("@civ-clone/base-deal-term-alliance-against/allies");
 const EmbargoTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embargo/EmbargoTerm"));
+const embargoes_1 = require("@civ-clone/base-deal-term-embargo/embargoes");
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const ResourceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-resource/ResourceTerm"));
 const lending_1 = require("@civ-clone/base-deal-term-resource/lending");
@@ -81,10 +82,10 @@ exports.LENT_FOR = 0.35;
 /** What a leader would want for its last, which it won't lend at all. */
 const PRICELESS = 100000;
 /**
- * What it is worth to somebody at war that another trades nothing with their enemy, and what it costs whoever does it: 2
- *  gold a turn, and 1.
+ * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
+ *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
  */
-exports.EMBARGO_WORTH = 2 * exports.LENGTH;
+exports.EMBARGO_WORTH = 3 * exports.LENGTH;
 exports.EMBARGO_COST = exports.LENGTH;
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
@@ -183,16 +184,18 @@ const register = (game) => {
                 ? 0 - warWith(against)
                 : 0;
     })), 
-    // Only somebody at war gains by it, and it is trade forgone for anybody who isn't.
+    // Only somebody at war gains by it, and only from somebody who isn't, nor has agreed to one already: they trade nothing
+    //  with their enemy as it is, and give nothing up.
     new TermValue_1.default(`${PREFIX}:term/value/embargo`, (0, criteria_1.termIs)(EmbargoTerm_1.default), new Effect_1.default((term, player) => {
-        const fights = (0, standing_1.atWar)(dependencies, player, term.against());
-        return player === term.to()
-            ? fights
-                ? exports.EMBARGO_WORTH
-                : 0
-            : player === term.from() && !fights
+        const against = term.against();
+        return (0, standing_1.atWar)(dependencies, term.from(), against) ||
+            (0, embargoes_1.embargoesOn)(game, term.from(), against).length > 0
+            ? 0
+            : player === term.from()
                 ? 0 - exports.EMBARGO_COST
-                : 0;
+                : player === term.to() && (0, standing_1.atWar)(dependencies, player, against)
+                    ? exports.EMBARGO_WORTH
+                    : 0;
     })), 
     // A resource is worth 1 gold a turn for each citizen it makes happy, or each city that could build with it, however much
     //  of it there is. Its lender wants part of that for each, whether or not they have a use for it.

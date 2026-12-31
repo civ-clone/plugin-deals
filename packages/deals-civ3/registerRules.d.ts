@@ -26,8 +26,8 @@ export declare const WAR_CITIES = 12;
  */
 export declare const LENT_FOR = 0.35;
 /**
- * What it is worth to somebody at war that another trades nothing with their enemy, and what it costs whoever does it: 2
- *  gold a turn, and 1.
+ * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
+ *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
  */
 export declare const EMBARGO_WORTH: number;
 export declare const EMBARGO_COST = 20;
