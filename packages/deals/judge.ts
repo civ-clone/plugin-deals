@@ -17,7 +17,12 @@ export type Judgement =
   | { answer: 'refused'; refusals: Refusal[] }
   | { answer: 'short'; by: number };
 
-const refusalsOf = (game: Game, deal: Deal, player: Player): Refusal[] => [
+/** Everything about `deal` `player` won't agree to at any price. */
+export const refusalsOf = (
+  game: Game,
+  deal: Deal,
+  player: Player
+): Refusal[] => [
   ...game.rules
     .process(DealRefused, deal, player)
     .filter((refusal): refusal is Refusal => refusal !== null),

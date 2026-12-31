@@ -83,6 +83,9 @@ const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     game.rules
         .process(TermAvailable_1.default, term, new Deal_1.default(player, other, term), null)
         .every((answer) => answer))
+    // Nor a treaty `other` would sign at no price.
+    .filter((term) => !term.isTreaty() ||
+    (0, judge_1.refusalsOf)(game, new Deal_1.default(player, other, term, (0, countersigned_1.countersigned)(term)), other).length === 0)
     .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.

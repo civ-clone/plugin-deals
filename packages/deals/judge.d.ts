@@ -21,6 +21,12 @@ export type Judgement =
       answer: 'short';
       by: number;
     };
+/** Everything about `deal` `player` won't agree to at any price. */
+export declare const refusalsOf: (
+  game: Game,
+  deal: Deal,
+  player: Player
+) => Refusal[];
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where

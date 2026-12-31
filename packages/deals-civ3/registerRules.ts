@@ -25,7 +25,8 @@ import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
 import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
-import { pactsOf } from '@civ-clone/base-deal-term-mutual-protection/protectors';
+import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { helpedAgainst } from '@civ-clone/civ3/diplomacy/lib/protection';
 import { alliancesAgainst } from '@civ-clone/base-deal-term-alliance-against/allies';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
@@ -104,6 +105,9 @@ export const register = (game: Game): void => {
           null
         )
         .every((answer) => answer),
+    // What help in a war is worth from `whose`, or what a war with them costs.
+    warWith = (whose: Player): number =>
+      WAR_WORTH * Math.min(WAR_CITIES, game.cities.getByPlayer(whose).length),
     haveEmbassy = (player: Player, other: Player): boolean =>
       hasEmbassy(
         { interactionRegistry: game.interactions, ruleRegistry: game.rules },
@@ -125,6 +129,14 @@ export const register = (game: Game): void => {
     margin: (player, other) =>
       MARGIN_FOR_ATTITUDE[attitudeLevel(attitudeOf(game, player, other))],
     mayAsk: () => true,
+    // Whoever it fights beside, or was called on by, is worth as much to it as their help was.
+    peaceCosts: (player, other) =>
+      [
+        ...alliancesAgainst(game, player, other).map(
+          (agreement) => agreement.players().find((one) => one !== player)!
+        ),
+        ...helpedAgainst(game, player, other),
+      ].reduce((total, friend) => total + warWith(friend), 0),
     stance: (computer, person) => stance(dependencies, computer, person),
     // Two civilizations meet in peace here, whoever breaks it.
     isFirstPeace: (peace) => {
@@ -211,7 +223,8 @@ export const register = (game: Game): void => {
           atPeace(dependencies, term.from(), term.to())
       )
     ),
-    // Against somebody both have met, and who isn't the other's friend by treaty.
+    // Against somebody both have met. That a leader hasn't is only for those with an embassy with it to know: anybody else is
+    //  refused.
     new TermAvailable(
       `${PREFIX}:term/available/alliance`,
       termIs(AllianceAgainstTerm) as any,
@@ -223,28 +236,32 @@ export const register = (game: Game): void => {
           eitherHasEmbassy(term) &&
           atPeace(dependencies, term.from(), term.to()) &&
           !isBarbarian(against) &&
-          [term.from(), term.to()].every((player) =>
-            haveMet(dependencies, player, against)
+          [
+            [term.from(), term.to()],
+            [term.to(), term.from()],
+          ].every(
+            ([player, other]) =>
+              haveMet(dependencies, player, against) ||
+              (!isHuman(player, game.clients) && !haveEmbassy(other, player))
           )
         );
       })
     ),
-    // Help is worth something only in a war one is in, and joining one costs the more the stronger whoever it's with is.
+    // Help is worth something only in a war one is in, from somebody who isn't, and joining one costs the more the stronger
+    //  whoever it's with is.
     new TermValue(
       `${PREFIX}:term/value/alliance`,
       termIs(AllianceAgainstTerm) as any,
       new Effect((term: Term, player: Player): number => {
-        const against = (term as AllianceAgainstTerm).against(),
-          worth = (whose: Player): number =>
-            WAR_WORTH *
-            Math.min(WAR_CITIES, game.cities.getByPlayer(whose).length);
+        const against = (term as AllianceAgainstTerm).against();
 
         return player === term.to()
-          ? atWar(dependencies, player, against)
-            ? worth(term.from())
+          ? atWar(dependencies, player, against) &&
+            !atWar(dependencies, term.from(), against)
+            ? warWith(term.from())
             : 0
           : player === term.from() && !atWar(dependencies, player, against)
-          ? 0 - worth(against)
+          ? 0 - warWith(against)
           : 0;
       })
     ),
@@ -314,7 +331,7 @@ export const register = (game: Game): void => {
       })
     ),
     // It joins no war beside one it doesn't care for, or known to have left a war of the kind early, nor one on anybody it
-    //  likes as well or has an agreement to fight beside.
+    //  likes as well or has any agreement with, or that it hasn't met.
     new DealRefused(
       `${PREFIX}:refused/alliance`,
       new Effect((deal: Deal, player: Player): Refusal | null => {
@@ -336,18 +353,13 @@ export const register = (game: Game): void => {
           ['broke-alliance', 'broke-alliance-with-another'].some((cause) =>
             remembers(game, player, other, cause)
           ) ||
+          !haveMet(dependencies, player, against) ||
           (!atWar(dependencies, player, against) &&
             (attitudeOf(game, player, against) <= feeling ||
-              pactsOf(game, player).some((agreement) =>
-                agreement.players().includes(against)
-              ) ||
-              game.players
-                .entries()
-                .some((enemy) =>
-                  alliancesAgainst(game, player, enemy).some((agreement) =>
-                    agreement.players().includes(against)
-                  )
-                )))
+              game
+                .extension(agreements)
+                .getByPlayer(player)
+                .some((agreement) => agreement.players().includes(against))))
           ? { reason: 'hostile', term }
           : null;
       })

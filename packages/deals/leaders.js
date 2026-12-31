@@ -168,14 +168,21 @@ const registerLeaders = (game, leaders) => {
     // Asked for by a leader, in talks of its own.
     new TermAvailable_1.default(`${prefix}:term/available/end-treaty`, (0, criteria_1.termIs)(EndTreatyTerm_1.default), new Criterion_1.default((term, deal, putAs) => putAs instanceof TableDeal_1.default), new Effect_1.default(() => false)), 
     // One that means to fight wants what it would have demanded, unless it just has: that has to be met already
-    //  (`leastFor`). Any other offers peace for nothing.
+    //  (`leastFor`). Any other offers peace for nothing, but for what it goes back on by it (`peaceCosts`), which it has
+    //  thought of already where the offer is its own.
     new TermValue_1.default(`${prefix}:term/value/peace`, (0, criteria_1.termIs)(PeaceTerm_1.default), new Criterion_1.default((term, player) => heldWith(player) !== null), new Effect_1.default((term, player) => {
+        var _a, _b;
         const meeting = heldWith(player), { hostile, tribute } = stanceOf(meeting);
-        return term.from() === player &&
-            hostile &&
-            !((0, table_1.raisedIn)(meeting, player) instanceof DemandTribute_1.default)
-            ? 0 - tribute
-            : 0;
+        if (term.from() !== player) {
+            return 0;
+        }
+        return (0 -
+            (hostile && !((0, table_1.raisedIn)(meeting, player) instanceof DemandTribute_1.default)
+                ? tribute
+                : 0) -
+            (isOfferingPeace(meeting, player)
+                ? 0
+                : (_b = (_a = leaders.peaceCosts) === null || _a === void 0 ? void 0 : _a.call(leaders, player, term.to())) !== null && _b !== void 0 ? _b : 0));
     })), new DealRefused_1.default(`${prefix}:refused/hostile`, new Effect_1.default((deal, player) => {
         const other = deal.players().find((one) => one !== player), meeting = heldWith(player), { hostile, sham, tribute } = meeting === null
             ? { hostile: false, sham: false, tribute: 0 }

@@ -3,7 +3,7 @@ import type { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
 import type Player from '@civ-clone/core-player/Player';
 
 // The endings that read the same whoever is to blame, as nobody is.
-const blameless = ['defeated', 'done', 'uncovered'];
+const blameless = ['defeated', 'done', 'enemy-defeated', 'uncovered'];
 
 /**
  * What the notice of an agreement's end is given, for `player`, one of its two. `context` picks its wording: by why it

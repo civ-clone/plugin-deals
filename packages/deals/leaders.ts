@@ -104,6 +104,8 @@ export interface LeaderRules {
     over: number,
     raised: ProposeDeal | null
   ) => void;
+  /** What it costs a leader to make peace with `other`, in gold: somebody it has promised to fight, say. Nothing, without it. */
+  peaceCosts?: (player: Player, other: Player) => number;
   /** What a leader does besides, as it makes peace. */
   withdrawOnPeace: (computer: Player, person: Player) => void;
 }
@@ -328,7 +330,8 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
     ),
 
     // One that means to fight wants what it would have demanded, unless it just has: that has to be met already
-    //  (`leastFor`). Any other offers peace for nothing.
+    //  (`leastFor`). Any other offers peace for nothing, but for what it goes back on by it (`peaceCosts`), which it has
+    //  thought of already where the offer is its own.
     new TermValue(
       `${prefix}:term/value/peace`,
       termIs(PeaceTerm) as any,
@@ -339,11 +342,19 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
         const meeting = heldWith(player)!,
           { hostile, tribute } = stanceOf(meeting);
 
-        return term.from() === player &&
-          hostile &&
-          !(raisedIn(meeting, player) instanceof DemandTribute)
-          ? 0 - tribute
-          : 0;
+        if (term.from() !== player) {
+          return 0;
+        }
+
+        return (
+          0 -
+          (hostile && !(raisedIn(meeting, player) instanceof DemandTribute)
+            ? tribute
+            : 0) -
+          (isOfferingPeace(meeting, player)
+            ? 0
+            : leaders.peaceCosts?.(player, term.to()) ?? 0)
+        );
       })
     ),
     new DealRefused(

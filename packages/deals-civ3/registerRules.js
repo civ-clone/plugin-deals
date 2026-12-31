@@ -21,7 +21,8 @@ const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefuse
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
 const AllianceAgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
-const protectors_1 = require("@civ-clone/base-deal-term-mutual-protection/protectors");
+const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
+const protection_1 = require("@civ-clone/civ3/diplomacy/lib/protection");
 const allies_1 = require("@civ-clone/base-deal-term-alliance-against/allies");
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
@@ -74,7 +75,9 @@ const register = (game) => {
         return (_b = (_a = game.playerResearch.getBy('player', player)[0]) === null || _a === void 0 ? void 0 : _a.completed(AdvanceType)) !== null && _b !== void 0 ? _b : false;
     }, eitherKnows = (term, AdvanceType) => [term.from(), term.to()].some((player) => knows(player, AdvanceType)), isAvailable = (term) => game.rules
         .process(TermAvailable_1.default, term, new Deal_1.default(term.to(), term.from(), term), null)
-        .every((answer) => answer), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other), eitherHasEmbassy = (term) => haveEmbassy(term.from(), term.to()) ||
+        .every((answer) => answer), 
+    // What help in a war is worth from `whose`, or what a war with them costs.
+    warWith = (whose) => exports.WAR_WORTH * Math.min(exports.WAR_CITIES, game.cities.getByPlayer(whose).length), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other), eitherHasEmbassy = (term) => haveEmbassy(term.from(), term.to()) ||
         haveEmbassy(term.to(), term.from());
     (0, leaders_1.default)(game, {
         dependencies,
@@ -86,6 +89,11 @@ const register = (game) => {
         isHuman: (player) => (0, isHuman_1.default)(player, game.clients),
         margin: (player, other) => exports.MARGIN_FOR_ATTITUDE[(0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, other))],
         mayAsk: () => true,
+        // Whoever it fights beside, or was called on by, is worth as much to it as their help was.
+        peaceCosts: (player, other) => [
+            ...(0, allies_1.alliancesAgainst)(game, player, other).map((agreement) => agreement.players().find((one) => one !== player)),
+            ...(0, protection_1.helpedAgainst)(game, player, other),
+        ].reduce((total, friend) => total + warWith(friend), 0),
         stance: (computer, person) => (0, stance_1.stance)(dependencies, computer, person),
         // Two civilizations meet in peace here, whoever breaks it.
         isFirstPeace: (peace) => {
@@ -120,25 +128,31 @@ const register = (game) => {
     new TermAvailable_1.default(`${PREFIX}:term/available/mutual-protection`, (0, criteria_1.termIs)(MutualProtectionTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Nationalism) &&
         eitherHasEmbassy(term) &&
         (0, standing_1.atPeace)(dependencies, term.from(), term.to()))), 
-    // Against somebody both have met, and who isn't the other's friend by treaty.
+    // Against somebody both have met. That a leader hasn't is only for those with an embassy with it to know: anybody else is
+    //  refused.
     new TermAvailable_1.default(`${PREFIX}:term/available/alliance`, (0, criteria_1.termIs)(AllianceAgainstTerm_1.default), new Effect_1.default((term) => {
         const against = term.against();
         return (eitherKnows(term, Advances_1.Writing) &&
             eitherHasEmbassy(term) &&
             (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
             !(0, isBarbarian_1.default)(against) &&
-            [term.from(), term.to()].every((player) => (0, standing_1.haveMet)(dependencies, player, against)));
+            [
+                [term.from(), term.to()],
+                [term.to(), term.from()],
+            ].every(([player, other]) => (0, standing_1.haveMet)(dependencies, player, against) ||
+                (!(0, isHuman_1.default)(player, game.clients) && !haveEmbassy(other, player))));
     })), 
-    // Help is worth something only in a war one is in, and joining one costs the more the stronger whoever it's with is.
+    // Help is worth something only in a war one is in, from somebody who isn't, and joining one costs the more the stronger
+    //  whoever it's with is.
     new TermValue_1.default(`${PREFIX}:term/value/alliance`, (0, criteria_1.termIs)(AllianceAgainstTerm_1.default), new Effect_1.default((term, player) => {
-        const against = term.against(), worth = (whose) => exports.WAR_WORTH *
-            Math.min(exports.WAR_CITIES, game.cities.getByPlayer(whose).length);
+        const against = term.against();
         return player === term.to()
-            ? (0, standing_1.atWar)(dependencies, player, against)
-                ? worth(term.from())
+            ? (0, standing_1.atWar)(dependencies, player, against) &&
+                !(0, standing_1.atWar)(dependencies, term.from(), against)
+                ? warWith(term.from())
                 : 0
             : player === term.from() && !(0, standing_1.atWar)(dependencies, player, against)
-                ? 0 - worth(against)
+                ? 0 - warWith(against)
                 : 0;
     })), 
     // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
@@ -179,7 +193,7 @@ const register = (game) => {
             : null;
     })), 
     // It joins no war beside one it doesn't care for, or known to have left a war of the kind early, nor one on anybody it
-    //  likes as well or has an agreement to fight beside.
+    //  likes as well or has any agreement with, or that it hasn't met.
     new DealRefused_1.default(`${PREFIX}:refused/alliance`, new Effect_1.default((deal, player) => {
         const term = deal
             .terms(player)
@@ -190,12 +204,13 @@ const register = (game) => {
         const [other, against] = [term.to(), term.against()], feeling = (0, attitude_1.attitudeOf)(game, player, other);
         return ['annoyed', 'furious'].includes((0, attitude_1.attitudeLevel)(feeling)) ||
             ['broke-alliance', 'broke-alliance-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, other, cause)) ||
+            !(0, standing_1.haveMet)(dependencies, player, against) ||
             (!(0, standing_1.atWar)(dependencies, player, against) &&
                 ((0, attitude_1.attitudeOf)(game, player, against) <= feeling ||
-                    (0, protectors_1.pactsOf)(game, player).some((agreement) => agreement.players().includes(against)) ||
-                    game.players
-                        .entries()
-                        .some((enemy) => (0, allies_1.alliancesAgainst)(game, player, enemy).some((agreement) => agreement.players().includes(against)))))
+                    game
+                        .extension(Agreement_1.agreements)
+                        .getByPlayer(player)
+                        .some((agreement) => agreement.players().includes(against))))
             ? { reason: 'hostile', term }
             : null;
     })), 

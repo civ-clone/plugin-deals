@@ -20,7 +20,7 @@ import { amountOf, withAmount } from './amounts';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo } from './counter';
-import { judge } from './judge';
+import { judge, refusalsOf } from './judge';
 import { kindsIn } from './kinds';
 import { seenThrough } from './promises';
 import { termWorth } from './worth';
@@ -112,6 +112,16 @@ const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
         game.rules
           .process(TermAvailable, term, new Deal(player, other, term), null)
           .every((answer) => answer)
+    )
+    // Nor a treaty `other` would sign at no price.
+    .filter(
+      (term) =>
+        !term.isTreaty() ||
+        refusalsOf(
+          game,
+          new Deal(player, other, term, countersigned(term)),
+          other
+        ).length === 0
     )
     .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term): [Term, number] => [term, termWorth(game, term, player)])

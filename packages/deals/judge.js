@@ -3,10 +3,11 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.judge = void 0;
+exports.judge = exports.refusalsOf = void 0;
 const worth_1 = require("./worth");
 const DealRefused_1 = __importDefault(require("./Rules/DealRefused"));
 const OpenTerm_1 = __importDefault(require("@civ-clone/core-deal/OpenTerm"));
+/** Everything about `deal` `player` won't agree to at any price. */
 const refusalsOf = (game, deal, player) => [
     ...game.rules
         .process(DealRefused_1.default, deal, player)
@@ -19,6 +20,7 @@ const refusalsOf = (game, deal, player) => [
             !(0, worth_1.isValued)(game, term, player, deal)))
         .map((term) => ({ reason: 'unvalued', term })),
 ];
+exports.refusalsOf = refusalsOf;
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
@@ -28,7 +30,7 @@ const refusalsOf = (game, deal, player) => [
  *  can be broken once they have given what it was for.
  */
 const judge = (game, deal, player, least = 0) => {
-    const refusals = refusalsOf(game, deal, player);
+    const refusals = (0, exports.refusalsOf)(game, deal, player);
     if (deal.terms().length === 0) {
         refusals.push({ reason: 'empty', term: null });
     }
