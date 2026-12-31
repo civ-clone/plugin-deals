@@ -6,7 +6,7 @@ import Game from '@civ-clone/core-game/Game';
 export declare const LENGTH = 20;
 /** How much more than it gives a leader wants, for how it feels about whoever it deals with, as a part of it. */
 export declare const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number>;
-/** Of how much more than it gave a leader has been given, in gold, it takes 1 off what it holds against the giver. */
+/** For each this much a leader is given at once over what it wanted, in gold's worth, it thinks 1 the better of them. */
 export declare const GIFT_FOR_ONE = 10;
 /**
  * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader

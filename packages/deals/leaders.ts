@@ -2,6 +2,8 @@ import { audience } from '@civ-clone/base-diplomacy/lib/personMeeting';
 import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
+import BeforeCarriedOut from '@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut';
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
 import { Agreement } from '@civ-clone/core-agreement/Agreement';
 import AgreementEnds from '@civ-clone/core-agreement/Rules/AgreementEnds';
 import { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
@@ -14,7 +16,7 @@ import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
 import ExchangeKnowledge from '@civ-clone/library-diplomacy/Proposals/ExchangeKnowledge';
 import OfferPeace from '@civ-clone/library-diplomacy/Proposals/OfferPeace';
-import { worthOf } from './worth';
+import { marginWith, worthOf } from './worth';
 import Declaration from '@civ-clone/core-diplomacy/Declaration';
 import Effect from '@civ-clone/core-rule/Effect';
 import EndTreatyTerm from '@civ-clone/base-deal-term-end-treaty/EndTreatyTerm';
@@ -86,6 +88,19 @@ export interface LeaderRules {
   margin: (player: Player, other: Player) => number;
   /** How `computer` would come to a meeting with `person` of its own accord, without anything left to chance. */
   stance: (computer: Player, person: Player) => Stance;
+  /** Whether `peace` is only the one the two met in, which says nothing of who breaks one. None is, without it. */
+  isFirstPeace?: (peace: Peace) => boolean;
+  /**
+   * What a leader makes of a deal with a person, once it is made: `over` is what it was handed in gold's worth, less all
+   *  it wanted for what it gave, and `raised` what it had asked for or offered, if the deal answers that. Nothing over
+   *  time is counted, as it can still be broken off.
+   */
+  onDealt?: (
+    computer: Player,
+    person: Player,
+    over: number,
+    raised: ProposeDeal | null
+  ) => void;
   /** What a leader does besides, as it makes peace. */
   withdrawOnPeace: (computer: Player, person: Player) => void;
 }
@@ -125,12 +140,18 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
       hasVendetta(player, other, game.interactions),
     atWarWith = (player: Player, other: Player): boolean =>
       leaders.atWar(player, other),
+    // What the person gave over what the leader wanted, and what it had raised, for a deal about to be carried out.
+    handed = new WeakMap<
+      object,
+      { over: number; raised: ReturnType<typeof raisedIn> }
+    >(),
     hadPeaceLately = (player: Player, other: Player): boolean =>
       game.interactions
         .getByPlayers(player, other)
         .some(
           (interaction) =>
             interaction instanceof Peace &&
+            !leaders.isFirstPeace?.(interaction) &&
             game.turn.value() - interaction.when() < PEACE_EVERY
         ),
     // Its own offer stands, whatever it thinks of them, and so does what it makes of a demand being met.
@@ -164,6 +185,17 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
       stances.set(negotiation, worked);
 
       return worked;
+    },
+    during = <T>(negotiation: Negotiation, run: () => T): T => {
+      const before = held;
+
+      held = negotiation;
+
+      try {
+        return run();
+      } finally {
+        held = before;
+      }
     },
     heldWith = (player: Player): Negotiation | null =>
       held !== null && sides(held).computer === player ? held : null,
@@ -446,6 +478,53 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
     )
   );
 
+  const { onDealt } = leaders;
+
+  if (onDealt) {
+    const withLeader = new Criterion(
+      (proposal: Proposal): boolean =>
+        proposal instanceof TableDeal &&
+        sidesOf(proposal.negotiation() as Negotiation) !== null
+    );
+
+    rules.register(
+      // Before it's carried out, as what a thing is worth goes by who has it.
+      new BeforeCarriedOut(
+        `${prefix}:deal/before-carried-out/weigh`,
+        withLeader as any,
+        new Effect((proposal: any): void => {
+          const negotiation = proposal.negotiation() as Negotiation,
+            { computer, person } = sides(negotiation),
+            deal: Deal = proposal.settled?.() ?? proposal.deal();
+
+          during(negotiation, (): void => {
+            const { losses, now } = worthOf(game, deal, computer);
+
+            handed.set(proposal, {
+              over: now - losses * (1 + marginWith(game, computer, person)),
+              raised: raisedIn(negotiation, computer),
+            });
+          });
+        })
+      ),
+      new Accepted(
+        `${prefix}:proposal/accepted/dealt`,
+        withLeader as any,
+        new Effect((proposal: Proposal): void => {
+          const { computer, person } = sides(
+              proposal.negotiation() as Negotiation
+            ),
+            { over, raised } = handed.get(proposal) ?? {
+              over: 0,
+              raised: null,
+            };
+
+          onDealt(computer, person, over, raised);
+        })
+      )
+    );
+  }
+
   registerTable(
     game,
     prefix,
@@ -492,17 +571,7 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
       },
       agreed: (raised) =>
         raised instanceof OfferPeace ? WELCOMES_PEACE : CARRIES_ON,
-      during: <T>(negotiation: Negotiation, run: () => T): T => {
-        const before = held;
-
-        held = negotiation;
-
-        try {
-          return run();
-        } finally {
-          held = before;
-        }
-      },
+      during,
     }
   );
 };

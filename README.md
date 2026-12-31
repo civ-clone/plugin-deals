@@ -129,7 +129,8 @@ Joint research is put with as much from each, up to what both could see through.
 
 `node integration/window.js <a web-renderer checkout>` tests the table's window there, and checks the page's types.
 
-`node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, then plays
+`node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, takes
+them out of its `package.json`'s conflicts with Civilization III if they're there, then plays
 games from the same seeds with and without the add-on, saves and loads them, and reports what was traded. Use a checkout
 that is only for this.
 
@@ -138,5 +139,8 @@ that is only for this.
 - A person can ask any leader they've met for an audience, with no embassy. The rest is as in Civilization, and shares its
   code (`deals/leaders`).
 - What a leader wants on top goes by how it feels about them (`MARGIN_FOR_ATTITUDE`): nothing more if it's polite, two fifths
-  more if it's furious. What it's given beyond a fair deal warms it, for a while.
+  more if it's furious. That is besides the tenth that every player wants. What it's handed over all it wanted warms it, for
+  a while. A promise doesn't, as it can still be broken off, nor does what it demanded. Computer players' trades with each
+  other don't either.
+- Two civilizations meet in peace, so that first peace isn't held against a person who asks for another soon after.
 - What is given each turn runs for 20 turns. Maps are traded once either player knows Navigation. There is no joint research.

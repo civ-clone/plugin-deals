@@ -1,4 +1,6 @@
+import ProposeDeal from '@civ-clone/core-diplomacy/Negotiation/ProposeDeal';
 import Game from '@civ-clone/core-game/Game';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import { Dependencies } from '@civ-clone/base-diplomacy/lib/Dependencies';
 import { Stance } from '@civ-clone/base-diplomacy/lib/stance';
@@ -31,6 +33,19 @@ export interface LeaderRules {
   margin: (player: Player, other: Player) => number;
   /** How `computer` would come to a meeting with `person` of its own accord, without anything left to chance. */
   stance: (computer: Player, person: Player) => Stance;
+  /** Whether `peace` is only the one the two met in, which says nothing of who breaks one. None is, without it. */
+  isFirstPeace?: (peace: Peace) => boolean;
+  /**
+   * What a leader makes of a deal with a person, once it is made: `over` is what it was handed in gold's worth, less all
+   *  it wanted for what it gave, and `raised` what it had asked for or offered, if the deal answers that. Nothing over
+   *  time is counted, as it can still be broken off.
+   */
+  onDealt?: (
+    computer: Player,
+    person: Player,
+    over: number,
+    raised: ProposeDeal | null
+  ) => void;
   /** What a leader does besides, as it makes peace. */
   withdrawOnPeace: (computer: Player, person: Player) => void;
 }

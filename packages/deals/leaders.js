@@ -8,6 +8,7 @@ const personMeeting_1 = require("@civ-clone/base-diplomacy/lib/personMeeting");
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
 const Accepted_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/Accepted"));
+const BeforeCarriedOut_1 = __importDefault(require("@civ-clone/core-diplomacy/Rules/Proposal/BeforeCarriedOut"));
 const AgreementEnds_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementEnds"));
 const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
@@ -71,10 +72,16 @@ const registerLeaders = (game, leaders) => {
     }, sides = (negotiation) => sidesOf(negotiation), patienceOf = (computer, person) => (0, patience_1.patience)(dependencies, computer, person), isPatient = (negotiation) => {
         const { computer, person } = sides(negotiation);
         return patienceOf(computer, person).spent() < exports.PATIENCE;
-    }, grudge = (player, other) => (0, holds_1.hasVendetta)(player, other, game.interactions), atWarWith = (player, other) => leaders.atWar(player, other), hadPeaceLately = (player, other) => game.interactions
+    }, grudge = (player, other) => (0, holds_1.hasVendetta)(player, other, game.interactions), atWarWith = (player, other) => leaders.atWar(player, other), 
+    // What the person gave over what the leader wanted, and what it had raised, for a deal about to be carried out.
+    handed = new WeakMap(), hadPeaceLately = (player, other) => game.interactions
         .getByPlayers(player, other)
-        .some((interaction) => interaction instanceof Peace_1.default &&
-        game.turn.value() - interaction.when() < exports.PEACE_EVERY), 
+        .some((interaction) => {
+        var _a;
+        return interaction instanceof Peace_1.default &&
+            !((_a = leaders.isFirstPeace) === null || _a === void 0 ? void 0 : _a.call(leaders, interaction)) &&
+            game.turn.value() - interaction.when() < exports.PEACE_EVERY;
+    }), 
     // Its own offer stands, whatever it thinks of them, and so does what it makes of a demand being met.
     isOfferingPeace = (meeting, player) => {
         const raised = (0, table_1.raisedIn)(meeting, player);
@@ -97,6 +104,15 @@ const registerLeaders = (game, leaders) => {
         const { computer, person } = sides(negotiation), worked = leaders.stance(computer, person);
         stances.set(negotiation, worked);
         return worked;
+    }, during = (negotiation, run) => {
+        const before = held;
+        held = negotiation;
+        try {
+            return run();
+        }
+        finally {
+            held = before;
+        }
     }, heldWith = (player) => held !== null && sides(held).computer === player ? held : null, 
     // Where the person may put a deal, or leave: in a leader's own meeting once they have put one, as it leaves them
     //  to choose how it ends.
@@ -231,6 +247,31 @@ const registerLeaders = (game, leaders) => {
             }
         }
     })));
+    const { onDealt } = leaders;
+    if (onDealt) {
+        const withLeader = new Criterion_1.default((proposal) => proposal instanceof TableDeal_1.default &&
+            sidesOf(proposal.negotiation()) !== null);
+        rules.register(
+        // Before it's carried out, as what a thing is worth goes by who has it.
+        new BeforeCarriedOut_1.default(`${prefix}:deal/before-carried-out/weigh`, withLeader, new Effect_1.default((proposal) => {
+            var _a, _b;
+            const negotiation = proposal.negotiation(), { computer, person } = sides(negotiation), deal = (_b = (_a = proposal.settled) === null || _a === void 0 ? void 0 : _a.call(proposal)) !== null && _b !== void 0 ? _b : proposal.deal();
+            during(negotiation, () => {
+                const { losses, now } = (0, worth_1.worthOf)(game, deal, computer);
+                handed.set(proposal, {
+                    over: now - losses * (1 + (0, worth_1.marginWith)(game, computer, person)),
+                    raised: (0, table_1.raisedIn)(negotiation, computer),
+                });
+            });
+        })), new Accepted_1.default(`${prefix}:proposal/accepted/dealt`, withLeader, new Effect_1.default((proposal) => {
+            var _a;
+            const { computer, person } = sides(proposal.negotiation()), { over, raised } = (_a = handed.get(proposal)) !== null && _a !== void 0 ? _a : {
+                over: 0,
+                raised: null,
+            };
+            onDealt(computer, person, over, raised);
+        })));
+    }
     (0, table_1.registerTable)(game, prefix, [
         ...rules
             .entries()
@@ -263,16 +304,7 @@ const registerLeaders = (game, leaders) => {
             }
         },
         agreed: (raised) => raised instanceof OfferPeace_1.default ? exports.WELCOMES_PEACE : exports.CARRIES_ON,
-        during: (negotiation, run) => {
-            const before = held;
-            held = negotiation;
-            try {
-                return run();
-            }
-            finally {
-                held = before;
-            }
-        },
+        during,
     });
 };
 exports.registerLeaders = registerLeaders;

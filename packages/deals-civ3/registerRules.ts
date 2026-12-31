@@ -12,10 +12,9 @@ import {
   atWar,
   haveMet,
 } from '@civ-clone/civ3/diplomacy/lib/standing';
-import Accepted from '@civ-clone/core-diplomacy/Rules/Proposal/Accepted';
 import AgreementLength from '@civ-clone/core-agreement/Rules/AgreementLength';
-import Criterion from '@civ-clone/core-rule/Criterion';
-import Deal from '@civ-clone/core-deal/Deal';
+import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
+import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
@@ -23,8 +22,6 @@ import { MEETING_STEP_RULE } from '@civ-clone/civ3/diplomacy/RuleIds';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import { Navigation } from '@civ-clone/civ3/science/Advances';
 import Player from '@civ-clone/core-player/Player';
-import Proposal from '@civ-clone/core-diplomacy/Negotiation/Proposal';
-import TableDeal from '@civ-clone/deals/TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
@@ -35,7 +32,6 @@ import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import registerLeaders from '@civ-clone/deals/leaders';
 import { stance } from '@civ-clone/civ3/diplomacy/lib/stance';
 import { withdrawOnPeace } from '@civ-clone/civ3/diplomacy/lib/withdraw';
-import { worthOf } from '@civ-clone/deals/worth';
 
 const PREFIX = 'deals-civ3';
 
@@ -51,8 +47,11 @@ export const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number> = {
   furious: 0.4,
 };
 
-/** Of how much more than it gave a leader has been given, in gold, it takes 1 off what it holds against the giver. */
+/** For each this much a leader is given at once over what it wanted, in gold's worth, it thinks 1 the better of them. */
 export const GIFT_FOR_ONE = 10;
+
+/** What a demand met counts for, as in Civ3's own talks. */
+const TRIBUTE = -1;
 
 /**
  * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader
@@ -76,6 +75,36 @@ export const register = (game: Game): void => {
       MARGIN_FOR_ATTITUDE[attitudeLevel(attitudeOf(game, player, other))],
     mayAsk: () => true,
     stance: (computer, person) => stance(dependencies, computer, person),
+    // Two civilizations meet in peace here, whoever breaks it.
+    isFirstPeace: (peace) => {
+      const [player, other] = peace.players();
+
+      return game.interactions
+        .getByPlayers(player, other)
+        .some(
+          (interaction) =>
+            interaction instanceof Contact &&
+            interaction.when() === peace.when()
+        );
+    },
+    onDealt: (computer, person, over, raised) => {
+      // A demand met with something else is met all the same, and is no present.
+      if (raised instanceof DemandTribute) {
+        remember(game, computer, person, 'tribute', TRIBUTE);
+
+        return;
+      }
+
+      if (raised === null && over > 0) {
+        remember(
+          game,
+          computer,
+          person,
+          'gifts',
+          0 - Math.floor(over / GIFT_FOR_ONE)
+        );
+      }
+    },
     withdrawOnPeace: (computer, person) =>
       withdrawOnPeace(dependencies, computer, person),
   });
@@ -98,32 +127,6 @@ export const register = (game: Game): void => {
       new Effect((term: Term): boolean =>
         [term.from(), term.to()].some((player) => knows(player, Navigation))
       )
-    ),
-    // It thinks the better of whoever gives it more than they get, for a while.
-    new Accepted(
-      `${PREFIX}:proposal/accepted/gifts-remembered`,
-      new Criterion(
-        (proposal: Proposal): boolean =>
-          proposal instanceof TableDeal &&
-          !isHuman(proposal.negotiation().players()[0], game.clients) !==
-            !isHuman(proposal.negotiation().players()[1], game.clients)
-      ) as any,
-      new Effect((proposal: Proposal): void => {
-        const deal: Deal =
-            (proposal as any).settled?.() ?? (proposal as TableDeal).deal(),
-          [person, computer] = [...proposal.negotiation().players()].sort(
-            (player) => (isHuman(player, game.clients) ? -1 : 1)
-          ),
-          { gains, losses } = worthOf(game, deal, computer);
-
-        remember(
-          game,
-          computer,
-          person,
-          'gifts',
-          -Math.floor(Math.max(0, gains - losses) / GIFT_FOR_ONE)
-        );
-      })
     )
   );
 };
