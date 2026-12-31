@@ -14,7 +14,7 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
-const AllianceAgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm"));
+const AgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-against/AgainstTerm"));
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
@@ -70,7 +70,8 @@ const EXCHANGED = [
     EmbassyTerm_1.default,
     RightOfPassageTerm_1.default,
     MutualProtectionTerm_1.default,
-    AllianceAgainstTerm_1.default,
+    // An alliance, or an embargo.
+    AgainstTerm_1.default,
 ], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
