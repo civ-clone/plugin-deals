@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PROTECTION_GIVEN = exports.PROTECTION_CITIES = exports.PROTECTION_WORTH = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
@@ -12,6 +12,7 @@ const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityT
 const agreeing_1 = require("@civ-clone/core-agreement/agreeing");
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
@@ -59,6 +60,12 @@ exports.PASSAGE_WORTH = 10;
 exports.PASSAGE_CITIES = 12;
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 exports.PASSAGE_GIVEN = 0.6;
+/** What a mutual protection pact is worth to whoever is protected, in gold for each city whoever protects them has. */
+exports.PROTECTION_WORTH = 10;
+/** The most of those cities that count towards that. */
+exports.PROTECTION_CITIES = 12;
+/** What it is to whoever may have to go to war for it, as a part of that. Below 1, or nobody would ever sign one. */
+exports.PROTECTION_GIVEN = 0.6;
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (research, more) => more.length === 0
     ? research
@@ -129,7 +136,7 @@ const rule = (name, kind, worth) => new TermValue_1.default(`deals:term/value/${
                 0 - given
             : 0;
 }));
-/** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
+/** What each kind of term that any rule set may have is worth. Treaties that are made at once are for the rule set to say. */
 const valueRules = (game) => [
     rule('gold', GoldTerm_1.default, (term) => ({
         given: term.amount(),
@@ -188,6 +195,15 @@ const valueRules = (game) => [
             Math.min(exports.PASSAGE_CITIES, game.cities.getByPlayer(term.from()).length);
         return {
             given: Math.round(worth * exports.PASSAGE_GIVEN),
+            got: worth,
+        };
+    }),
+    // Each of the two has it to give.
+    rule('mutual-protection', MutualProtectionTerm_1.default, (term) => {
+        const worth = exports.PROTECTION_WORTH *
+            Math.min(exports.PROTECTION_CITIES, game.cities.getByPlayer(term.from()).length);
+        return {
+            given: Math.round(worth * exports.PROTECTION_GIVEN),
             got: worth,
         };
     }),

@@ -34,6 +34,7 @@ import { valueOf } from '@civ-clone/core-deal/terms';
 import { judge } from '@civ-clone/deals/judge';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { checkDeal } from '@civ-clone/core-deal/settle';
@@ -42,6 +43,8 @@ import { dealBetween } from '@civ-clone/deals/trade';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import { letsThrough } from '@civ-clone/base-deal-term-right-of-passage/letsThrough';
 import registerEmbassy from '@civ-clone/base-deal-term-embassy/registerRules';
+import registerMutualProtection from '@civ-clone/base-deal-term-mutual-protection/registerRules';
+import { protects } from '@civ-clone/base-deal-term-mutual-protection/protectors';
 import registerRightOfPassage from '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
@@ -55,6 +58,7 @@ import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointRes
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import {
   MapMaking,
+  Nationalism,
   Navigation,
   Writing,
 } from '@civ-clone/civ3/science/Advances';
@@ -108,6 +112,7 @@ const setUp = ({
   registerEachTurn(game);
   registerJointResearch(game);
   registerEmbassy(game);
+  registerMutualProtection(game);
   registerRightOfPassage(game);
   registerCiv3(game);
   registerDeals(game);
@@ -815,5 +820,151 @@ describe('an audience under Civilization III', (): void => {
       'RightOfPassageTerm',
     ]);
     expect(dealBetween(game, person, computer)).equal(null);
+  });
+
+  it('has pacts of mutual protection once either knows Nationalism, at peace and with an embassy', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set,
+      dependencies = dependenciesOf(game),
+      pact = (...more: Term[]): Deal =>
+        new Deal(
+          person,
+          computer,
+          new MutualProtectionTerm(person, computer),
+          new MutualProtectionTerm(computer, person),
+          ...more
+        ),
+      why = (...more: Term[]): string | undefined =>
+        checkDeal(pact(...more), game.rules)?.reason,
+      embassy = new Embassy(person, computer, game.rules, game.turn);
+
+    expect(why()).equal('unavailable');
+    game.playerResearch.getByPlayer(computer).addAdvance(Nationalism);
+    expect(why()).equal('unavailable');
+    game.interactions.register(embassy);
+    expect(why()).equal(undefined);
+    expect(why(new GoldEachTurnTerm(person, computer, 1))).equal(undefined);
+
+    declareWar(dependencies, person, computer);
+    expect(why()).equal('unavailable');
+  });
+
+  it('has a leader sign one with whoever it likes, that kept the last and is in no other war', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set,
+      dependencies = dependenciesOf(game),
+      answer = (): string =>
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new MutualProtectionTerm(person, computer),
+            new MutualProtectionTerm(computer, person)
+          ),
+          computer
+        ).answer,
+      feel = (attitude: number): void =>
+        remember(
+          game,
+          computer,
+          person,
+          'test',
+          attitude - attitudeOf(game, computer, person)
+        ),
+      forget = (cause: string): void =>
+        game.interactions
+          .entries()
+          .filter((entry) => (entry as any).cause?.() === cause)
+          .forEach((entry) => game.interactions.unregister(entry));
+
+    game.playerResearch.getByPlayer(person).addAdvance(Nationalism);
+    game.interactions.register(
+      new Embassy(person, computer, game.rules, game.turn)
+    );
+    feel(0);
+    expect(answer()).equal('refused');
+    feel(-1);
+    expect(answer()).equal('agreed');
+
+    for (const broke of ['broke-protection', 'broke-protection-with-another']) {
+      remember(game, computer, person, broke, 0.5);
+      expect(answer()).equal('refused');
+      forget(broke);
+    }
+
+    // A war of the person's that it isn't in, and one that it is.
+    const third = new Player(game.rules);
+
+    third.setCivilization(new Egyptian());
+    game.players.register(third);
+    [person, computer].forEach((player) =>
+      game.interactions.register(new Contact(player, third, game.rules))
+    );
+    declareWar(dependencies, third, person);
+    feel(-1);
+    expect(answer()).equal('refused');
+    declareWar(dependencies, third, computer);
+    feel(-1);
+    expect(answer()).equal('agreed');
+  });
+
+  it('has a person sign one at the table, which binds both', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set;
+
+    game.playerResearch.getByPlayer(person).addAdvance(Nationalism);
+    game.interactions.register(
+      new Embassy(person, computer, game.rules, game.turn)
+    );
+    remember(game, computer, person, 'test', -5);
+
+    const table = await tableWith(set);
+
+    expect(await table.put({ id: 'MutualProtectionTerm:both' })).equal(
+      'Accept'
+    );
+    expect(protects(game, person, computer)).equal(true);
+    expect(protects(game, computer, person)).equal(true);
+    expect(game.extension(agreements).entries()[0].length()).equal(LENGTH);
+    expect(held(set, 'mutual-protection')).equal(-10);
+  });
+
+  it('has computer players sign them, the one with more behind it paid for that', async (): Promise<void> => {
+    const { game, person, computer } = setUp({ people: false });
+
+    game.playerResearch.getByPlayer(person).addAdvance(Nationalism);
+    game.interactions.register(
+      new Embassy(person, computer, game.rules, game.turn)
+    );
+    [person, computer].forEach((player, index) => {
+      remember(
+        game,
+        player,
+        player === person ? computer : person,
+        'test',
+        -20
+      );
+      Array.from({ length: 5 * (index + 1) }, () =>
+        game.cities.register(
+          Object.assign(Object.create(City.prototype), {
+            player: () => player,
+            tile: () => null,
+            destroyed: () => false,
+          })
+        )
+      );
+    });
+
+    const deal = dealBetween(game, person, computer)!;
+
+    expect(
+      deal
+        .terms()
+        .map((term) => term.constructor.name)
+        .sort()
+    ).eql(['GoldEachTurnTerm', 'MutualProtectionTerm', 'MutualProtectionTerm']);
+    await carryOut(deal, game.rules);
+    expect(protects(game, computer, person)).equal(true);
   });
 });

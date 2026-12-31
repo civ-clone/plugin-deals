@@ -9,6 +9,7 @@ import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { Term, TermType } from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
@@ -83,7 +84,11 @@ const asMuchAsSuits = (
 };
 
 /** What two players let each other have, one for one, before either asks a price for it. */
-const EXCHANGED: TermType[] = [EmbassyTerm, RightOfPassageTerm],
+const EXCHANGED: TermType[] = [
+    EmbassyTerm,
+    RightOfPassageTerm,
+    MutualProtectionTerm,
+  ],
   isExchanged = (term: Term): boolean =>
     EXCHANGED.some((kind) => term instanceof kind);
 
@@ -96,7 +101,7 @@ const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
         kind !== GoldTerm && kind !== GoldEachTurnTerm && kind !== CityTerm
     )
     .flatMap((kind) => choicesOf(other, player, kind, game.rules))
-    .filter((term) => !term.isTreaty())
+    .filter((term) => !term.isTreaty() || isExchanged(term))
     // Nor what can't be agreed yet, which would only take the place of what could.
     .filter(
       (term) =>
@@ -202,6 +207,11 @@ export const dealBetween = (
 
     if (exchanged !== null && suits(game, exchanged, player)) {
       return exchanged;
+    }
+
+    // Nor is there any having it from one of them alone.
+    if (term.isTreaty()) {
+      continue;
     }
 
     // Nobody pays at once for what the other may stop giving, so what runs is paid for as it does.

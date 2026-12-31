@@ -7,6 +7,7 @@ exports.register = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-embassy/registerRules");
+require("@civ-clone/base-deal-term-mutual-protection/registerRules");
 require("@civ-clone/base-deal-term-right-of-passage/registerRules");
 require("@civ-clone/deals/registerRules");
 const attitude_1 = require("@civ-clone/civ3/diplomacy/lib/attitude");
@@ -17,6 +18,7 @@ const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Pr
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -32,6 +34,7 @@ const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/Term
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const registerRules_1 = require("@civ-clone/civ3/diplomacy/registerRules");
+const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
 const isHuman_1 = __importDefault(require("@civ-clone/civ3/difficulty/isHuman"));
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const leaders_1 = __importDefault(require("@civ-clone/deals/leaders"));
@@ -62,7 +65,8 @@ const register = (game) => {
         return (_b = (_a = game.playerResearch.getBy('player', player)[0]) === null || _a === void 0 ? void 0 : _a.completed(AdvanceType)) !== null && _b !== void 0 ? _b : false;
     }, eitherKnows = (term, AdvanceType) => [term.from(), term.to()].some((player) => knows(player, AdvanceType)), isAvailable = (term) => game.rules
         .process(TermAvailable_1.default, term, new Deal_1.default(term.to(), term.from(), term), null)
-        .every((answer) => answer), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other);
+        .every((answer) => answer), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other), eitherHasEmbassy = (term) => haveEmbassy(term.from(), term.to()) ||
+        haveEmbassy(term.to(), term.from());
     (0, leaders_1.default)(game, {
         dependencies,
         prefix: PREFIX,
@@ -95,11 +99,13 @@ const register = (game) => {
     });
     game.rules.register(new AgreementLength_1.default(`${PREFIX}:agreement/length`, new Effect_1.default(() => exports.LENGTH)), 
     // Everybody researches alone.
-    new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[EmbassyTerm_1.default, RightOfPassageTerm_1.default].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), new TermAvailable_1.default(`${PREFIX}:term/available/embassy`, (0, criteria_1.termIs)(EmbassyTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Writing))), 
+    new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[EmbassyTerm_1.default, MutualProtectionTerm_1.default, RightOfPassageTerm_1.default].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), new TermAvailable_1.default(`${PREFIX}:term/available/embassy`, (0, criteria_1.termIs)(EmbassyTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Writing))), 
     // For which one of them has to have an embassy with the other.
-    new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) &&
-        (haveEmbassy(term.from(), term.to()) ||
-            haveEmbassy(term.to(), term.from())))), 
+    new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) && eitherHasEmbassy(term))), 
+    // The same, between two at peace.
+    new TermAvailable_1.default(`${PREFIX}:term/available/mutual-protection`, (0, criteria_1.termIs)(MutualProtectionTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Nationalism) &&
+        eitherHasEmbassy(term) &&
+        (0, standing_1.atPeace)(dependencies, term.from(), term.to()))), 
     // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
     new TermAsked_1.default(`${PREFIX}:term/asked/treaties`, new Criterion_1.default((from, to, kind) => kind === EmbassyTerm_1.default || kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
         .filter(isAvailable)
@@ -113,6 +119,27 @@ const register = (game) => {
             !(0, isHuman_1.default)(player, game.clients) &&
             ((0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, term.to())) === 'furious' ||
                 ['broke-passage', 'broke-passage-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, term.to(), cause)))
+            ? { reason: 'hostile', term }
+            : null;
+    })), 
+    // It fights only for one it likes, that has kept such a pact before, and isn't in a war that this would be a way into.
+    new DealRefused_1.default(`${PREFIX}:refused/mutual-protection`, new Effect_1.default((deal, player) => {
+        const term = deal
+            .terms(player)
+            .find((term) => term instanceof MutualProtectionTerm_1.default);
+        if (term === undefined || (0, isHuman_1.default)(player, game.clients)) {
+            return null;
+        }
+        const other = term.to();
+        return !['gracious', 'polite'].includes((0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, other))) ||
+            ['broke-protection', 'broke-protection-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, other, cause)) ||
+            game.players
+                .entries()
+                .some((third) => third !== player &&
+                third !== other &&
+                !(0, isBarbarian_1.default)(third) &&
+                (0, standing_1.atWar)(dependencies, other, third) &&
+                !(0, standing_1.atWar)(dependencies, player, third))
             ? { reason: 'hostile', term }
             : null;
     })), 

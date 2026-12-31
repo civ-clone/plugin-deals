@@ -45,6 +45,8 @@ const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barb
 const patience_1 = require("@civ-clone/base-diplomacy/lib/patience");
 const registerRules_1 = require("@civ-clone/base-deal-term-maps/registerRules");
 const table_1 = require("./table");
+// Whether `term` puts an end to a war. A treaty that runs, such as a mutual protection pact, is signed at peace.
+const endsWar = (term) => term.isTreaty() && !term.runs();
 /** How many deals a leader hears from a person before it has had enough of them. It gets over one of them each turn. */
 exports.PATIENCE = 4;
 /** How much of what it demanded a leader takes something else for, as a part of what that was worth to it. */
@@ -177,7 +179,7 @@ const registerLeaders = (game, leaders) => {
     })), new DealRefused_1.default(`${prefix}:refused/hostile`, new Effect_1.default((deal, player) => {
         const other = deal.players().find((one) => one !== player), meeting = heldWith(player), { hostile, sham, tribute } = meeting === null
             ? { hostile: false, sham: false, tribute: 0 }
-            : stanceOf(meeting), gives = deal.terms(player).some((term) => !term.isTreaty()), ends = deal.terms().some((term) => term.isTreaty());
+            : stanceOf(meeting), gives = deal.terms(player).some((term) => !term.isTreaty()), ends = deal.terms().some(endsWar);
         // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
         if (meeting !== null &&
             deal.terms().some((term) => term instanceof PeaceTerm_1.default) &&
@@ -208,7 +210,7 @@ const registerLeaders = (game, leaders) => {
         !grudge(other, player))), 
     // Here, two who have met and have no peace are at war, whether anyone declared it or not.
     new DealValid_1.default(`${prefix}:deal/valid/at-peace`, new Effect_1.default((deal) => !deal.terms().some((term) => term.runs()) ||
-        deal.terms().some((term) => term.isTreaty()) ||
+        deal.terms().some(endsWar) ||
         !atWarWith(deal.by(), deal.other()))), new Expired_1.default(`${prefix}:declaration/expired/end-agreements`, new Criterion_1.default((declaration, by) => by !== null), new Effect_1.default((declaration, by) => {
         const other = declaration.players().find((player) => player !== by);
         if (atWarWith(by, other)) {

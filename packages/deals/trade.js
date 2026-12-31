@@ -13,6 +13,7 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const carryOut_1 = require("@civ-clone/core-deal/carryOut");
@@ -63,13 +64,17 @@ const asMuchAsSuits = (game, term, player, other) => {
     return best;
 };
 /** What two players let each other have, one for one, before either asks a price for it. */
-const EXCHANGED = [EmbassyTerm_1.default, RightOfPassageTerm_1.default], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
+const EXCHANGED = [
+    EmbassyTerm_1.default,
+    RightOfPassageTerm_1.default,
+    MutualProtectionTerm_1.default,
+], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
 const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default && kind !== CityTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
-    .filter((term) => !term.isTreaty())
+    .filter((term) => !term.isTreaty() || isExchanged(term))
     // Nor what can't be agreed yet, which would only take the place of what could.
     .filter((term) => !isExchanged(term) ||
     game.rules
@@ -136,6 +141,10 @@ const dealBetween = (game, player, other) => {
             : answerTo(term, back, new GoldEachTurnTerm_1.default(player, other, 1));
         if (exchanged !== null && suits(game, exchanged, player)) {
             return exchanged;
+        }
+        // Nor is there any having it from one of them alone.
+        if (term.isTreaty()) {
+            continue;
         }
         // Nobody pays at once for what the other may stop giving, so what runs is paid for as it does.
         const priced = term.runs()

@@ -8,6 +8,7 @@ import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import { lengthOf } from '@civ-clone/core-agreement/agreeing';
 import Deal from '@civ-clone/core-deal/Deal';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
@@ -73,6 +74,15 @@ export const PASSAGE_CITIES = 12;
 
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 export const PASSAGE_GIVEN = 0.6;
+
+/** What a mutual protection pact is worth to whoever is protected, in gold for each city whoever protects them has. */
+export const PROTECTION_WORTH = 10;
+
+/** The most of those cities that count towards that. */
+export const PROTECTION_CITIES = 12;
+
+/** What it is to whoever may have to go to war for it, as a part of that. Below 1, or nobody would ever sign one. */
+export const PROTECTION_GIVEN = 0.6;
 
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (
@@ -190,7 +200,7 @@ const rule = <T extends Term>(
     })
   );
 
-/** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
+/** What each kind of term that any rule set may have is worth. Treaties that are made at once are for the rule set to say. */
 export const valueRules = (game: Game): TermValue[] => [
   rule('gold', GoldTerm, (term) => ({
     given: term.amount(),
@@ -277,6 +287,17 @@ export const valueRules = (game: Game): TermValue[] => [
 
     return {
       given: Math.round(worth * PASSAGE_GIVEN),
+      got: worth,
+    };
+  }),
+  // Each of the two has it to give.
+  rule('mutual-protection', MutualProtectionTerm, (term) => {
+    const worth =
+      PROTECTION_WORTH *
+      Math.min(PROTECTION_CITIES, game.cities.getByPlayer(term.from()).length);
+
+    return {
+      given: Math.round(worth * PROTECTION_GIVEN),
       got: worth,
     };
   }),

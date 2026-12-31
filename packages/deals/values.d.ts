@@ -40,6 +40,12 @@ export declare const PASSAGE_WORTH = 10;
 export declare const PASSAGE_CITIES = 12;
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 export declare const PASSAGE_GIVEN = 0.6;
+/** What a mutual protection pact is worth to whoever is protected, in gold for each city whoever protects them has. */
+export declare const PROTECTION_WORTH = 10;
+/** The most of those cities that count towards that. */
+export declare const PROTECTION_CITIES = 12;
+/** What it is to whoever may have to go to war for it, as a part of that. Below 1, or nobody would ever sign one. */
+export declare const PROTECTION_GIVEN = 0.6;
 /**
  * What `AdvanceType` is worth to `player`: what it would cost them to research once they know `before`, less the more
  *  players know it, not counting whoever would give it to them.
@@ -61,6 +67,6 @@ export declare const mapsWorth: (
 export declare const unitWorth: (game: Game, term: UnitTerm) => number;
 /** What `city` is worth to whoever is given it: its people and what is built in it, whatever units come with it. */
 export declare const cityWorth: (game: Game, city: City) => number;
-/** What each kind of term that any rule set may have is worth. Treaties are for the rule set to say. */
+/** What each kind of term that any rule set may have is worth. Treaties that are made at once are for the rule set to say. */
 export declare const valueRules: (game: Game) => TermValue[];
 export default valueRules;
