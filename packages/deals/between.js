@@ -8,6 +8,7 @@ const rows_1 = require("./rows");
 const offers_1 = require("@civ-clone/base-diplomacy/lib/offers");
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const Offer_1 = __importDefault(require("@civ-clone/base-diplomacy/Offer"));
+const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
 const TermOffered_1 = __importDefault(require("@civ-clone/base-diplomacy/Rules/TermOffered"));
 const settle_1 = require("@civ-clone/core-deal/settle");
 // The answers to an offer, as the table's window gives them.
@@ -123,12 +124,16 @@ const failureOf = (game, player, civilization, put, accepting = null) => {
         };
 };
 exports.failureOf = failureOf;
-/** What `player` is told is on `offer`, or `null` for a treaty alone, which needs no table. */
-const toldOf = (offer, player) => offer
-    .deal()
-    .terms()
-    .every((term) => term.isTreaty())
-    ? null
-    : { ours: offer.by() === player, rows: (0, rows_1.rowsOf)(offer.deal(), player) };
+/**
+ * What `player` is told is on `offer`, or `null` for peace alone, which needs no table: unless it would break an agreement
+ *  of theirs, which the table warns them of before they accept.
+ */
+const toldOf = (game, offer, player) => {
+    const terms = offer.deal().terms();
+    return terms.every((term) => term instanceof PeaceTerm_1.default) &&
+        (0, rows_1.brokenBy)(game, terms, player).length === 0
+        ? null
+        : { ours: offer.by() === player, rows: (0, rows_1.rowsOf)(offer.deal(), player) };
+};
 exports.toldOf = toldOf;
 //# sourceMappingURL=between.js.map

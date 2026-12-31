@@ -262,6 +262,23 @@ export const register = (game: Game): void => {
         term.from() === player ? desertedBy(game, player, term.to()) : []
       )
     ),
+    // As does a war on somebody the player has any other agreement with.
+    new TermBreaks(
+      `${PREFIX}:term/breaks/war`,
+      termIs(AllianceAgainstTerm) as any,
+      new Effect((term: Term, player: Player): Player[] => {
+        const against = (term as AllianceAgainstTerm).against();
+
+        return term.from() === player &&
+          !atWar(dependencies, player, against) &&
+          game
+            .extension(agreements)
+            .getByPlayer(player)
+            .some((agreement) => agreement.players().includes(against))
+          ? [against]
+          : [];
+      })
+    ),
     // Two people may offer each other all a leader's table has: whether it can be agreed is for the rules below.
     new TermOffered(
       `${PREFIX}:term/offered/as-at-the-table`,

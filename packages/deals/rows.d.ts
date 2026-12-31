@@ -78,6 +78,12 @@ export type WouldReply =
   | {
       would: 'short';
     };
+/** Whom `player` would break an agreement with by any of `terms`, each once. */
+export declare const brokenBy: (
+  game: Game,
+  terms: Term[],
+  player: Player
+) => Player[];
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 export declare const perTurnOf: (
   game: Game,

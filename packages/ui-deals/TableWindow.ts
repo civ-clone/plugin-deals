@@ -407,7 +407,9 @@ export class TableWindow extends Window {
       ...this.#model!.on(side)
         .map(breaksWords)
         .filter((words): words is string => words !== null)
-        .map((words) => element('<p class="deals-breaks"></p>', words)),
+        .map((words) =>
+          element('<p class="deals-breaks" role="status"></p>', words)
+        ),
       this.#toAdd(side)
     );
   }

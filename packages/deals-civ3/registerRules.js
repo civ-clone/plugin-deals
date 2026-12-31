@@ -166,6 +166,18 @@ const register = (game) => {
     ].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), 
     // Peace with an ally's enemy goes back on the alliance.
     new TermBreaks_1.default(`${PREFIX}:term/breaks/peace`, (0, criteria_1.termIs)(PeaceTerm_1.default), new Effect_1.default((term, player) => term.from() === player ? (0, desertedBy_1.desertedBy)(game, player, term.to()) : [])), 
+    // As does a war on somebody the player has any other agreement with.
+    new TermBreaks_1.default(`${PREFIX}:term/breaks/war`, (0, criteria_1.termIs)(AllianceAgainstTerm_1.default), new Effect_1.default((term, player) => {
+        const against = term.against();
+        return term.from() === player &&
+            !(0, standing_1.atWar)(dependencies, player, against) &&
+            game
+                .extension(Agreement_1.agreements)
+                .getByPlayer(player)
+                .some((agreement) => agreement.players().includes(against))
+            ? [against]
+            : [];
+    })), 
     // Two people may offer each other all a leader's table has: whether it can be agreed is for the rules below.
     new TermOffered_1.default(`${PREFIX}:term/offered/as-at-the-table`, new Criterion_1.default((term) => [
         AgainstTerm_1.default,

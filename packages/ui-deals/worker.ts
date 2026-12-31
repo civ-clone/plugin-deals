@@ -70,7 +70,7 @@ contribute('@civ-clone/ui-deals', {
   ],
   offers: {
     deal: (put, player, other) => dealPut(defaultGame, player, other, put),
-    told: (offer, player) => toldOf(offer, player) as any,
+    told: (offer, player) => toldOf(defaultGame, offer, player) as any,
   },
   requests: {
     // The table with another person, outside any talks, and why a deal can't be sent them or theirs accepted.

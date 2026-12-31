@@ -115,19 +115,25 @@ const nameOf = (value: unknown): string =>
 const sizeOf = (game: Game, city: City): number =>
   game.cityGrowth.getBy('city', city)[0]?.size() ?? 1;
 
-// Whom `player` would break an agreement with by any of `terms`, for its row.
+/** Whom `player` would break an agreement with by any of `terms`, each once. */
+export const brokenBy = (
+  game: Game,
+  terms: Term[],
+  player: Player
+): Player[] => [
+  ...new Set(
+    terms.flatMap((term) => game.rules.process(TermBreaks, term, player).flat())
+  ),
+];
+
 const breaksOf = (
   game: Game,
   terms: Term[],
   player: Player
 ): Pick<RowOffered, 'breaks'> => {
-  const names = new Set(
-    terms
-      .flatMap((term) => game.rules.process(TermBreaks, term, player).flat())
-      .map(nameOf)
-  );
+  const names = brokenBy(game, terms, player).map(nameOf);
 
-  return names.size === 0 ? {} : { breaks: [...names] };
+  return names.length === 0 ? {} : { breaks: names };
 };
 
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
