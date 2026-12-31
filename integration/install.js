@@ -9,6 +9,21 @@ const versionOf = (directory) =>
   // Whether release `version` came before `other`.
   isOlder = (version, other) =>
     version.localeCompare(other, 'en', { numeric: true }) < 0,
+  // Whether `webRenderer` has an older release of anything the package at `source` needs. Newer ones put in by hand wouldn't
+  //  do, as the checkout's own packages would go on using their copies of the old.
+  needsNewer = (webRenderer, source) =>
+    Object.entries(
+      JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'))
+        .peerDependencies ?? {}
+    ).some(([name, range]) => {
+      const installed = path.join(webRenderer, 'node_modules', name);
+
+      return (
+        range.startsWith('^') &&
+        fs.existsSync(installed) &&
+        isOlder(versionOf(installed), range.slice(1))
+      );
+    }),
   // Puts `source` at `name`. A link is a release the checkout installed: the link alone is taken out, never what it
   //  points at.
   put = (webRenderer, name, source, leaveOut = []) => {
@@ -44,7 +59,7 @@ const offer = (webRenderer) => {
 // `DEALS_WITH`: other plugins' repositories to play with, comma separated, whose `packages/*` are copied in too.
 module.exports = (webRenderer) => {
   // Puts the package at `source` in, if the checkout hasn't one as new, and whatever it depends on that isn't there
-  //  (Civilization III's are always this repository's, where those are newer).
+  //  (Civilization III's are this repository's).
   const bring = (name, source) => {
     const target = path.join(webRenderer, 'node_modules/@civ-clone', name);
 
@@ -68,9 +83,6 @@ module.exports = (webRenderer) => {
       .map((dependency) => dependency.split('/')[1])
       .filter(
         (dependency) =>
-          // Civilization III's latest rules may need a newer release of a unit's orders than the checkout has: `bring`
-          //  leaves the others. Only those, as the checkout's own packages would go on using their copy of anything more.
-          (name === 'civ3' && dependency.startsWith('base-unit-action-')) ||
           !fs.existsSync(
             path.join(webRenderer, 'node_modules/@civ-clone', dependency)
           )
@@ -83,7 +95,8 @@ module.exports = (webRenderer) => {
   offer(webRenderer);
 
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
-  //  Civilization III has no releases to tell apart, and what's here goes with its latest rules, so it's always this one.
+  //  Civilization III has no releases to tell apart, and what's here goes with its latest rules, so it's this one, unless
+  //  those need newer releases than the checkout has: then it plays with its own.
   [
     'civ3',
     'civ2-diplomacy',
@@ -101,14 +114,15 @@ module.exports = (webRenderer) => {
     'base-deal-term-resource',
     'base-deal-term-right-of-passage',
     ...(process.env.DEALS_ENGINE ?? '').split(',').filter(Boolean),
-  ].forEach((name) =>
-    bring(
-      name,
-      fs.realpathSync(
-        path.resolve(__dirname, '../node_modules/@civ-clone', name)
-      )
-    )
-  );
+  ].forEach((name) => {
+    const source = fs.realpathSync(
+      path.resolve(__dirname, '../node_modules/@civ-clone', name)
+    );
+
+    if (name !== 'civ3' || !needsNewer(webRenderer, source)) {
+      bring(name, source);
+    }
+  });
 
   [
     path.resolve(__dirname, '..'),
