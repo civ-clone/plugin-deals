@@ -8,7 +8,9 @@ import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointRes
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
-import Term from '@civ-clone/core-deal/Term';
+import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import { Term, TermType } from '@civ-clone/core-deal/Term';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { amountOf, withAmount } from './amounts';
 import { checkDeal } from '@civ-clone/core-deal/settle';
@@ -78,6 +80,9 @@ const asMuchAsSuits = (
 
   return best;
 };
+
+/** What two players let each other have, one for one, before either asks a price for it. */
+const EXCHANGED: TermType[] = [EmbassyTerm, RightOfPassageTerm];
 
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
@@ -169,6 +174,16 @@ export const dealBetween = (
       }
 
       continue;
+    }
+
+    // What each would let the other have, they may simply exchange.
+    const [back] = EXCHANGED.some((kind) => term instanceof kind)
+        ? choicesOf(player, other, term.constructor as TermType, game.rules)
+        : [],
+      exchanged = back === undefined ? null : answerTo(term, back);
+
+    if (exchanged !== null && suits(game, exchanged, player)) {
+      return exchanged;
     }
 
     // Nobody pays at once for what the other may stop giving, so what runs is paid for as it does.

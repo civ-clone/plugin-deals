@@ -29,6 +29,17 @@ import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { stance } from '@civ-clone/civ3/diplomacy/lib/stance';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Cost from '@civ-clone/core-science/Rules/Cost';
+import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
+import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { checkDeal } from '@civ-clone/core-deal/settle';
+import { carryOut } from '@civ-clone/core-deal/carryOut';
+import { dealBetween } from '@civ-clone/deals/trade';
+import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
+import { letsThrough } from '@civ-clone/base-deal-term-right-of-passage/letsThrough';
+import registerEmbassy from '@civ-clone/base-deal-term-embassy/registerRules';
+import registerRightOfPassage from '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -39,7 +50,11 @@ import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
-import { Navigation } from '@civ-clone/civ3/science/Advances';
+import {
+  MapMaking,
+  Navigation,
+  Writing,
+} from '@civ-clone/civ3/science/Advances';
 import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
 import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
@@ -65,7 +80,14 @@ const setUp = ({
   hostile = false,
   // What each knows of the world.
   maps = [[], []],
-}: { met?: boolean; hostile?: boolean; maps?: object[][] } = {}) => {
+  // Whether a person plays one of the two.
+  people = true,
+}: {
+  met?: boolean;
+  hostile?: boolean;
+  maps?: object[][];
+  people?: boolean;
+} = {}) => {
   const game = new Game(),
     // A treaty is dated by the default game's turn where the rules don't pass one.
     at = (turn: number): void => {
@@ -82,46 +104,55 @@ const setUp = ({
   registerAgreements(game);
   registerEachTurn(game);
   registerJointResearch(game);
+  registerEmbassy(game);
+  registerRightOfPassage(game);
   registerCiv3(game);
   registerDeals(game);
   register(game);
 
-  const [person, computer] = [Client, AIClient].map((ClientType, index) => {
-    const player = new Player(game.rules),
-      treasury = new PlayerTreasury(player, Gold, game.cityBuilds, game.rules);
+  const [person, computer] = [people ? Client : AIClient, AIClient].map(
+    (ClientType, index) => {
+      const player = new Player(game.rules),
+        treasury = new PlayerTreasury(
+          player,
+          Gold,
+          game.cityBuilds,
+          game.rules
+        );
 
-    treasury.set(1000);
-    player.setCivilization(new (ClientType === Client ? Roman : Egyptian)());
-    game.players.register(player);
-    game.playerTreasuries.register(treasury);
-    game.playerResearch.register(
-      new PlayerResearch(player, game.advances, game.rules)
-    );
-    game.clients.register(new ClientType(player));
-
-    game.playerWorlds.register(
-      Object.assign(Object.create(PlayerWorld.prototype), {
-        includes: (tile: object) => maps[index].includes(tile),
-        player: () => player,
-        register: (...more: object[]) => maps[index].push(...more),
-        tiles: () => maps[index].map((tile) => ({ tile: () => tile })),
-      })
-    );
-
-    if (hostile) {
-      Array.from({ length: index === 0 ? 5 : 2 }, () =>
-        game.cities.register(
-          Object.assign(Object.create(City.prototype), {
-            player: () => player,
-            tile: () => null,
-            destroyed: () => false,
-          })
-        )
+      treasury.set(1000);
+      player.setCivilization(new (index === 0 ? Roman : Egyptian)());
+      game.players.register(player);
+      game.playerTreasuries.register(treasury);
+      game.playerResearch.register(
+        new PlayerResearch(player, game.advances, game.rules)
       );
-    }
+      game.clients.register(new ClientType(player));
 
-    return player;
-  });
+      game.playerWorlds.register(
+        Object.assign(Object.create(PlayerWorld.prototype), {
+          includes: (tile: object) => maps[index].includes(tile),
+          player: () => player,
+          register: (...more: object[]) => maps[index].push(...more),
+          tiles: () => maps[index].map((tile) => ({ tile: () => tile })),
+        })
+      );
+
+      if (hostile) {
+        Array.from({ length: index === 0 ? 5 : 2 }, () =>
+          game.cities.register(
+            Object.assign(Object.create(City.prototype), {
+              player: () => player,
+              tile: () => null,
+              destroyed: () => false,
+            })
+          )
+        );
+      }
+
+      return player;
+    }
+  );
 
   game.rules.register(
     new MilitaryStrength(new Effect(() => ({ attack: 0, defence: 0 })) as any),
@@ -564,5 +595,89 @@ describe('an audience under Civilization III', (): void => {
     );
     expect(await say(...peaceBetween(set))).equal('Accept');
     expect(lost).eql(['theirs']);
+  });
+
+  it('has embassies let and exchanged once either can write', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set,
+      exchange = (): Promise<string> =>
+        put(
+          set,
+          new EmbassyTerm(person, computer),
+          new EmbassyTerm(computer, person)
+        ),
+      has = (player: Player, other: Player): boolean =>
+        hasEmbassy({ interactionRegistry: game.interactions }, player, other);
+
+    expect(await exchange()).equal('unavailable');
+    game.playerResearch.getByPlayer(person).addAdvance(Writing);
+    expect(await exchange()).equal('Accept');
+    expect([has(person, computer), has(computer, person)]).eql([true, true]);
+    expect(held(set, 'embassy')).equal(-2);
+  });
+
+  it('has rights of passage once either makes maps, with an embassy, and not from one who can’t stand them', async (): Promise<void> => {
+    const set = setUp({ hostile: false }),
+      { game, person, computer } = set,
+      ask = (): Promise<string> =>
+        put(
+          set,
+          new RightOfPassageTerm(computer, person),
+          new GoldTerm(person, computer, 200)
+        );
+
+    // Theirs to give, so a person is only told no.
+    const why = (): string | undefined =>
+      checkDeal(
+        new Deal(person, computer, new RightOfPassageTerm(computer, person)),
+        game.rules
+      )?.reason;
+
+    expect(why()).equal('unavailable');
+    game.playerResearch.getByPlayer(computer).addAdvance(MapMaking);
+    expect([why(), await ask()]).eql(['unavailable', 'Decline']);
+    game.interactions.register(
+      new Embassy(computer, person, game.rules, game.turn)
+    );
+
+    expect(why()).equal(undefined);
+    remember(game, computer, person, 'test', 30);
+    expect(await ask()).equal('Decline');
+    remember(game, computer, person, 'test', -30);
+
+    expect(await ask()).equal('Accept');
+    expect(letsThrough(game, computer, person)).equal(true);
+    expect(letsThrough(game, person, computer)).equal(false);
+    expect(game.extension(agreements).entries()[0].length()).equal(LENGTH);
+    expect(held(set, 'right-of-passage')).equal(-5);
+  });
+
+  it('has computer players exchange both', async (): Promise<void> => {
+    const { game, person, computer } = setUp({ people: false });
+
+    [person, computer].forEach((player) => {
+      game.playerResearch.getByPlayer(player).addAdvance(Writing);
+      game.playerResearch.getByPlayer(player).addAdvance(MapMaking);
+      Array.from({ length: 3 }, () =>
+        game.cities.register(
+          Object.assign(Object.create(City.prototype), {
+            player: () => player,
+            tile: () => null,
+            destroyed: () => false,
+          })
+        )
+      );
+    });
+
+    const kinds = async (): Promise<string[]> => {
+      const deal = dealBetween(game, person, computer)!;
+
+      await carryOut(deal, game.rules);
+
+      return deal.terms().map((term) => term.constructor.name);
+    };
+
+    expect(await kinds()).eql(['EmbassyTerm', 'EmbassyTerm']);
+    expect(await kinds()).eql(['RightOfPassageTerm', 'RightOfPassageTerm']);
   });
 });

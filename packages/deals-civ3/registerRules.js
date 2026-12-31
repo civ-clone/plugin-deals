@@ -6,18 +6,24 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
+require("@civ-clone/base-deal-term-embassy/registerRules");
+require("@civ-clone/base-deal-term-right-of-passage/registerRules");
 require("@civ-clone/deals/registerRules");
 const attitude_1 = require("@civ-clone/civ3/diplomacy/lib/attitude");
 const standing_1 = require("@civ-clone/civ3/diplomacy/lib/standing");
 const AgreementLength_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementLength"));
 const Interactions_1 = require("@civ-clone/civ3/diplomacy/Interactions");
 const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Proposals/DemandTribute"));
+const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
+const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
+const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const RuleIds_1 = require("@civ-clone/civ3/diplomacy/RuleIds");
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
-const Advances_1 = require("@civ-clone/civ3/science/Advances");
 const Peace_1 = __importDefault(require("@civ-clone/base-diplomacy-declaration-peace/Peace"));
+const Advances_1 = require("@civ-clone/civ3/science/Advances");
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
@@ -50,7 +56,7 @@ const register = (game) => {
     const dependencies = (0, registerRules_1.dependenciesOf)(game), knows = (player, AdvanceType) => {
         var _a, _b;
         return (_b = (_a = game.playerResearch.getBy('player', player)[0]) === null || _a === void 0 ? void 0 : _a.completed(AdvanceType)) !== null && _b !== void 0 ? _b : false;
-    };
+    }, eitherKnows = (term, AdvanceType) => [term.from(), term.to()].some((player) => knows(player, AdvanceType)), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other);
     (0, leaders_1.default)(game, {
         dependencies,
         prefix: PREFIX,
@@ -83,9 +89,24 @@ const register = (game) => {
     });
     game.rules.register(new AgreementLength_1.default(`${PREFIX}:agreement/length`, new Effect_1.default(() => exports.LENGTH)), 
     // Everybody researches alone.
-    new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), 
+    new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[EmbassyTerm_1.default, RightOfPassageTerm_1.default].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), new TermAvailable_1.default(`${PREFIX}:term/available/embassy`, (0, criteria_1.termIs)(EmbassyTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Writing))), 
+    // For which one of them has to have an embassy with the other.
+    new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) &&
+        (haveEmbassy(term.from(), term.to()) ||
+            haveEmbassy(term.to(), term.from())))), 
+    // Whatever it's offered, it lets nobody it can't stand through its land.
+    new DealRefused_1.default(`${PREFIX}:refused/right-of-passage`, new Effect_1.default((deal, player) => {
+        const term = deal
+            .terms(player)
+            .find((term) => term instanceof RightOfPassageTerm_1.default);
+        return term !== undefined &&
+            !(0, isHuman_1.default)(player, game.clients) &&
+            (0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, term.to())) === 'furious'
+            ? { reason: 'hostile', term: null }
+            : null;
+    })), 
     // Maps are traded once either of the two can sail the oceans.
-    new TermAvailable_1.default(`${PREFIX}:term/available/maps`, (0, criteria_1.termIs)(MapsTerm_1.default), new Effect_1.default((term) => [term.from(), term.to()].some((player) => knows(player, Advances_1.Navigation)))));
+    new TermAvailable_1.default(`${PREFIX}:term/available/maps`, (0, criteria_1.termIs)(MapsTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Navigation))));
 };
 exports.register = register;
 // The plugin loader imports each package for this side effect.
