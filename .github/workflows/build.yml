@@ -2,6 +2,10 @@ name: Build and test the plugin
 
 on: [push]
 
+# Nothing here writes, and what it plays with may not have been reviewed yet.
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -47,10 +51,24 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+      # A change that needs one in web-renderer too is played with that, from its branch of the same name, until it's merged.
+      - id: host
+        run: |
+          status=0
+          git ls-remote --exit-code --heads https://github.com/civ-clone/web-renderer "refs/heads/$GITHUB_REF_NAME" || status=$?
+          # 2 is that there's none. Anything else went wrong, and playing with `main` would hide it.
+          case $status in
+            0) ref=$GITHUB_REF_NAME ;;
+            2) ref=main ;;
+            *) exit $status ;;
+          esac
+          echo "Playing with web-renderer's $ref"
+          echo "ref=$ref" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
           repository: civ-clone/web-renderer
           path: web-renderer
+          ref: ${{ steps.host.outputs.ref }}
       - uses: pnpm/action-setup@v4
         with:
           version: 11
