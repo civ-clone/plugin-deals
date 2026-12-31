@@ -26,6 +26,8 @@ i18next.addResources('en', 'default', {
   'Deals.other': '{{leader}} gives',
   'Deals.both': 'You both agree to',
   'Deals.nothing': 'Nothing yet',
+  // Whom it breaks an agreement with, such as our allies against the player it makes peace with.
+  'Deals.breaks': 'This breaks our agreement with: {{nations}}.',
   'Deals.of': 'of {{count, number}}',
   // Gold each turn: what there is in the treasury, and what it gains a turn.
   'Deals.gaining': '({{count, number(signDisplay: exceptZero)}} / turn)',
@@ -98,7 +100,7 @@ i18next.addResources('en', 'default', {
   'Deals.agreements.with': 'With the {{nation}}',
   'Deals.agreements.own': 'We give',
   'Deals.agreements.other': 'They give',
-  'Deals.agreements.both': 'We each give',
+  'Deals.agreements.both': 'Between us',
   'Deals.agreements.row_one': '{{what}}, for 1 more turn',
   'Deals.agreements.row_other': '{{what}}, for {{count, number}} more turns',
   'Deals.agreements.break-off': 'Break off this agreement',
@@ -108,7 +110,7 @@ i18next.addResources('en', 'default', {
     'You can only break off an agreement of your own, on your own turn.',
   'Deals.agreements.gave-own': 'We gave {{what}}.',
   'Deals.agreements.gave-other': 'They gave {{what}}.',
-  'Deals.agreements.gave-both': 'We each gave {{what}}.',
+  'Deals.agreements.gave-both': 'Between us, we had {{what}}.',
 
   'Deals.kind.AdvanceTerm': 'Advances',
   'Deals.kind.CityTerm': 'Cities',

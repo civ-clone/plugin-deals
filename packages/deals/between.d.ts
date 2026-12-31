@@ -42,8 +42,12 @@ export declare const failureOf: (
   put: unknown,
   accepting?: unknown
 ) => PutFailure | null;
-/** What `player` is told is on `offer`, or `null` for a treaty alone, which needs no table. */
+/**
+ * What `player` is told is on `offer`, or `null` for peace alone, which needs no table: unless it would break an agreement
+ *  of theirs, which the table warns them of before they accept.
+ */
 export declare const toldOf: (
+  game: Game,
   offer: Offer,
   player: Player
 ) => OfferedTold | null;

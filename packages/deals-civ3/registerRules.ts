@@ -64,6 +64,10 @@ import Criterion from '@civ-clone/core-rule/Criterion';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
+import TermOffered from '@civ-clone/base-diplomacy/Rules/TermOffered';
+import TermBreaks from '@civ-clone/deals/Rules/TermBreaks';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
+import { desertedBy } from '@civ-clone/civ3/diplomacy/lib/desertedBy';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
@@ -249,6 +253,46 @@ export const register = (game: Game): void => {
           kindIs(kind),
           new Effect((): boolean => true)
         )
+    ),
+    // Peace with an ally's enemy goes back on the alliance.
+    new TermBreaks(
+      `${PREFIX}:term/breaks/peace`,
+      termIs(PeaceTerm) as any,
+      new Effect((term: Term, player: Player): Player[] =>
+        term.from() === player ? desertedBy(game, player, term.to()) : []
+      )
+    ),
+    // As does a war on somebody the player has any other agreement with.
+    new TermBreaks(
+      `${PREFIX}:term/breaks/war`,
+      termIs(AllianceAgainstTerm) as any,
+      new Effect((term: Term, player: Player): Player[] => {
+        const against = (term as AllianceAgainstTerm).against();
+
+        return term.from() === player &&
+          !atWar(dependencies, player, against) &&
+          game
+            .extension(agreements)
+            .getByPlayer(player)
+            .some((agreement) => agreement.players().includes(against))
+          ? [against]
+          : [];
+      })
+    ),
+    // Two people may offer each other all a leader's table has: whether it can be agreed is for the rules below.
+    new TermOffered(
+      `${PREFIX}:term/offered/as-at-the-table`,
+      new Criterion((term: Term): boolean =>
+        [
+          AgainstTerm,
+          ContactTerm,
+          EmbassyTerm,
+          MutualProtectionTerm,
+          ResourceTerm,
+          RightOfPassageTerm,
+        ].some((kind) => term instanceof kind)
+      ),
+      new Effect((): boolean => true)
     ),
     new TermAvailable(
       `${PREFIX}:term/available/embassy`,

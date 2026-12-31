@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = void 0;
+exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = exports.brokenBy = void 0;
 const countersigned_1 = require("./countersigned");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
@@ -18,6 +18,7 @@ const ProposeDeal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotia
 const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
 const TableDeal_1 = __importDefault(require("./TableDeal"));
 const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
+const TermBreaks_1 = __importDefault(require("./Rules/TermBreaks"));
 const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
 const Unit_1 = __importDefault(require("@civ-clone/core-unit/Unit"));
 const reply_1 = require("./reply");
@@ -46,6 +47,15 @@ keyOf = (value) => {
         : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
 };
 const sizeOf = (game, city) => { var _a, _b; return (_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 1; };
+/** Whom `player` would break an agreement with by any of `terms`, each once. */
+const brokenBy = (game, terms, player) => [
+    ...new Set(terms.flatMap((term) => game.rules.process(TermBreaks_1.default, term, player).flat())),
+];
+exports.brokenBy = brokenBy;
+const breaksOf = (game, terms, player) => {
+    const names = (0, exports.brokenBy)(game, terms, player).map(nameOf);
+    return names.length === 0 ? {} : { breaks: names };
+};
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 const perTurnOf = (game, player, other) => ({
     own: (0, gold_1.goldPerTurn)(game, player),
@@ -104,6 +114,7 @@ const offersOf = (game, player, other, { mayAsk = () => true, putAs, standing, }
                         (terms[0].from() === player || (0, knows_1.knowsOf)(game, player, other))
                         ? { size: sizeOf(game, terms[0].city()) }
                         : {}),
+                    ...breaksOf(game, terms, player),
                 },
                 terms,
             });

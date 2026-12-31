@@ -66,6 +66,14 @@ import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { dealBetween } from '@civ-clone/deals/trade';
+import { failureOf, tableBetween, toldOf } from '@civ-clone/deals/between';
+import Offer from '@civ-clone/base-diplomacy/Offer';
+import {
+  answerOffer,
+  endTurn,
+  makeOffer,
+  startTurn,
+} from '@civ-clone/base-diplomacy/lib/offers';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import { letsThrough } from '@civ-clone/base-deal-term-right-of-passage/letsThrough';
 import registerEmbassy from '@civ-clone/base-deal-term-embassy/registerRules';
@@ -751,6 +759,7 @@ describe('an audience under Civilization III', (): void => {
     await say(negotiation.nextSteps()[0]);
 
     return {
+      shown: () => tableOf(game, person, choices())!,
       asks: () =>
         tableOf(game, person, choices())!
           .other.map(({ id }) => id)
@@ -1253,6 +1262,38 @@ describe('an audience under Civilization III', (): void => {
     expect(judge(game, alliance(), computer).answer).equal('refused');
   });
 
+  it('warns a person whom a peace would break an alliance with', async (): Promise<void> => {
+    const set = withThird(),
+      { computer, dependencies, game, person, third } = set,
+      warned = async (): Promise<string[] | undefined> =>
+        (await tableWith(set))
+          .shown()
+          .both.find(({ kind }) => kind === 'PeaceTerm')?.breaks;
+
+    declareWar(dependencies, computer, person);
+    expect(await warned()).equal(undefined);
+
+    // The leader's own promises are its to weigh, and nothing to tell of.
+    game
+      .extension(agreements)
+      .register(
+        ...[person, computer].map(
+          (one, index) =>
+            new Agreement(
+              third,
+              one,
+              [
+                new AllianceAgainstTerm(third, one, [computer, person][index]),
+                new AllianceAgainstTerm(one, third, [computer, person][index]),
+              ],
+              20,
+              1
+            )
+        )
+      );
+    expect(await warned()).eql(['Greek']);
+  });
+
   it('has a leader ask to be paid for leaving a war it promised to fight', async (): Promise<void> => {
     // By nobody, by an alliance, and by a pact it was called on for.
     for (const [promise, gold, isAgreed] of [
@@ -1746,6 +1787,145 @@ describe('an audience under Civilization III', (): void => {
     expect(
       networkOf(game).sources(game.cities.getByPlayer(computer)[0], Dyes)
     ).equal(1);
+  });
+
+  it('has two people offer each other all that a leader’s table has', (): void => {
+    const { computer: friend, game, person } = withResources(),
+      dependencies = dependenciesOf(game),
+      third = new Player(game.rules);
+
+    third.setCivilization(new Greek());
+    game.players.register(third);
+    [person, friend].forEach((player) =>
+      game.interactions.register(new Contact(player, third, game.rules))
+    );
+    game.interactions.register(
+      new Embassy(person, friend, game.rules),
+      new Embassy(friend, person, game.rules)
+    );
+    // The friend has met somebody that the person hasn't.
+    const fourth = new Player(game.rules);
+
+    fourth.setCivilization(new Roman());
+    game.players.register(fourth);
+    game.interactions.register(new Contact(friend, fourth, game.rules));
+    [Writing, MapMaking, Nationalism, PrintingPress].forEach((AdvanceType) =>
+      game.playerResearch.getByPlayer(person).addAdvance(AdvanceType)
+    );
+
+    const { both, other, own } = tableBetween(game, person, 'Egyptian')!,
+      kinds = (rows: { kind: string }[]): string[] => [
+        ...new Set(rows.map(({ kind }) => kind)),
+      ],
+      pact = both.find(({ kind }) => kind === 'MutualProtectionTerm')!,
+      wine = other.find(({ kind }) => kind === 'ResourceTerm')!;
+
+    expect(atPeace(dependencies, person, friend)).equal(true);
+    expect(kinds(both)).include.members([
+      'AllianceAgainstTerm',
+      'EmbargoTerm',
+      'MutualProtectionTerm',
+    ]);
+    expect(kinds(own)).include.members(['ResourceTerm', 'RightOfPassageTerm']);
+    expect(kinds(other)).include.members([
+      'ContactTerm',
+      'ResourceTerm',
+      'RightOfPassageTerm',
+    ]);
+    expect(
+      failureOf(game, person, 'Egyptian', [
+        { id: pact.id },
+        { id: wine.id, amount: 1 },
+      ])
+    ).equal(null);
+  });
+
+  it('has an alliance or a peace offered between two people say all that comes of it', async (): Promise<void> => {
+    const {
+        computer: ann,
+        dependencies,
+        game,
+        person: bob,
+        third,
+      } = withThird(),
+      offers = dependencies as unknown as Parameters<typeof makeOffer>[0],
+      send = async (deal: Deal): Promise<Offer> => {
+        const offer = makeOffer(offers, deal) as Offer;
+
+        endTurn(offers, ann);
+        await startTurn(offers, bob);
+
+        return offer;
+      },
+      // What the one it was sent to is told of it, and warned of on the table it opens.
+      told = (offer: Offer) =>
+        toldOf(game, offer, bob)?.rows.map(({ about, kind }) => ({
+          about,
+          kind,
+        })),
+      warned = (offer: Offer) =>
+        tableBetween(game, bob, 'Egyptian', offer.id())!
+          .both.filter(({ breaks }) => breaks !== undefined)
+          .map(({ breaks, kind }) => [kind, breaks]),
+      signed = (Kind: any, ...against: Player[]): Deal =>
+        new Deal(
+          ann,
+          bob,
+          new Kind(ann, bob, ...against),
+          new Kind(bob, ann, ...against)
+        );
+
+    // An alliance alone names whom it's against, and what they had with them that it ends.
+    declareWar(dependencies, ann, third);
+    game
+      .extension(agreements)
+      .register(
+        new Agreement(
+          bob,
+          third,
+          [new RightOfPassageTerm(bob, third)],
+          LENGTH,
+          1
+        )
+      );
+
+    const alliance = await send(signed(AllianceAgainstTerm, third));
+
+    expect(told(alliance)).eql([
+      { about: { against: 'Greek' }, kind: 'AllianceAgainstTerm' },
+    ]);
+    expect(warned(alliance)).eql([['AllianceAgainstTerm', ['Greek']]]);
+    expect(await answerOffer(offers, alliance, true)).equal('accepted');
+    expect(atWar(dependencies, bob, third)).equal(true);
+
+    // Peace alone needs no table, until it breaks something.
+    declareWar(dependencies, ann, bob);
+    game
+      .extension(agreements)
+      .getByPlayer(bob)
+      .forEach((agreement) => game.extension(agreements).unregister(agreement));
+
+    const peace = await send(signed(PeaceTerm));
+
+    expect(toldOf(game, peace, bob)).equal(null);
+    game
+      .extension(agreements)
+      .register(
+        new Agreement(
+          third,
+          bob,
+          [
+            new AllianceAgainstTerm(third, bob, ann),
+            new AllianceAgainstTerm(bob, third, ann),
+          ],
+          LENGTH,
+          1
+        )
+      );
+    expect(told(peace)?.map(({ kind }) => kind)).eql(['PeaceTerm']);
+    expect(warned(peace)).eql([['PeaceTerm', ['Greek']]]);
+    expect(await answerOffer(offers, peace, true)).equal('accepted');
+    expect(areAlliedAgainst(game, bob, third, ann)).equal(false);
   });
 
   it('has computer players lend each other what they can spare', (): void => {

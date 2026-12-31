@@ -3,6 +3,7 @@ import {
   PutFailure,
   Row,
   TableData,
+  brokenBy,
   offersOf,
   perTurnOf,
   putOf,
@@ -18,6 +19,7 @@ import {
 import Deal from '@civ-clone/core-deal/Deal';
 import Game from '@civ-clone/core-game/Game';
 import Offer from '@civ-clone/base-diplomacy/Offer';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermOffered from '@civ-clone/base-diplomacy/Rules/TermOffered';
@@ -211,11 +213,19 @@ export const failureOf = (
       };
 };
 
-/** What `player` is told is on `offer`, or `null` for a treaty alone, which needs no table. */
-export const toldOf = (offer: Offer, player: Player): OfferedTold | null =>
-  offer
-    .deal()
-    .terms()
-    .every((term) => term.isTreaty())
+/**
+ * What `player` is told is on `offer`, or `null` for peace alone, which needs no table: unless it would break an agreement
+ *  of theirs, which the table warns them of before they accept.
+ */
+export const toldOf = (
+  game: Game,
+  offer: Offer,
+  player: Player
+): OfferedTold | null => {
+  const terms = offer.deal().terms();
+
+  return terms.every((term) => term instanceof PeaceTerm) &&
+    brokenBy(game, terms, player).length === 0
     ? null
     : { ours: offer.by() === player, rows: rowsOf(offer.deal(), player) };
+};

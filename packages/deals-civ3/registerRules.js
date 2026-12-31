@@ -50,6 +50,10 @@ const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const terms_1 = require("@civ-clone/core-deal/terms");
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
+const TermOffered_1 = __importDefault(require("@civ-clone/base-diplomacy/Rules/TermOffered"));
+const TermBreaks_1 = __importDefault(require("@civ-clone/deals/Rules/TermBreaks"));
+const PeaceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-peace/PeaceTerm"));
+const desertedBy_1 = require("@civ-clone/civ3/diplomacy/lib/desertedBy");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const registerRules_1 = require("@civ-clone/civ3/diplomacy/registerRules");
 const isBarbarian_1 = __importDefault(require("@civ-clone/base-civilization-barbarian/isBarbarian"));
@@ -159,7 +163,30 @@ const register = (game) => {
         EmbassyTerm_1.default,
         MutualProtectionTerm_1.default,
         RightOfPassageTerm_1.default,
-    ].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), new TermAvailable_1.default(`${PREFIX}:term/available/embassy`, (0, criteria_1.termIs)(EmbassyTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Writing))), 
+    ].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), 
+    // Peace with an ally's enemy goes back on the alliance.
+    new TermBreaks_1.default(`${PREFIX}:term/breaks/peace`, (0, criteria_1.termIs)(PeaceTerm_1.default), new Effect_1.default((term, player) => term.from() === player ? (0, desertedBy_1.desertedBy)(game, player, term.to()) : [])), 
+    // As does a war on somebody the player has any other agreement with.
+    new TermBreaks_1.default(`${PREFIX}:term/breaks/war`, (0, criteria_1.termIs)(AllianceAgainstTerm_1.default), new Effect_1.default((term, player) => {
+        const against = term.against();
+        return term.from() === player &&
+            !(0, standing_1.atWar)(dependencies, player, against) &&
+            game
+                .extension(Agreement_1.agreements)
+                .getByPlayer(player)
+                .some((agreement) => agreement.players().includes(against))
+            ? [against]
+            : [];
+    })), 
+    // Two people may offer each other all a leader's table has: whether it can be agreed is for the rules below.
+    new TermOffered_1.default(`${PREFIX}:term/offered/as-at-the-table`, new Criterion_1.default((term) => [
+        AgainstTerm_1.default,
+        ContactTerm_1.default,
+        EmbassyTerm_1.default,
+        MutualProtectionTerm_1.default,
+        ResourceTerm_1.default,
+        RightOfPassageTerm_1.default,
+    ].some((kind) => term instanceof kind)), new Effect_1.default(() => true)), new TermAvailable_1.default(`${PREFIX}:term/available/embassy`, (0, criteria_1.termIs)(EmbassyTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Writing))), 
     // For which one of them has to have an embassy with the other.
     new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) && eitherHasEmbassy(term))), 
     // The same, between two at peace.

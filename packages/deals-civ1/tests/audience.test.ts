@@ -1690,9 +1690,9 @@ describe('deals between two people', (): void => {
       accept: 'accept',
       decline: 'decline',
     });
-    expect(toldOf(offer, ann)!.ours).equal(true);
-    expect(toldOf(offer, bob)).deep.include({ ours: false });
-    expect(toldOf(offer, bob)!.rows.map(({ from }) => from)).eql([
+    expect(toldOf(game, offer, ann)!.ours).equal(true);
+    expect(toldOf(game, offer, bob)).deep.include({ ours: false });
+    expect(toldOf(game, offer, bob)!.rows.map(({ from }) => from)).eql([
       'other',
       'both',
     ]);
@@ -1704,7 +1704,7 @@ describe('deals between two people', (): void => {
       game.turn
     );
 
-    expect(toldOf(peace, bob)).equal(null);
+    expect(toldOf(game, peace, bob)).equal(null);
   });
 
   it('only offers joint research with an embassy, but has it accepted without one', async (): Promise<void> => {
