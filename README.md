@@ -143,4 +143,6 @@ that is only for this.
   a while. A promise doesn't, as it can still be broken off, nor does what it demanded. Computer players' trades with each
   other don't either.
 - Two civilizations meet in peace, so that first peace isn't held against a person who asks for another soon after.
-- What is given each turn runs for 20 turns. Maps are traded once either player knows Navigation. There is no joint research.
+- Embassies can be exchanged or sold once either player knows Writing. A right of passage needs Map Making, and an
+  embassy between the two, and neither a furious leader nor one who knows you broke one off ever gives one.
+- What is given each turn, and a right of passage, runs for 20 turns. Maps are traded once either player knows Navigation. There is no joint research.

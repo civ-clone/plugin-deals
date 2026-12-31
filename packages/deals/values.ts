@@ -7,6 +7,8 @@ import { citiesGiven } from './CityGiven';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import { lengthOf } from '@civ-clone/core-agreement/agreeing';
 import Deal from '@civ-clone/core-deal/Deal';
+import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
@@ -58,6 +60,19 @@ export const BUILDING_WORTH = 0.5;
 
 /** What a city is worth to whoever loses it, as a part of what it is to whoever gets it. Computer players give none. */
 export const CITY_GIVEN = 5;
+
+/** What an embassy is worth to whoever is let have one, in gold, and what it is to whoever lets them. */
+export const EMBASSY_WORTH = 30,
+  EMBASSY_GIVEN = 10;
+
+/** What a right of passage is worth to whoever is let through, in gold for each city its giver has: there's more to cross. */
+export const PASSAGE_WORTH = 10;
+
+/** The most of its giver's cities that count towards that, or a great empire would live by selling it. */
+export const PASSAGE_CITIES = 12;
+
+/** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
+export const PASSAGE_GIVEN = 0.6;
 
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (
@@ -250,6 +265,20 @@ export const valueRules = (game: Game): TermValue[] => [
     const worth = mapsWorth(game, term.from(), term.to());
 
     return { given: Math.round(worth * MAPS_GIVEN), got: worth };
+  }),
+  rule('embassy', EmbassyTerm, () => ({
+    given: EMBASSY_GIVEN,
+    got: EMBASSY_WORTH,
+  })),
+  rule('right-of-passage', RightOfPassageTerm, (term) => {
+    const worth =
+      PASSAGE_WORTH *
+      Math.min(PASSAGE_CITIES, game.cities.getByPlayer(term.from()).length);
+
+    return {
+      given: Math.round(worth * PASSAGE_GIVEN),
+      got: worth,
+    };
   }),
   rule('unit', UnitTerm, (term) => {
     const worth = unitWorth(game, term);

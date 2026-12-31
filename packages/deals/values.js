@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
@@ -11,6 +11,8 @@ const CityGiven_1 = require("./CityGiven");
 const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const agreeing_1 = require("@civ-clone/core-agreement/agreeing");
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
+const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
 const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm"));
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
@@ -49,6 +51,14 @@ exports.CITIZEN_WORTH = 20;
 exports.BUILDING_WORTH = 0.5;
 /** What a city is worth to whoever loses it, as a part of what it is to whoever gets it. Computer players give none. */
 exports.CITY_GIVEN = 5;
+/** What an embassy is worth to whoever is let have one, in gold, and what it is to whoever lets them. */
+exports.EMBASSY_WORTH = 30, exports.EMBASSY_GIVEN = 10;
+/** What a right of passage is worth to whoever is let through, in gold for each city its giver has: there's more to cross. */
+exports.PASSAGE_WORTH = 10;
+/** The most of its giver's cities that count towards that, or a great empire would live by selling it. */
+exports.PASSAGE_CITIES = 12;
+/** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
+exports.PASSAGE_GIVEN = 0.6;
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
 const knowing = (research, more) => more.length === 0
     ? research
@@ -168,6 +178,18 @@ const valueRules = (game) => [
     rule('maps', MapsTerm_1.default, (term) => {
         const worth = (0, exports.mapsWorth)(game, term.from(), term.to());
         return { given: Math.round(worth * exports.MAPS_GIVEN), got: worth };
+    }),
+    rule('embassy', EmbassyTerm_1.default, () => ({
+        given: exports.EMBASSY_GIVEN,
+        got: exports.EMBASSY_WORTH,
+    })),
+    rule('right-of-passage', RightOfPassageTerm_1.default, (term) => {
+        const worth = exports.PASSAGE_WORTH *
+            Math.min(exports.PASSAGE_CITIES, game.cities.getByPlayer(term.from()).length);
+        return {
+            given: Math.round(worth * exports.PASSAGE_GIVEN),
+            got: worth,
+        };
     }),
     rule('unit', UnitTerm_1.default, (term) => {
         const worth = (0, exports.unitWorth)(game, term);

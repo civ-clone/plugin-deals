@@ -43,7 +43,7 @@ export const agreementLines = (
                   kind: 'fact',
                   label: plainText(`Deals.agreements.${row.from}`, { nation }),
                   value: plainText('Deals.agreements.row', {
-                    what: rowWords(row),
+                    what: rowWords(row, true),
                     count: row.left,
                   }),
                 })

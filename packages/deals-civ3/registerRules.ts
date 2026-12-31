@@ -1,11 +1,14 @@
 // Their rules are the ones this adds an audience to.
 import '@civ-clone/civ3/diplomacy/registerRules';
+import '@civ-clone/base-deal-term-embassy/registerRules';
+import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
 import {
   AttitudeLevel,
   attitudeLevel,
   attitudeOf,
   remember,
+  remembers,
 } from '@civ-clone/civ3/diplomacy/lib/attitude';
 import {
   atPeace,
@@ -15,15 +18,27 @@ import {
 import AgreementLength from '@civ-clone/core-agreement/Rules/AgreementLength';
 import { Contact } from '@civ-clone/civ3/diplomacy/Interactions';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
+import Deal from '@civ-clone/core-deal/Deal';
+import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
+import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import Effect from '@civ-clone/core-rule/Effect';
 import Game from '@civ-clone/core-game/Game';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import { MEETING_STEP_RULE } from '@civ-clone/civ3/diplomacy/RuleIds';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
-import { Navigation } from '@civ-clone/civ3/science/Advances';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
+import {
+  MapMaking,
+  Navigation,
+  Writing,
+} from '@civ-clone/civ3/science/Advances';
 import Player from '@civ-clone/core-player/Player';
-import Term from '@civ-clone/core-deal/Term';
+import Term, { TermType } from '@civ-clone/core-deal/Term';
+import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -62,7 +77,24 @@ export const register = (game: Game): void => {
   const dependencies = dependenciesOf(game),
     knows = (player: Player, AdvanceType: typeof Navigation): boolean =>
       game.playerResearch.getBy('player', player)[0]?.completed(AdvanceType) ??
-      false;
+      false,
+    eitherKnows = (term: Term, AdvanceType: typeof Navigation): boolean =>
+      [term.from(), term.to()].some((player) => knows(player, AdvanceType)),
+    isAvailable = (term: Term): boolean =>
+      game.rules
+        .process(
+          TermAvailable,
+          term,
+          new Deal(term.to(), term.from(), term),
+          null
+        )
+        .every((answer) => answer),
+    haveEmbassy = (player: Player, other: Player): boolean =>
+      hasEmbassy(
+        { interactionRegistry: game.interactions, ruleRegistry: game.rules },
+        player,
+        other
+      );
 
   registerLeaders(game, {
     dependencies,
@@ -123,13 +155,66 @@ export const register = (game: Game): void => {
       kindIs(JointResearchTerm),
       new Effect((): boolean => false)
     ),
+    ...[EmbassyTerm, RightOfPassageTerm].map(
+      (kind) =>
+        new TermInRules(
+          `${PREFIX}:term/in-rules/${kind.name}`,
+          kindIs(kind),
+          new Effect((): boolean => true)
+        )
+    ),
+    new TermAvailable(
+      `${PREFIX}:term/available/embassy`,
+      termIs(EmbassyTerm) as any,
+      new Effect((term: Term): boolean => eitherKnows(term, Writing))
+    ),
+    // For which one of them has to have an embassy with the other.
+    new TermAvailable(
+      `${PREFIX}:term/available/right-of-passage`,
+      termIs(RightOfPassageTerm) as any,
+      new Effect(
+        (term: Term): boolean =>
+          eitherKnows(term, MapMaking) &&
+          (haveEmbassy(term.from(), term.to()) ||
+            haveEmbassy(term.to(), term.from()))
+      )
+    ),
+    // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
+    new TermAsked(
+      `${PREFIX}:term/asked/treaties`,
+      new Criterion(
+        (from: Player, to: Player, kind: unknown): boolean =>
+          kind === EmbassyTerm || kind === RightOfPassageTerm
+      ) as any,
+      new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
+        choicesOf(from, to, kind, game.rules)
+          .filter(isAvailable)
+          .map((term) => ({ term, most: null }))
+      )
+    ),
+    // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
+    new DealRefused(
+      `${PREFIX}:refused/right-of-passage`,
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const term = deal
+          .terms(player)
+          .find((term) => term instanceof RightOfPassageTerm);
+
+        return term !== undefined &&
+          !isHuman(player, game.clients) &&
+          (attitudeLevel(attitudeOf(game, player, term.to())) === 'furious' ||
+            ['broke-passage', 'broke-passage-with-another'].some((cause) =>
+              remembers(game, player, term.to(), cause)
+            ))
+          ? { reason: 'hostile', term }
+          : null;
+      })
+    ),
     // Maps are traded once either of the two can sail the oceans.
     new TermAvailable(
       `${PREFIX}:term/available/maps`,
       termIs(MapsTerm) as any,
-      new Effect((term: Term): boolean =>
-        [term.from(), term.to()].some((player) => knows(player, Navigation))
-      )
+      new Effect((term: Term): boolean => eitherKnows(term, Navigation))
     )
   );
 };

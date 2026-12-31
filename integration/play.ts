@@ -499,7 +499,12 @@ new Game(transport, pluginsFrom(pluginSets as never));
     draws: (defaultGame.rng as any).draws?.() ?? null,
     trades,
     ended,
-    mentionsInSave: (saved.match(/"deals|core-agreement/g) ?? []).length,
+    // Civilization III keeps agreements of its own.
+    mentionsInSave: (
+      saved.match(
+        env.DEALS_SET === 'civ3' ? /"deals/g : /"deals|core-agreement/g
+      ) ?? []
+    ).length,
     atLoad,
     atSave,
     history,
