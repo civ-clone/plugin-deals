@@ -68,8 +68,9 @@ module.exports = (webRenderer) => {
       .map((dependency) => dependency.split('/')[1])
       .filter(
         (dependency) =>
-          // Civilization III's latest rules may need a newer release than the checkout has, too: `bring` leaves the rest.
-          name === 'civ3' ||
+          // Civilization III's latest rules may need a newer release of a unit's orders than the checkout has: `bring`
+          //  leaves the others. Only those, as the checkout's own packages would go on using their copy of anything more.
+          (name === 'civ3' && dependency.startsWith('base-unit-action-')) ||
           !fs.existsSync(
             path.join(webRenderer, 'node_modules/@civ-clone', dependency)
           )
