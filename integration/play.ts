@@ -118,7 +118,10 @@ const [scenario, file] = process.argv.slice(2),
     }
   };
 
-let atSave: any = null,
+// As its last turn began: a look taken some time later may be before or after others have moved.
+let asEnded: { end: any; turn: number } | null = null,
+  lastTurn = TURNS,
+  atSave: any = null,
   atLoad: any = null,
   over = false,
   last = -1,
@@ -156,16 +159,19 @@ engine.on('turn:start', () => {
     if (last % 25 === 0) {
       history[last] = state();
     }
+
+    if (last >= lastTurn && asEnded === null) {
+      asEnded = { end: state(), turn: last };
+    }
   }
 });
 
 // Talks that the person has opened with `other`, at the table, or `null` if there are none to be had.
 const talksWith = async (person: any, other: any): Promise<any> => {
     const { rules } = defaultGame,
-      negotiation: any =
-        env.DEALS_SET === 'civ1'
-          ? new OpenedTalks(person, other, rules)
-          : new Negotiation(person, other, rules);
+      negotiation: any = ['civ1', 'civ3'].includes(env.DEALS_SET ?? '')
+        ? new OpenedTalks(person, other, rules)
+        : new Negotiation(person, other, rules);
 
     for (let i = 0; i < 30; i++) {
       const steps: any[] = negotiation.nextSteps();
@@ -315,9 +321,14 @@ const talksWith = async (person: any, other: any): Promise<any> => {
             negotiation.proceed(step);
 
             // What is agreed to isn't carried out, so each is asked of the same game.
-            const [response] = negotiation.nextSteps();
+            const [response] = negotiation.nextSteps(),
+              // Under Civilization II, a yes to a peace or an alliance may begin with a call to its war.
+              isCall =
+                env.DEALS_SET === 'civ2' &&
+                nameOf(response) === 'JoinWar' &&
+                ['OfferPeace', 'ProposeAlliance'].includes(nameOf(step));
 
-            if (!(response instanceof Accept)) {
+            if (!(response instanceof Accept) && !isCall) {
               broken.push({
                 sort,
                 put,
@@ -368,6 +379,7 @@ new Game(transport, pluginsFrom(pluginSets as never));
     }
 
     end = turn() + 35;
+    lastTurn = end;
   } else {
     const others = (env.DEALS_ADDONS ?? '').split(',').filter(Boolean);
 
@@ -480,7 +492,7 @@ new Game(transport, pluginsFrom(pluginSets as never));
     scenario,
     set: env.DEALS_SET,
     seed: env.DEALS_SEED,
-    turn: turn(),
+    turn: asEnded?.turn ?? turn(),
     over,
     seconds,
     looked,
@@ -491,7 +503,7 @@ new Game(transport, pluginsFrom(pluginSets as never));
     atLoad,
     atSave,
     history,
-    end: state(),
+    end: asEnded?.end ?? state(),
     failed: sent
       .filter(({ channel }) =>
         ['workerError', 'requestFailed'].includes(channel)

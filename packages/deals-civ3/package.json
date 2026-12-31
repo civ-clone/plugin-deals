@@ -1,0 +1,34 @@
+{
+  "name": "@civ-clone/deals-civ3",
+  "version": "0.1.16",
+  "description": "Deals in a civ-clone game under Civilization III’s rules: the audience a person may ask any leader they have met for, with the table in it. Part of any game that has both, and of no other.",
+  "main": "index.js",
+  "repository": "git@github.com:civ-clone/plugin-deals.git",
+  "author": "dom111 <dom111@users.noreply.github.com>",
+  "license": "MIT",
+  "keywords": [
+    "typescript",
+    "civilization",
+    "civ-clone-plugin"
+  ],
+  "civ-clone": {
+    "when": [
+      "@civ-clone/deals",
+      "@civ-clone/civ3"
+    ]
+  },
+  "peerDependencies": {
+    "@civ-clone/base-deal-term-joint-research": "^0.1.0",
+    "@civ-clone/base-deal-term-maps": "^0.1.0",
+    "@civ-clone/base-diplomacy-declaration-peace": "^0.1.0",
+    "@civ-clone/civ3": "*",
+    "@civ-clone/core-agreement": "^0.1.0",
+    "@civ-clone/core-deal": "^0.1.1",
+    "@civ-clone/core-diplomacy": "^0.1.10",
+    "@civ-clone/core-game": "^0.1.20",
+    "@civ-clone/core-player": "^0.1.10",
+    "@civ-clone/core-rule": "^0.1.13",
+    "@civ-clone/deals": "^0.1.16",
+    "@civ-clone/library-diplomacy": "^0.1.11"
+  }
+}
