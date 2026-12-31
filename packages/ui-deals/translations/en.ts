@@ -114,8 +114,10 @@ i18next.addResources('en', 'default', {
   'Deals.kind.CityTerm': 'Cities',
   'Deals.kind.UnitTerm': 'Units',
   'Deals.kind.WarTerm': 'War',
+  'Deals.kind.AllianceAgainstTerm': 'Military alliances',
 
   'Deals.name.AdvanceTerm': '{{advance}}',
+  'Deals.name.AllianceAgainstTerm': 'An alliance against the {{against}}',
   'Deals.name.AllianceTerm': 'An alliance',
   'Deals.name.CeasefireTerm': 'A ceasefire',
   'Deals.name.CityTerm': '{{city}}',
@@ -133,6 +135,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.WithdrawalTerm': 'Withdrawing troops',
 
   'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
+  'Deals.words.AllianceAgainstTerm': 'an alliance against the {{against}}',
   'Deals.words.AllianceTerm': 'an alliance',
   'Deals.words.CeasefireTerm': 'a ceasefire',
   'Deals.words.CityTerm': 'our city {{city}}',
@@ -193,6 +196,7 @@ i18next.addResources('en', 'notification', {
   'Deals.ended.body': `Our agreement with ${them} is over. ${given}`,
   'Deals.ended.body_done': `Our agreement with ${them} has run its course. ${given}`,
   'Deals.ended.body_defeated': `Our agreement with ${them} ended, as one of us is out of the game. ${given}`,
+  'Deals.ended.body_enemy-defeated': `Our agreement with ${them} is over, as whoever it was against is out of the game. ${given}`,
   'Deals.ended.body_uncovered': `Our agreement with ${them} is over, as what was lent is no longer there to lend. ${given}`,
   'Deals.ended.body_war': `Our agreement with ${them} ended as we went to war. ${given}`,
   'Deals.ended.body_war-by-us': `Our agreement with ${them} ended as we went to war with them, and we are held to have broken it. ${given}`,

@@ -1,3 +1,4 @@
+import { countersigned } from './countersigned';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -9,6 +10,7 @@ import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { Term, TermType } from '@civ-clone/core-deal/Term';
@@ -18,7 +20,7 @@ import { amountOf, withAmount } from './amounts';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { counterTo } from './counter';
-import { judge } from './judge';
+import { judge, refusalsOf } from './judge';
 import { kindsIn } from './kinds';
 import { seenThrough } from './promises';
 import { termWorth } from './worth';
@@ -88,6 +90,7 @@ const EXCHANGED: TermType[] = [
     EmbassyTerm,
     RightOfPassageTerm,
     MutualProtectionTerm,
+    AllianceAgainstTerm,
   ],
   isExchanged = (term: Term): boolean =>
     EXCHANGED.some((kind) => term instanceof kind);
@@ -109,6 +112,16 @@ const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
         game.rules
           .process(TermAvailable, term, new Deal(player, other, term), null)
           .every((answer) => answer)
+    )
+    // Nor a treaty `other` would sign at no price.
+    .filter(
+      (term) =>
+        !term.isTreaty() ||
+        refusalsOf(
+          game,
+          new Deal(player, other, term, countersigned(term)),
+          other
+        ).length === 0
     )
     .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term): [Term, number] => [term, termWorth(game, term, player)])
@@ -193,7 +206,9 @@ export const dealBetween = (
     }
 
     // What each would let the other have, they may simply exchange.
-    const [back] = isExchanged(term)
+    const [back] = term.isTreaty()
+        ? [countersigned(term)]
+        : isExchanged(term)
         ? choicesOf(player, other, term.constructor as TermType, game.rules)
         : [],
       even = back === undefined ? null : answerTo(term, back),

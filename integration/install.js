@@ -54,6 +54,7 @@ module.exports = (webRenderer) => {
     'base-deal-term-embassy',
     'base-deal-term-gold-each-turn',
     'base-deal-term-joint-research',
+    'base-deal-term-alliance-against',
     'base-deal-term-mutual-protection',
     'base-deal-term-right-of-passage',
     ...(process.env.DEALS_ENGINE ?? '').split(',').filter(Boolean),

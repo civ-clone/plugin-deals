@@ -1,3 +1,4 @@
+import { countersigned } from './countersigned';
 import { Refusal } from './Rules/DealRefused';
 import { judge } from './judge';
 import { marginWith, otherOn, termWorth, trustIn } from './worth';
@@ -29,7 +30,7 @@ export const wantedBy = (refusals: Refusal[]): Term[] =>
     wants === undefined
       ? []
       : wants.isTreaty()
-      ? [wants, new (wants.constructor as any)(wants.to(), wants.from())]
+      ? [wants, countersigned(wants)]
       : [wants]
   );
 

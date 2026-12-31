@@ -10,6 +10,7 @@ import {
   remember,
 } from '@civ-clone/civ3/diplomacy/lib/attitude';
 import { inRules } from '@civ-clone/core-deal/terms';
+import AidGiven from '@civ-clone/civ3/diplomacy/Records/AidGiven';
 import AIClient from '@civ-clone/core-ai-client/AIClient';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import City from '@civ-clone/core-city/City';
@@ -31,12 +32,18 @@ import TableDeal from '@civ-clone/deals/TableDeal';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import { askedOn, putOn, tableOf } from '@civ-clone/deals/rows';
 import { valueOf } from '@civ-clone/core-deal/terms';
-import { judge } from '@civ-clone/deals/judge';
+import { judge, refusalsOf } from '@civ-clone/deals/judge';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import { areAlliedAgainst } from '@civ-clone/base-deal-term-alliance-against/allies';
+import { atWar } from '@civ-clone/civ3/diplomacy/lib/standing';
+import { termWorth } from '@civ-clone/deals/worth';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
+import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
-import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
 import { dealBetween } from '@civ-clone/deals/trade';
@@ -47,7 +54,6 @@ import DealRefused from '@civ-clone/deals/Rules/DealRefused';
 import DealValid from '@civ-clone/core-deal/Rules/DealValid';
 import Never from '@civ-clone/core-diplomacy/Expiries/Never';
 import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
-import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerMutualProtection from '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import { protects } from '@civ-clone/base-deal-term-mutual-protection/protectors';
 import registerRightOfPassage from '@civ-clone/base-deal-term-right-of-passage/registerRules';
@@ -72,7 +78,11 @@ import Player from '@civ-clone/core-player/Player';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
-import { Egyptian, Roman } from '@civ-clone/civ3/civilization/Civilizations';
+import {
+  Egyptian,
+  Greek,
+  Roman,
+} from '@civ-clone/civ3/civilization/Civilizations';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import { expect } from 'chai';
@@ -117,6 +127,7 @@ const setUp = ({
   registerEachTurn(game);
   registerJointResearch(game);
   registerEmbassy(game);
+  registerAllianceAgainst(game);
   registerMutualProtection(game);
   registerRightOfPassage(game);
   registerCiv3(game);
@@ -1017,5 +1028,399 @@ describe('an audience under Civilization III', (): void => {
     ).eql(['GoldEachTurnTerm', 'MutualProtectionTerm', 'MutualProtectionTerm']);
     await carryOut(deal, game.rules);
     expect(protects(game, computer, person)).equal(true);
+  });
+
+  // The person and the computer have an embassy between them and Writing, and have both met the Greeks.
+  const withThird = (people: boolean = true) => {
+    const set = setUp({ people }),
+      { game, person, computer } = set,
+      dependencies = dependenciesOf(game),
+      third = new Player(game.rules),
+      cities = (player: Player, count: number): void =>
+        Array.from({ length: count }).forEach(() =>
+          game.cities.register(
+            Object.assign(Object.create(City.prototype), {
+              player: () => player,
+              tile: () => null,
+              destroyed: () => false,
+            })
+          )
+        ),
+      alliance = (theirs: Player = third): Deal =>
+        new Deal(
+          person,
+          computer,
+          new AllianceAgainstTerm(person, computer, third),
+          new AllianceAgainstTerm(computer, person, theirs)
+        );
+
+    third.setCivilization(new Greek());
+    game.players.register(third);
+    [person, computer].forEach((player) =>
+      game.interactions.register(new Contact(player, third, game.rules))
+    );
+    game.playerResearch.getByPlayer(person).addAdvance(Writing);
+    game.interactions.register(
+      new Embassy(person, computer, game.rules, game.turn)
+    );
+
+    return {
+      ...set,
+      alliance,
+      cities,
+      dependencies,
+      third,
+      feel: (player: Player, other: Player, attitude: number): void =>
+        remember(
+          game,
+          player,
+          other,
+          'test',
+          attitude - attitudeOf(game, player, other)
+        ),
+    };
+  };
+
+  it('has alliances against somebody both have met, with Writing and an embassy, at peace', async (): Promise<void> => {
+    const { alliance, computer, dependencies, game, person, third } =
+        withThird(),
+      why = (): string | undefined => checkDeal(alliance(), game.rules)?.reason,
+      stranger = new Player(game.rules);
+
+    expect(why()).equal(undefined);
+
+    stranger.setCivilization(new Greek());
+    game.players.register(stranger);
+    game.interactions.register(new Contact(person, stranger, game.rules));
+    expect(
+      checkDeal(
+        new Deal(
+          person,
+          computer,
+          new AllianceAgainstTerm(person, computer, stranger),
+          new AllianceAgainstTerm(computer, person, stranger)
+        ),
+        game.rules
+      )?.reason
+    ).equal('unavailable');
+
+    third.setCivilization(new Barbarian());
+    expect(why()).equal('unavailable');
+    third.setCivilization(new Greek());
+    expect(why()).equal(undefined);
+
+    const research = game.playerResearch.getByPlayer(person);
+
+    game.playerResearch.unregister(research);
+    expect(why()).equal('unavailable');
+    game.playerResearch.register(research);
+
+    const [embassy] = game.interactions
+      .entries()
+      .filter((interaction) => interaction instanceof Embassy);
+
+    game.interactions.unregister(embassy);
+    expect(why()).equal('unavailable');
+    game.interactions.register(embassy);
+
+    declareWar(dependencies, computer, person);
+    expect(why()).equal('unavailable');
+  });
+
+  it('has a leader fight beside one it likes better than the enemy, and that hasn’t left such a war', async (): Promise<void> => {
+    const { alliance, computer, dependencies, feel, game, person, third } =
+        withThird(),
+      answer = (): string => judge(game, alliance(), computer).answer;
+
+    feel(computer, person, 0);
+    feel(computer, third, 1);
+    expect(answer()).equal('agreed');
+    feel(computer, third, 5);
+    feel(computer, person, 1);
+    expect(answer()).equal('refused');
+    feel(computer, third, 0);
+    feel(computer, person, 0);
+    expect(answer()).equal('refused');
+
+    // One it's fighting already it needn't like less.
+    declareWar(dependencies, third, computer);
+    feel(computer, third, 0);
+    feel(computer, person, 0);
+    expect(answer()).equal('agreed');
+
+    ['broke-alliance', 'broke-alliance-with-another'].forEach((cause) => {
+      const before = game.interactions.entries();
+
+      remember(game, computer, person, cause, 2);
+      feel(computer, person, -20);
+      expect(answer()).equal('refused');
+      game.interactions.unregister(
+        ...game.interactions
+          .entries()
+          .filter((entry) => !before.includes(entry))
+      );
+    });
+
+    // What a person signs is theirs to say.
+    feel(person, computer, 20);
+    expect(
+      refusalsOf(game, alliance(), person).filter(
+        ({ reason }) => reason === 'hostile'
+      )
+    ).eql([]);
+  });
+
+  it('shows whom a leader hasn’t met only to those with an embassy with it', async (): Promise<void> => {
+    for (const mine of [false, true]) {
+      const { alliance, computer, feel, game, person } = withThird(),
+        stranger = new Player(game.rules),
+        against = new Deal(
+          person,
+          computer,
+          new AllianceAgainstTerm(person, computer, stranger),
+          new AllianceAgainstTerm(computer, person, stranger)
+        );
+
+      expect(checkDeal(alliance(), game.rules)).equal(null);
+
+      if (!mine) {
+        game.interactions.unregister(
+          ...game.interactions
+            .entries()
+            .filter((interaction) => interaction instanceof Embassy)
+        );
+        game.interactions.register(
+          new Embassy(computer, person, game.rules, game.turn)
+        );
+      }
+
+      stranger.setCivilization(new Greek());
+      game.players.register(stranger);
+      game.interactions.register(new Contact(person, stranger, game.rules));
+      expect(checkDeal(against, game.rules)?.reason).equal(
+        mine ? 'unavailable' : undefined
+      );
+      feel(computer, person, -5);
+      feel(computer, stranger, 5);
+      expect(judge(game, against, computer).answer).equal('refused');
+      game.interactions.register(new Contact(computer, stranger, game.rules));
+      feel(computer, stranger, 5);
+      expect(judge(game, against, computer).answer).equal('agreed');
+    }
+  });
+
+  it('has a leader fight nobody it has any agreement with', async (): Promise<void> => {
+    const { alliance, computer, feel, game, person, third } = withThird();
+
+    feel(computer, third, 5);
+    feel(computer, person, -5);
+    expect(judge(game, alliance(), computer).answer).equal('agreed');
+    game
+      .extension(agreements)
+      .register(
+        new Agreement(
+          third,
+          computer,
+          [new GoldEachTurnTerm(third, computer, 5)],
+          20,
+          1
+        )
+      );
+    feel(computer, third, 5);
+    expect(judge(game, alliance(), computer).answer).equal('refused');
+  });
+
+  it('has a leader ask to be paid for leaving a war it promised to fight', async (): Promise<void> => {
+    // By nobody, by an alliance, and by a pact it was called on for.
+    for (const [promise, gold, isAgreed] of [
+      ['none', 0, true],
+      ['alliance', 0, false],
+      ['alliance', 59, false],
+      ['alliance', 80, true],
+      ['pact', 59, false],
+      ['pact', 80, true],
+    ] as [string, number, boolean][]) {
+      const set = withThird(),
+        { cities, computer, dependencies, feel, game, person, third } = set;
+
+      cities(third, 4);
+      declareWar(dependencies, computer, person);
+
+      if (promise === 'alliance') {
+        game
+          .extension(agreements)
+          .register(
+            new Agreement(
+              third,
+              computer,
+              [
+                new AllianceAgainstTerm(third, computer, person),
+                new AllianceAgainstTerm(computer, third, person),
+              ],
+              20,
+              1
+            )
+          );
+      } else if (promise === 'pact') {
+        game.interactions.register(
+          new AidGiven(computer, third, person, game.rules, game.turn)
+        );
+      }
+
+      feel(computer, person, 0);
+      game.playerTreasuries.getByPlayer(person)[0]?.add(1000);
+
+      expect(
+        (await (
+          await tableWith(set)
+        ).put(
+          { id: 'PeaceTerm:both' },
+          ...(gold > 0 ? [{ id: 'GoldTerm:own', amount: gold }] : [])
+        )) === 'Accept'
+      ).equal(isAgreed);
+      expect(atPeace(dependencies, computer, person)).equal(isAgreed);
+    }
+  });
+
+  it('has a leader fight nobody it has a pact with', async (): Promise<void> => {
+    const { alliance, computer, feel, game, person, third } = withThird();
+
+    await carryOut(
+      new Deal(
+        third,
+        computer,
+        new MutualProtectionTerm(third, computer),
+        new MutualProtectionTerm(computer, third)
+      ),
+      game.rules
+    );
+    feel(computer, third, 5);
+    feel(computer, person, -5);
+    expect(judge(game, alliance(), computer).answer).equal('refused');
+  });
+
+  it('has a leader fight nobody it’s in another war beside', async (): Promise<void> => {
+    const { alliance, computer, feel, game, person, third } = withThird(),
+      enemy = new Player(game.rules);
+
+    enemy.setCivilization(new Greek());
+    game.players.register(enemy);
+    [computer, third].forEach((player) =>
+      game.interactions.register(new Contact(player, enemy, game.rules))
+    );
+    await carryOut(
+      new Deal(
+        third,
+        computer,
+        new AllianceAgainstTerm(third, computer, enemy),
+        new AllianceAgainstTerm(computer, third, enemy)
+      ),
+      game.rules
+    );
+    feel(computer, third, 5);
+    feel(computer, person, -5);
+    expect(judge(game, alliance(), computer).answer).equal('refused');
+  });
+
+  it('has a leader ask to be paid for a war by how big it is, and pay for help by who gives it', async (): Promise<void> => {
+    const {
+      alliance,
+      cities,
+      computer,
+      dependencies,
+      feel,
+      game,
+      person,
+      third,
+    } = withThird();
+
+    cities(third, 2);
+    cities(person, 20);
+    feel(computer, person, -5);
+    feel(computer, third, 5);
+    expect(judge(game, alliance(), computer)).include({
+      answer: 'short',
+      // With what it wants over it.
+      by: 33,
+    });
+    declareWar(dependencies, third, computer);
+    feel(computer, person, -5);
+    // 180 for 12 of them, less what it doesn't count on of anything that runs.
+    expect(termWorth(game, alliance().terms(person)[0], computer)).equal(144);
+    expect(judge(game, alliance(), computer).answer).equal('agreed');
+
+    // Nor is help from one who is fighting them anyway.
+    declareWar(dependencies, person, third);
+    expect(termWorth(game, alliance().terms(person)[0], computer)).equal(0);
+  });
+
+  it('has a person sign one at the table, which names whom it’s against', async (): Promise<void> => {
+    const set = withThird(),
+      { computer, dependencies, feel, game, person, third } = set;
+
+    feel(computer, person, -5);
+    feel(computer, third, 5);
+
+    const table = await tableWith(set),
+      id = `AllianceAgainstTerm:both:${third.id()}`;
+
+    expect(await table.put({ id })).equal('Accept');
+    expect(areAlliedAgainst(game, person, computer, third)).equal(true);
+    [person, computer].forEach((player) =>
+      expect(atWar(dependencies, player, third)).equal(true)
+    );
+  });
+
+  it('has a computer player at war bring in another, for gold as it fights', async (): Promise<void> => {
+    const { cities, computer, dependencies, feel, game, person, third } =
+      withThird(false);
+
+    cities(person, 8);
+    cities(computer, 8);
+    cities(third, 3);
+    declareWar(dependencies, third, person);
+    feel(computer, person, -5);
+    feel(person, computer, -5);
+    feel(computer, third, 5);
+
+    const deal = dealBetween(game, person, computer)!;
+
+    expect(
+      deal
+        .terms()
+        .map((term) => term.constructor.name)
+        .sort()
+    ).eql(['AllianceAgainstTerm', 'AllianceAgainstTerm', 'GoldEachTurnTerm']);
+    await carryOut(deal, game.rules);
+    expect(atWar(dependencies, computer, third)).equal(true);
+  });
+
+  it('has a computer player that finds nobody to help with its wars trade for something else', async (): Promise<void> => {
+    const { cities, computer, dependencies, feel, game, person, third } =
+        withThird(false),
+      enemies = [third, new Player(game.rules), new Player(game.rules)];
+
+    enemies.slice(1).forEach((enemy) => {
+      enemy.setCivilization(new Greek());
+      game.players.register(enemy);
+      [person, computer].forEach((player) =>
+        game.interactions.register(new Contact(player, enemy, game.rules))
+      );
+    });
+    cities(person, 8);
+    cities(computer, 8);
+    enemies.forEach((enemy) => {
+      declareWar(dependencies, enemy, person);
+      feel(computer, enemy, -9);
+    });
+    game.playerResearch.getByPlayer(person).addAdvance(MapMaking);
+    feel(computer, person, -5);
+    feel(person, computer, -5);
+
+    expect(
+      dealBetween(game, person, computer)
+        ?.terms()
+        .map((term) => term.constructor.name)
+    ).include('RightOfPassageTerm');
   });
 });

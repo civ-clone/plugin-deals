@@ -46,6 +46,8 @@ export interface LeaderRules {
     over: number,
     raised: ProposeDeal | null
   ) => void;
+  /** What it costs a leader to make peace with `other`, in gold: somebody it has promised to fight, say. Nothing, without it. */
+  peaceCosts?: (player: Player, other: Player) => number;
   /** What a leader does besides, as it makes peace. */
   withdrawOnPeace: (computer: Player, person: Player) => void;
 }
