@@ -55,7 +55,6 @@ import {
   MapMaking,
   Nationalism,
   Navigation,
-  PrintingPress,
   Writing,
 } from '@civ-clone/civ3/science/Advances';
 import Player from '@civ-clone/core-player/Player';
@@ -322,11 +321,6 @@ export const register = (game: Game): void => {
           ? 0 - warWith(against)
           : 0;
       })
-    ),
-    new TermAvailable(
-      `${PREFIX}:term/available/contact`,
-      termIs(ContactTerm) as any,
-      new Effect((term: Term): boolean => eitherKnows(term, PrintingPress))
     ),
     new TermValue(
       `${PREFIX}:term/value/contact`,

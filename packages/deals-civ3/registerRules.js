@@ -192,7 +192,7 @@ const register = (game) => {
             : player === term.from() && !(0, standing_1.atWar)(dependencies, player, against)
                 ? 0 - warWith(against)
                 : 0;
-    })), new TermAvailable_1.default(`${PREFIX}:term/available/contact`, (0, criteria_1.termIs)(ContactTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.PrintingPress))), new TermValue_1.default(`${PREFIX}:term/value/contact`, (0, criteria_1.termIs)(ContactTerm_1.default), new Effect_1.default((term, player) => player === term.to()
+    })), new TermValue_1.default(`${PREFIX}:term/value/contact`, (0, criteria_1.termIs)(ContactTerm_1.default), new Effect_1.default((term, player) => player === term.to()
         ? exports.CONTACT_WORTH
         : player === term.from()
             ? 0 - exports.CONTACT_COST
