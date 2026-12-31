@@ -1,6 +1,7 @@
 import {
   GIFT_FOR_ONE,
   LENGTH,
+  CONTACT_WORTH,
   EMBARGO_COST,
   EMBARGO_WORTH,
   MARGIN_FOR_ATTITUDE,
@@ -25,7 +26,7 @@ import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
 import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Rank from '@civ-clone/core-power/Rules/Rank';
 import Unit from '@civ-clone/core-unit/Unit';
-import { atPeace } from '@civ-clone/civ3/diplomacy/lib/standing';
+import { atPeace, haveMet } from '@civ-clone/civ3/diplomacy/lib/standing';
 import { declareWar } from '@civ-clone/civ3/diplomacy/lib/declareWar';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
@@ -44,6 +45,8 @@ import { termWorth } from '@civ-clone/deals/worth';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
+import ContactTerm from '@civ-clone/base-deal-term-contact/ContactTerm';
+import registerContactTerm from '@civ-clone/base-deal-term-contact/registerRules';
 import registerEmbargo from '@civ-clone/base-deal-term-embargo/registerRules';
 import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
 import { isEmbargoed } from '@civ-clone/base-deal-term-embargo/embargoes';
@@ -86,6 +89,7 @@ import {
   IronWorking,
   MapMaking,
   Nationalism,
+  PrintingPress,
   Navigation,
   Writing,
 } from '@civ-clone/civ3/science/Advances';
@@ -144,6 +148,7 @@ const setUp = ({
   registerJointResearch(game);
   registerEmbassy(game);
   registerAllianceAgainst(game);
+  registerContactTerm(game);
   registerEmbargo(game);
   registerMutualProtection(game);
   registerRightOfPassage(game);
@@ -1515,6 +1520,68 @@ describe('an audience under Civilization III', (): void => {
     ]);
     await carryOut(deal, game.rules);
     expect(isEmbargoed(game, third, computer)).equal(true);
+  });
+
+  it('has a leader sell communications with whom it has met, with Printing Press', async (): Promise<void> => {
+    const set = setUp({ people: true }),
+      { game, person, computer } = set,
+      [third, hidden] = [new Player(game.rules), new Player(game.rules)],
+      dependencies = dependenciesOf(game),
+      asked = (): number =>
+        game.rules
+          .process(TermAsked, computer, person, ContactTerm as any)
+          .flat().length;
+
+    [third, hidden].forEach((player) => {
+      player.setCivilization(new Greek());
+      game.players.register(player);
+    });
+    game.interactions.register(new Contact(computer, third, game.rules));
+
+    const term = new ContactTerm(computer, person, third),
+      deal = new Deal(computer, person, term);
+
+    expect(asked()).equal(0);
+    expect(checkDeal(deal, game.rules)?.reason).equal('unavailable');
+    game.playerResearch.getByPlayer(person).addAdvance(PrintingPress);
+    expect(checkDeal(deal, game.rules)).equal(null);
+    // One it hasn't met either isn't named.
+    expect(asked()).equal(1);
+    expect(valueOf(term, person, game.rules)).equal(CONTACT_WORTH);
+    expect(judge(game, deal, computer)).include({ answer: 'short' });
+
+    const table = await tableWith(set);
+
+    expect(
+      await table.put(
+        { id: `ContactTerm:other:${third.id()}`, amount: null } as any,
+        { id: 'GoldTerm:own', amount: 100 }
+      )
+    ).equal('Accept');
+    expect(haveMet(dependencies, person, third)).equal(true);
+    expect(atPeace(dependencies, person, third)).equal(true);
+  });
+
+  it('has computer players trade it only once they can, and other things till then', (): void => {
+    const { game, person, computer } = setUp({ people: false }),
+      research = game.playerResearch.getByPlayer(person),
+      terms = (): string[] =>
+        dealBetween(game, person, computer)
+          ?.terms()
+          .map((term) => term.constructor.name)
+          .sort() ?? [];
+
+    Array.from({ length: 5 }).forEach(() => {
+      const third = new Player(game.rules);
+
+      third.setCivilization(new Greek());
+      game.players.register(third);
+      game.interactions.register(new Contact(computer, third, game.rules));
+    });
+    research.addAdvance(Writing);
+    expect(terms()).eql(['EmbassyTerm', 'EmbassyTerm']);
+    research.addAdvance(PrintingPress);
+    expect(terms()).eql(['ContactTerm', 'GoldTerm']);
   });
 
   // The computer has a capital joined to the person's by Airports, with Wine three times and Iron once by it. Theirs makes

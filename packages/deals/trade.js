@@ -80,10 +80,9 @@ const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty() || isExchanged(term))
     // Nor what can't be agreed yet, which would only take the place of what could.
-    .filter((term) => !isExchanged(term) ||
-    game.rules
-        .process(TermAvailable_1.default, term, new Deal_1.default(player, other, term), null)
-        .every((answer) => answer))
+    .filter((term) => game.rules
+    .process(TermAvailable_1.default, term, new Deal_1.default(player, other, term), null)
+    .every((answer) => answer))
     // Nor a treaty `other` would sign at no price.
     .filter((term) => !term.isTreaty() ||
     (0, judge_1.refusalsOf)(game, new Deal_1.default(player, other, term, (0, countersigned_1.countersigned)(term)), other).length === 0)

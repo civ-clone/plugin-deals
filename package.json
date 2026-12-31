@@ -21,6 +21,7 @@
     "@civ-clone/base-deal-term-alliance": "^0.1.0",
     "@civ-clone/base-deal-term-ceasefire": "^0.1.0",
     "@civ-clone/base-deal-term-city": "^0.1.0",
+    "@civ-clone/base-deal-term-contact": "^0.1.0",
     "@civ-clone/base-deal-term-embargo": "^0.1.0",
     "@civ-clone/base-deal-term-embassy": "^0.1.0",
     "@civ-clone/base-deal-term-end-treaty": "^0.1.0",
