@@ -30,7 +30,7 @@ const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-ter
 const ResourceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-resource/ResourceTerm"));
 const lending_1 = require("@civ-clone/base-deal-term-resource/lending");
 const network_1 = __importDefault(require("@civ-clone/civ3/resources/lib/network"));
-const worth_1 = __importDefault(require("@civ-clone/civ3/resources/lib/worth"));
+const worth_1 = require("@civ-clone/civ3/resources/lib/worth");
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
 const Effect_1 = __importDefault(require("@civ-clone/core-rule/Effect"));
@@ -70,8 +70,9 @@ exports.WAR_WORTH = 15;
 /** The most of those cities that count towards either. */
 exports.WAR_CITIES = 12;
 /**
- * What a leader wants for lending a resource it can spare, as a part of what that is worth to whoever borrows it. Low
- *  enough that two leaders can agree on it, as each wants a margin, and counts on less of what runs than it's told.
+ * What a leader wants for each source it can spare, as a part of what one could be worth to whoever borrows it. Low enough
+ *  that two leaders of a few cities each can agree on it, as each wants a margin, and counts on less of what runs than
+ *  it's told.
  */
 exports.LENT_FOR = 0.35;
 /** What a leader would want for its last, which it won't lend at all. */
@@ -173,16 +174,20 @@ const register = (game) => {
                 : 0;
     })), 
     // A resource is worth 1 gold a turn for each citizen it makes happy, or each city that could build with it, however much
-    //  of it there is. Its lender wants part of that.
+    //  of it there is. Its lender wants part of that for each, whether or not they have a use for it.
     new TermValue_1.default(`${PREFIX}:term/value/resource`, (0, criteria_1.termIs)(ResourceTerm_1.default), new Effect_1.default((term, player) => {
-        const lent = term, worth = (0, worth_1.default)(game, lent.to(), lent.resource()) * exports.LENGTH;
+        const lent = term;
         return player === lent.to()
-            ? worth
+            ? (0, worth_1.worthOf)(game, lent.to(), lent.resource()) * exports.LENGTH
             : player !== lent.from()
                 ? 0
                 : isLast(lent)
                     ? 0 - PRICELESS
-                    : 0 - Math.max(lent.amount(), Math.ceil(worth * exports.LENT_FOR));
+                    : 0 -
+                        Math.ceil((0, worth_1.valueTo)(game, lent.to(), lent.resource()) *
+                            exports.LENGTH *
+                            exports.LENT_FOR *
+                            lent.amount());
     })), 
     // What the other has is theirs to put on the table, whoever has an embassy with whom.
     new TermAsked_1.default(`${PREFIX}:term/asked/resource`, (0, criteria_1.choosing)(ResourceTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({

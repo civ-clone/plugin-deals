@@ -36,7 +36,7 @@ import ResourceTerm, {
 } from '@civ-clone/base-deal-term-resource/ResourceTerm';
 import { lentBy } from '@civ-clone/base-deal-term-resource/lending';
 import networkOf from '@civ-clone/civ3/resources/lib/network';
-import worthOf from '@civ-clone/civ3/resources/lib/worth';
+import { valueTo, worthOf } from '@civ-clone/civ3/resources/lib/worth';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -91,8 +91,9 @@ export const WAR_WORTH = 15;
 export const WAR_CITIES = 12;
 
 /**
- * What a leader wants for lending a resource it can spare, as a part of what that is worth to whoever borrows it. Low
- *  enough that two leaders can agree on it, as each wants a margin, and counts on less of what runs than it's told.
+ * What a leader wants for each source it can spare, as a part of what one could be worth to whoever borrows it. Low enough
+ *  that two leaders of a few cities each can agree on it, as each wants a margin, and counts on less of what runs than
+ *  it's told.
  */
 export const LENT_FOR = 0.35;
 
@@ -293,21 +294,26 @@ export const register = (game: Game): void => {
       })
     ),
     // A resource is worth 1 gold a turn for each citizen it makes happy, or each city that could build with it, however much
-    //  of it there is. Its lender wants part of that.
+    //  of it there is. Its lender wants part of that for each, whether or not they have a use for it.
     new TermValue(
       `${PREFIX}:term/value/resource`,
       termIs(ResourceTerm) as any,
       new Effect((term: Term, player: Player): number => {
-        const lent = term as ResourceTerm,
-          worth = worthOf(game, lent.to(), lent.resource()) * LENGTH;
+        const lent = term as ResourceTerm;
 
         return player === lent.to()
-          ? worth
+          ? worthOf(game, lent.to(), lent.resource()) * LENGTH
           : player !== lent.from()
           ? 0
           : isLast(lent)
           ? 0 - PRICELESS
-          : 0 - Math.max(lent.amount(), Math.ceil(worth * LENT_FOR));
+          : 0 -
+            Math.ceil(
+              valueTo(game, lent.to(), lent.resource()) *
+                LENGTH *
+                LENT_FOR *
+                lent.amount()
+            );
       })
     ),
     // What the other has is theirs to put on the table, whoever has an embassy with whom.

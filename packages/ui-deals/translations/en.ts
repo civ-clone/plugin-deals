@@ -154,7 +154,8 @@ i18next.addResources('en', 'default', {
   'Deals.words.MapsTerm': 'a map of the world',
   'Deals.words.MutualProtectionTerm': 'a mutual protection pact',
   'Deals.words.PeaceTerm': 'peace',
-  'Deals.words.ResourceTerm': 'the loan of {{resource}} ({{count}})',
+  'Deals.words.ResourceTerm_one': 'the loan of {{resource}}',
+  'Deals.words.ResourceTerm_other': 'the loan of {{resource}} ({{count}})',
   'Deals.words.RightOfPassageTerm': 'a right of passage through our land',
   'Deals.words.RightOfPassageTerm-asked':
     'a right of passage through your land',
@@ -200,7 +201,7 @@ i18next.addResources('en', 'notification', {
   'Deals.ended.body_done': `Our agreement with ${them} has run its course. ${given}`,
   'Deals.ended.body_defeated': `Our agreement with ${them} ended, as one of us is out of the game. ${given}`,
   'Deals.ended.body_enemy-defeated': `Our agreement with ${them} is over, as whoever it was against is out of the game. ${given}`,
-  'Deals.ended.body_uncovered': `Our agreement with ${them} is over, as what was lent is no longer there to lend. ${given}`,
+  'Deals.ended.body_uncovered': `Our agreement with ${them} is over, as what was lent is no longer there to lend, or can’t get through. ${given}`,
   'Deals.ended.body_war': `Our agreement with ${them} ended as we went to war. ${given}`,
   'Deals.ended.body_war-by-us': `Our agreement with ${them} ended as we went to war with them, and we are held to have broken it. ${given}`,
   'Deals.ended.body_war-by-them': `Our agreement with ${them} ended as they went to war with us. ${given}`,

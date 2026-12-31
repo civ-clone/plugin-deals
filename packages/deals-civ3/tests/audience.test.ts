@@ -1,7 +1,6 @@
 import {
   GIFT_FOR_ONE,
   LENGTH,
-  LENT_FOR,
   MARGIN_FOR_ATTITUDE,
   register,
 } from '../registerRules';
@@ -53,6 +52,7 @@ import {
 import registerResourceTerm from '@civ-clone/base-deal-term-resource/registerRules';
 import registerResources from '@civ-clone/civ3/resources/registerRules';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import TermAsked from '@civ-clone/deals/Rules/TermAsked';
 import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import { checkDeal } from '@civ-clone/core-deal/settle';
 import { carryOut } from '@civ-clone/core-deal/carryOut';
@@ -1505,14 +1505,14 @@ describe('an audience under Civilization III', (): void => {
     const { computer, game, grow, lent, person } = withResources();
 
     expect(valueOf(lent(Wine), person, game.rules)).equal(LENGTH);
-    expect(termWorth(game, lent(Wine), computer)).equal(-LENGTH * LENT_FOR);
+    expect(termWorth(game, lent(Wine), computer)).equal(-7);
     expect(
       judge(game, new Deal(computer, person, lent(Wine)), computer)
     ).include({ answer: 'short' });
 
     grow(person);
     expect(valueOf(lent(Wine), person, game.rules)).equal(6 * LENGTH);
-    expect(termWorth(game, lent(Wine), computer)).equal(-6 * LENGTH * LENT_FOR);
+    expect(termWorth(game, lent(Wine), computer)).equal(-42);
   });
 
   it('has a leader keep its last of anything, and say how many it could spare', (): void => {
@@ -1527,7 +1527,25 @@ describe('an audience under Civilization III', (): void => {
 
     expect(refusals(lent(Wine, 2))).eql([]);
     expect(refusals(lent(Wine, 3))).eql([['last', 2]]);
+    expect(
+      game.rules
+        .process(TermAsked, computer, person, ResourceTerm as any)
+        .flat()
+        .map(({ most }) => most)
+        .sort()
+    ).eql([1, 3]);
     expect(refusals(lent(Iron))).eql([['last', null]]);
+
+    // One that it lends already isn't its to spare.
+    game
+      .extension(agreements)
+      .register(new Agreement(computer, person, [lent(Wine)], LENGTH, 1));
+    expect(refusals(lent(Wine))).eql([]);
+    expect(refusals(lent(Wine, 2))).eql([['last', 1]]);
+    // Nor any cheaper for somebody who has one, and no use for another.
+    expect(valueOf(lent(Wine), person, game.rules)).equal(0);
+    expect(valueOf(lent(Wine), computer, game.rules)).equal(-7);
+
     // A person may lend theirs.
     expect(refusals(new ResourceTerm(person, computer, Dyes, 2))).eql([]);
   });
