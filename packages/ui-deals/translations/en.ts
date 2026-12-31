@@ -112,6 +112,7 @@ i18next.addResources('en', 'default', {
 
   'Deals.kind.AdvanceTerm': 'Advances',
   'Deals.kind.CityTerm': 'Cities',
+  'Deals.kind.ResourceTerm': 'Resources',
   'Deals.kind.UnitTerm': 'Units',
   'Deals.kind.WarTerm': 'War',
   'Deals.kind.AllianceAgainstTerm': 'Military alliances',
@@ -129,6 +130,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.MapsTerm': 'World map',
   'Deals.name.MutualProtectionTerm': 'A mutual protection pact',
   'Deals.name.PeaceTerm': 'Peace',
+  'Deals.name.ResourceTerm': '{{resource}} on loan',
   'Deals.name.RightOfPassageTerm': 'Right of passage',
   'Deals.name.UnitTerm': '{{unit}}',
   'Deals.name.WarTerm': 'War on the {{against}}',
@@ -152,6 +154,7 @@ i18next.addResources('en', 'default', {
   'Deals.words.MapsTerm': 'a map of the world',
   'Deals.words.MutualProtectionTerm': 'a mutual protection pact',
   'Deals.words.PeaceTerm': 'peace',
+  'Deals.words.ResourceTerm': 'the loan of {{resource}} ({{count}})',
   'Deals.words.RightOfPassageTerm': 'a right of passage through our land',
   'Deals.words.RightOfPassageTerm-asked':
     'a right of passage through your land',

@@ -1,6 +1,7 @@
 import {
   GIFT_FOR_ONE,
   LENGTH,
+  LENT_FOR,
   MARGIN_FOR_ATTITUDE,
   register,
 } from '../registerRules';
@@ -42,6 +43,15 @@ import { termWorth } from '@civ-clone/deals/worth';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
+import ResourceTerm from '@civ-clone/base-deal-term-resource/ResourceTerm';
+import networkOf from '@civ-clone/civ3/resources/lib/network';
+import { Dyes, Iron, Wine } from '@civ-clone/civ3/world/TerrainFeatures';
+import {
+  Airport,
+  Palace,
+} from '@civ-clone/civ3/city-improvement/CityImprovements';
+import registerResourceTerm from '@civ-clone/base-deal-term-resource/registerRules';
+import registerResources from '@civ-clone/civ3/resources/registerRules';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import { checkDeal } from '@civ-clone/core-deal/settle';
@@ -68,6 +78,7 @@ import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import {
+  IronWorking,
   MapMaking,
   Nationalism,
   Navigation,
@@ -1422,5 +1433,139 @@ describe('an audience under Civilization III', (): void => {
         ?.terms()
         .map((term) => term.constructor.name)
     ).include('RightOfPassageTerm');
+  });
+
+  // The computer has a capital joined to the person's by Airports, with Wine three times and Iron once by it. Theirs makes
+  //  one citizen happy with each kind of luxury.
+  const withResources = (people: boolean = true) => {
+    const set = setUp({ people }),
+      { game, person, computer } = set,
+      sources = new Map<Player, [typeof Wine, number][]>([
+        [
+          computer,
+          [
+            [Wine, 3],
+            [Iron, 1],
+          ],
+        ],
+        [person, [[Dyes, 2]]],
+      ]),
+      tileOf = (name: string): any => ({ getNeighbours: () => [], name });
+
+    registerResources(game);
+    registerResourceTerm(game);
+    [person, computer].forEach((player) => {
+      const tile = tileOf('capital'),
+        terrain = {},
+        city = Object.assign(Object.create(City.prototype), {
+          player: () => player,
+          tile: () => tile,
+          tiles: () => ({ entries: () => [tile] }),
+          destroyed: () => false,
+        });
+
+      tile.terrain = () => terrain;
+      game.cities.register(city);
+      game.cityImprovements.register(
+        new Palace(city, game.rules),
+        new Airport(city, game.rules)
+      );
+      sources
+        .get(player)!
+        .forEach(([Resource, count]) =>
+          Array.from({ length: count }).forEach(() =>
+            game.terrainFeatures.register(new Resource(terrain as any))
+          )
+        );
+      game.playerResearch.getByPlayer(player).addAdvance(IronWorking);
+    });
+
+    return {
+      ...set,
+      // More cities of theirs, joined to the first.
+      grow: (player: Player, count: number = 5): void => {
+        const [city] = game.cities.getByPlayer(player);
+
+        Array.from({ length: count }).forEach(() => {
+          const tile = { ...city.tile() },
+            other = Object.assign(Object.create(City.prototype), city, {
+              tile: () => tile,
+            });
+
+          game.cities.register(other);
+          game.cityImprovements.register(new Airport(other, game.rules));
+        });
+      },
+      lent: (Resource: typeof Wine, amount: number = 1): ResourceTerm =>
+        new ResourceTerm(computer, person, Resource, amount),
+    };
+  };
+
+  it('has a resource worth what it does for whoever borrows it, and lent for part of that', (): void => {
+    const { computer, game, grow, lent, person } = withResources();
+
+    expect(valueOf(lent(Wine), person, game.rules)).equal(LENGTH);
+    expect(termWorth(game, lent(Wine), computer)).equal(-LENGTH * LENT_FOR);
+    expect(
+      judge(game, new Deal(computer, person, lent(Wine)), computer)
+    ).include({ answer: 'short' });
+
+    grow(person);
+    expect(valueOf(lent(Wine), person, game.rules)).equal(6 * LENGTH);
+    expect(termWorth(game, lent(Wine), computer)).equal(-6 * LENGTH * LENT_FOR);
+  });
+
+  it('has a leader keep its last of anything, and say how many it could spare', (): void => {
+    const { computer, game, lent, person } = withResources(),
+      refusals = (term: ResourceTerm): [string, number | null][] =>
+        refusalsOf(game, new Deal(computer, person, term), term.from()).map(
+          ({ atMost, reason }) => [
+            reason,
+            (atMost as ResourceTerm | undefined)?.amount() ?? null,
+          ]
+        );
+
+    expect(refusals(lent(Wine, 2))).eql([]);
+    expect(refusals(lent(Wine, 3))).eql([['last', 2]]);
+    expect(refusals(lent(Iron))).eql([['last', null]]);
+    // A person may lend theirs.
+    expect(refusals(new ResourceTerm(person, computer, Dyes, 2))).eql([]);
+  });
+
+  it('has a person ask a leader for one, by how many it has', async (): Promise<void> => {
+    const set = withResources(),
+      { game, computer, person } = set,
+      table = await tableWith(set),
+      wine = `ResourceTerm:other:Wine`;
+
+    expect(
+      await table.put(
+        { id: wine, amount: 1 },
+        { id: 'ResourceTerm:own:Dyes', amount: 1 }
+      )
+    ).equal('Accept');
+    expect(
+      networkOf(game).sources(game.cities.getByPlayer(person)[0], Wine)
+    ).equal(1);
+    expect(
+      networkOf(game).sources(game.cities.getByPlayer(computer)[0], Dyes)
+    ).equal(1);
+  });
+
+  it('has computer players lend each other what they can spare', (): void => {
+    const { computer, game, grow, person } = withResources(false);
+
+    grow(person);
+
+    const deal = dealBetween(game, person, computer)!;
+
+    expect(
+      deal
+        .terms(computer)
+        .map((term) => [
+          (term as ResourceTerm).resource?.().name,
+          (term as ResourceTerm).amount?.(),
+        ])
+    ).eql([['Wine', 1]]);
   });
 });
