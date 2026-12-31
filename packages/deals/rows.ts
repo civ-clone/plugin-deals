@@ -1,3 +1,4 @@
+import { countersigned } from './countersigned';
 import { DealFailureReason, checkDeal } from '@civ-clone/core-deal/settle';
 import { aboutOf, amountOf, withAmount } from './amounts';
 import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
@@ -208,9 +209,7 @@ export const offersOf = (
       const deal = new Deal(
           player,
           other,
-          ...(term.isTreaty()
-            ? [term, new (term.constructor as any)(other, player)]
-            : [term])
+          ...(term.isTreaty() ? [term, countersigned(term)] : [term])
         ),
         failure = checkDeal(deal, game.rules, putAs(deal));
 
@@ -222,9 +221,7 @@ export const offersOf = (
       .filter((term) => reason(term) === null)
       .forEach((term) =>
         add(
-          term.isTreaty()
-            ? [term, new (term.constructor as any)(other, player)]
-            : [term],
+          term.isTreaty() ? [term, countersigned(term)] : [term],
           amountOf(term)
         )
       );

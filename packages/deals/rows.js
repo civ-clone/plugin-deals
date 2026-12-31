@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = void 0;
+const countersigned_1 = require("./countersigned");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
 const Accept_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Accept"));
@@ -111,17 +112,13 @@ const offersOf = (game, player, other, { mayAsk = () => true, putAs, standing, }
     // Why `term` can't be given, whatever else is on the deal. What only the rest of it decides, such as gold each turn
     //  between two at war, who may end it in the same deal, is for when it's put.
     reason = (term) => {
-        const deal = new Deal_1.default(player, other, ...(term.isTreaty()
-            ? [term, new term.constructor(other, player)]
-            : [term])), failure = (0, settle_1.checkDeal)(deal, game.rules, putAs(deal));
+        const deal = new Deal_1.default(player, other, ...(term.isTreaty() ? [term, (0, countersigned_1.countersigned)(term)] : [term])), failure = (0, settle_1.checkDeal)(deal, game.rules, putAs(deal));
         return failure === null || failure.term === null ? null : failure.reason;
     };
     (0, kinds_1.kindsIn)(game).forEach((kind) => {
         (0, terms_1.choicesOf)(player, other, kind, game.rules)
             .filter((term) => reason(term) === null)
-            .forEach((term) => add(term.isTreaty()
-            ? [term, new term.constructor(other, player)]
-            : [term], (0, amounts_1.amountOf)(term)));
+            .forEach((term) => add(term.isTreaty() ? [term, (0, countersigned_1.countersigned)(term)] : [term], (0, amounts_1.amountOf)(term)));
         game.rules
             .process(TermAsked_1.default, other, player, kind)
             .flat()

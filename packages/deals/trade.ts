@@ -1,3 +1,4 @@
+import { countersigned } from './countersigned';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import CityTerm from '@civ-clone/base-deal-term-city/CityTerm';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -9,6 +10,7 @@ import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { Term, TermType } from '@civ-clone/core-deal/Term';
@@ -88,6 +90,7 @@ const EXCHANGED: TermType[] = [
     EmbassyTerm,
     RightOfPassageTerm,
     MutualProtectionTerm,
+    AllianceAgainstTerm,
   ],
   isExchanged = (term: Term): boolean =>
     EXCHANGED.some((kind) => term instanceof kind);
@@ -193,7 +196,9 @@ export const dealBetween = (
     }
 
     // What each would let the other have, they may simply exchange.
-    const [back] = isExchanged(term)
+    const [back] = term.isTreaty()
+        ? [countersigned(term)]
+        : isExchanged(term)
         ? choicesOf(player, other, term.constructor as TermType, game.rules)
         : [],
       even = back === undefined ? null : answerTo(term, back),

@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.counterTo = exports.wantedBy = exports.PUT_TOGETHER = exports.ROUNDED_TO = void 0;
+const countersigned_1 = require("./countersigned");
 const judge_1 = require("./judge");
 const worth_1 = require("./worth");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
@@ -25,7 +26,7 @@ const LOOKED_AT = 8;
 const wantedBy = (refusals) => refusals.flatMap(({ wants }) => wants === undefined
     ? []
     : wants.isTreaty()
-        ? [wants, new wants.constructor(wants.to(), wants.from())]
+        ? [wants, (0, countersigned_1.countersigned)(wants)]
         : [wants]);
 exports.wantedBy = wantedBy;
 const half = (amount) => Math.floor(amount / 2);

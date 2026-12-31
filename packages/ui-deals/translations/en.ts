@@ -116,6 +116,7 @@ i18next.addResources('en', 'default', {
   'Deals.kind.WarTerm': 'War',
 
   'Deals.name.AdvanceTerm': '{{advance}}',
+  'Deals.name.AllianceAgainstTerm': 'An alliance against the {{against}}',
   'Deals.name.AllianceTerm': 'An alliance',
   'Deals.name.CeasefireTerm': 'A ceasefire',
   'Deals.name.CityTerm': '{{city}}',
@@ -133,6 +134,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.WithdrawalTerm': 'Withdrawing troops',
 
   'Deals.words.AdvanceTerm': 'the secret of {{advance}}',
+  'Deals.words.AllianceAgainstTerm': 'an alliance against the {{against}}',
   'Deals.words.AllianceTerm': 'an alliance',
   'Deals.words.CeasefireTerm': 'a ceasefire',
   'Deals.words.CityTerm': 'our city {{city}}',

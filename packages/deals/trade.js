@@ -4,6 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.lookForDeals = exports.dealBetween = exports.goldOf = exports.mayTrade = exports.KEPT = exports.ASKED_FOR = exports.EVERY = void 0;
+const countersigned_1 = require("./countersigned");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const CityTerm_1 = __importDefault(require("@civ-clone/base-deal-term-city/CityTerm"));
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
@@ -13,6 +14,7 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const AllianceAgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm"));
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
@@ -68,6 +70,7 @@ const EXCHANGED = [
     EmbassyTerm_1.default,
     RightOfPassageTerm_1.default,
     MutualProtectionTerm_1.default,
+    AllianceAgainstTerm_1.default,
 ], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
@@ -130,9 +133,11 @@ const dealBetween = (game, player, other) => {
             continue;
         }
         // What each would let the other have, they may simply exchange.
-        const [back] = isExchanged(term)
-            ? (0, terms_1.choicesOf)(player, other, term.constructor, game.rules)
-            : [], even = back === undefined ? null : answerTo(term, back), 
+        const [back] = term.isTreaty()
+            ? [(0, countersigned_1.countersigned)(term)]
+            : isExchanged(term)
+                ? (0, terms_1.choicesOf)(player, other, term.constructor, game.rules)
+                : [], even = back === undefined ? null : answerTo(term, back), 
         // What runs, and is worth more one way than the other, is evened up as it runs.
         exchanged = back === undefined ||
             !term.runs() ||

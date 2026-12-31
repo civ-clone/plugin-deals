@@ -1,6 +1,7 @@
 // Their rules are the ones this adds an audience to.
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
+import '@civ-clone/base-deal-term-alliance-against/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
@@ -22,6 +23,10 @@ import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute'
 import Deal from '@civ-clone/core-deal/Deal';
 import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import TermValue from '@civ-clone/core-deal/Rules/TermValue';
+import { pactsOf } from '@civ-clone/base-deal-term-mutual-protection/protectors';
+import { alliancesAgainst } from '@civ-clone/base-deal-term-alliance-against/allies';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
@@ -69,6 +74,12 @@ export const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number> = {
 
 /** For each this much a leader is given at once over what it wanted, in gold's worth, it thinks 1 the better of them. */
 export const GIFT_FOR_ONE = 10;
+
+/** What help in a war is worth, in gold for each city of whoever gives it, and what joining one costs, for each of the enemy's. */
+export const WAR_WORTH = 15;
+
+/** The most of those cities that count towards either. */
+export const WAR_CITIES = 12;
 
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
@@ -162,7 +173,12 @@ export const register = (game: Game): void => {
       kindIs(JointResearchTerm),
       new Effect((): boolean => false)
     ),
-    ...[EmbassyTerm, MutualProtectionTerm, RightOfPassageTerm].map(
+    ...[
+      AllianceAgainstTerm,
+      EmbassyTerm,
+      MutualProtectionTerm,
+      RightOfPassageTerm,
+    ].map(
       (kind) =>
         new TermInRules(
           `${PREFIX}:term/in-rules/${kind.name}`,
@@ -194,6 +210,43 @@ export const register = (game: Game): void => {
           eitherHasEmbassy(term) &&
           atPeace(dependencies, term.from(), term.to())
       )
+    ),
+    // Against somebody both have met, and who isn't the other's friend by treaty.
+    new TermAvailable(
+      `${PREFIX}:term/available/alliance`,
+      termIs(AllianceAgainstTerm) as any,
+      new Effect((term: Term): boolean => {
+        const against = (term as AllianceAgainstTerm).against();
+
+        return (
+          eitherKnows(term, Writing) &&
+          eitherHasEmbassy(term) &&
+          atPeace(dependencies, term.from(), term.to()) &&
+          !isBarbarian(against) &&
+          [term.from(), term.to()].every((player) =>
+            haveMet(dependencies, player, against)
+          )
+        );
+      })
+    ),
+    // Help is worth something only in a war one is in, and joining one costs the more the stronger whoever it's with is.
+    new TermValue(
+      `${PREFIX}:term/value/alliance`,
+      termIs(AllianceAgainstTerm) as any,
+      new Effect((term: Term, player: Player): number => {
+        const against = (term as AllianceAgainstTerm).against(),
+          worth = (whose: Player): number =>
+            WAR_WORTH *
+            Math.min(WAR_CITIES, game.cities.getByPlayer(whose).length);
+
+        return player === term.to()
+          ? atWar(dependencies, player, against)
+            ? worth(term.from())
+            : 0
+          : player === term.from() && !atWar(dependencies, player, against)
+          ? 0 - worth(against)
+          : 0;
+      })
     ),
     // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
     new TermAsked(
@@ -256,6 +309,45 @@ export const register = (game: Game): void => {
                 atWar(dependencies, other, third) &&
                 !atWar(dependencies, player, third)
             )
+          ? { reason: 'hostile', term }
+          : null;
+      })
+    ),
+    // It joins no war beside one it doesn't care for, or known to have left a war of the kind early, nor one on anybody it
+    //  likes as well or has an agreement to fight beside.
+    new DealRefused(
+      `${PREFIX}:refused/alliance`,
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const term = deal
+          .terms(player)
+          .find(
+            (term): term is AllianceAgainstTerm =>
+              term instanceof AllianceAgainstTerm
+          );
+
+        if (term === undefined || isHuman(player, game.clients)) {
+          return null;
+        }
+
+        const [other, against] = [term.to(), term.against()],
+          feeling = attitudeOf(game, player, other);
+
+        return ['annoyed', 'furious'].includes(attitudeLevel(feeling)) ||
+          ['broke-alliance', 'broke-alliance-with-another'].some((cause) =>
+            remembers(game, player, other, cause)
+          ) ||
+          (!atWar(dependencies, player, against) &&
+            (attitudeOf(game, player, against) <= feeling ||
+              pactsOf(game, player).some((agreement) =>
+                agreement.players().includes(against)
+              ) ||
+              game.players
+                .entries()
+                .some((enemy) =>
+                  alliancesAgainst(game, player, enemy).some((agreement) =>
+                    agreement.players().includes(against)
+                  )
+                )))
           ? { reason: 'hostile', term }
           : null;
       })
