@@ -43,7 +43,8 @@ const offer = (webRenderer) => {
 
 // `DEALS_WITH`: other plugins' repositories to play with, comma separated, whose `packages/*` are copied in too.
 module.exports = (webRenderer) => {
-  // Puts the package at `source` in, if the checkout hasn't one as new, and whatever it depends on that isn't there.
+  // Puts the package at `source` in, if the checkout hasn't one as new, and whatever it depends on that isn't there
+  //  (Civilization III's are always this repository's, where those are newer).
   const bring = (name, source) => {
     const target = path.join(webRenderer, 'node_modules/@civ-clone', name);
 
@@ -58,14 +59,17 @@ module.exports = (webRenderer) => {
 
     put(webRenderer, name, source, ['tests']);
 
-    Object.keys(
-      JSON.parse(fs.readFileSync(path.join(source, 'package.json'), 'utf8'))
-        .dependencies ?? {}
-    )
+    const { dependencies = {}, peerDependencies = {} } = JSON.parse(
+      fs.readFileSync(path.join(source, 'package.json'), 'utf8')
+    );
+
+    Object.keys({ ...dependencies, ...peerDependencies })
       .filter((dependency) => dependency.startsWith('@civ-clone/'))
       .map((dependency) => dependency.split('/')[1])
       .filter(
         (dependency) =>
+          // Civilization III's latest rules may need a newer release than the checkout has, too: `bring` leaves the rest.
+          name === 'civ3' ||
           !fs.existsSync(
             path.join(webRenderer, 'node_modules/@civ-clone', dependency)
           )
