@@ -10,6 +10,7 @@ one of their own, and trade with each other.
 | `deals`      | The add-on: what terms are worth, judging a deal, putting one back, the table's flow, trading.    |
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
 | `deals-civ1` | Civilization: the audience a person with an embassy may ask a leader for, with the table in it.   |
+| `deals-civ3` | Civilization III: the same with any leader they have met, who deals by how it feels about them.   |
 | `ui-deals`   | The table on the page: its window, its words, and what the page asks of the game for it.          |
 
 What a deal is, and how one is checked and carried out, are
@@ -131,3 +132,11 @@ Joint research is put with as much from each, up to what both could see through.
 `node integration/run.js <a web-renderer checkout>` copies the packages into that checkout's `node_modules`, then plays
 games from the same seeds with and without the add-on, saves and loads them, and reports what was traded. Use a checkout
 that is only for this.
+
+## Under Civilization III
+
+- A person can ask any leader they've met for an audience, with no embassy. The rest is as in Civilization, and shares its
+  code (`deals/leaders`).
+- What a leader wants on top goes by how it feels about them (`MARGIN_FOR_ATTITUDE`): nothing more if it's polite, two fifths
+  more if it's furious. What it's given beyond a fair deal warms it, for a while.
+- What is given each turn runs for 20 turns. Maps are traded once either player knows Navigation. There is no joint research.

@@ -1,0 +1,16 @@
+import '@civ-clone/civ3/diplomacy/registerRules';
+import '@civ-clone/deals/registerRules';
+import { AttitudeLevel } from '@civ-clone/civ3/diplomacy/lib/attitude';
+import Game from '@civ-clone/core-game/Game';
+/** For how many turns anything given each turn runs. */
+export declare const LENGTH = 20;
+/** How much more than it gives a leader wants, for how it feels about whoever it deals with, as a part of it. */
+export declare const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number>;
+/** Of how much more than it gave a leader has been given, in gold, it takes 1 off what it holds against the giver. */
+export declare const GIFT_FOR_ONE = 10;
+/**
+ * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader
+ *  wants for a deal goes by how it feels about them.
+ */
+export declare const register: (game: Game) => void;
+export default register;
