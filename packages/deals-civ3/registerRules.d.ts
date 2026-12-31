@@ -1,5 +1,6 @@
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
+import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
 import { AttitudeLevel } from '@civ-clone/civ3/diplomacy/lib/attitude';

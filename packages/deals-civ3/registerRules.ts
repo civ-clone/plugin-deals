@@ -1,6 +1,7 @@
 // Their rules are the ones this adds an audience to.
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
+import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
 import {
@@ -21,6 +22,7 @@ import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute'
 import Deal from '@civ-clone/core-deal/Deal';
 import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
+import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import Effect from '@civ-clone/core-rule/Effect';
@@ -31,6 +33,7 @@ import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import {
   MapMaking,
+  Nationalism,
   Navigation,
   Writing,
 } from '@civ-clone/civ3/science/Advances';
@@ -43,6 +46,7 @@ import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
+import isBarbarian from '@civ-clone/base-civilization-barbarian/isBarbarian';
 import isHuman from '@civ-clone/civ3/difficulty/isHuman';
 import { kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import registerLeaders from '@civ-clone/deals/leaders';
@@ -94,7 +98,10 @@ export const register = (game: Game): void => {
         { interactionRegistry: game.interactions, ruleRegistry: game.rules },
         player,
         other
-      );
+      ),
+    eitherHasEmbassy = (term: Term): boolean =>
+      haveEmbassy(term.from(), term.to()) ||
+      haveEmbassy(term.to(), term.from());
 
   registerLeaders(game, {
     dependencies,
@@ -155,7 +162,7 @@ export const register = (game: Game): void => {
       kindIs(JointResearchTerm),
       new Effect((): boolean => false)
     ),
-    ...[EmbassyTerm, RightOfPassageTerm].map(
+    ...[EmbassyTerm, MutualProtectionTerm, RightOfPassageTerm].map(
       (kind) =>
         new TermInRules(
           `${PREFIX}:term/in-rules/${kind.name}`,
@@ -174,9 +181,18 @@ export const register = (game: Game): void => {
       termIs(RightOfPassageTerm) as any,
       new Effect(
         (term: Term): boolean =>
-          eitherKnows(term, MapMaking) &&
-          (haveEmbassy(term.from(), term.to()) ||
-            haveEmbassy(term.to(), term.from()))
+          eitherKnows(term, MapMaking) && eitherHasEmbassy(term)
+      )
+    ),
+    // The same, between two at peace.
+    new TermAvailable(
+      `${PREFIX}:term/available/mutual-protection`,
+      termIs(MutualProtectionTerm) as any,
+      new Effect(
+        (term: Term): boolean =>
+          eitherKnows(term, Nationalism) &&
+          eitherHasEmbassy(term) &&
+          atPeace(dependencies, term.from(), term.to())
       )
     ),
     // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
@@ -206,6 +222,40 @@ export const register = (game: Game): void => {
             ['broke-passage', 'broke-passage-with-another'].some((cause) =>
               remembers(game, player, term.to(), cause)
             ))
+          ? { reason: 'hostile', term }
+          : null;
+      })
+    ),
+    // It fights only for one it likes, that has kept such a pact before, and isn't in a war that this would be a way into.
+    new DealRefused(
+      `${PREFIX}:refused/mutual-protection`,
+      new Effect((deal: Deal, player: Player): Refusal | null => {
+        const term = deal
+          .terms(player)
+          .find((term) => term instanceof MutualProtectionTerm);
+
+        if (term === undefined || isHuman(player, game.clients)) {
+          return null;
+        }
+
+        const other = term.to();
+
+        return !['gracious', 'polite'].includes(
+          attitudeLevel(attitudeOf(game, player, other))
+        ) ||
+          ['broke-protection', 'broke-protection-with-another'].some((cause) =>
+            remembers(game, player, other, cause)
+          ) ||
+          game.players
+            .entries()
+            .some(
+              (third) =>
+                third !== player &&
+                third !== other &&
+                !isBarbarian(third) &&
+                atWar(dependencies, other, third) &&
+                !atWar(dependencies, player, third)
+            )
           ? { reason: 'hostile', term }
           : null;
       })

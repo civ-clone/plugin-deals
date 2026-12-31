@@ -55,6 +55,9 @@ import { register as registerMaps } from '@civ-clone/base-deal-term-maps/registe
 import { raisedIn, registerTable } from './table';
 import { Stance } from '@civ-clone/base-diplomacy/lib/stance';
 
+// Whether `term` puts an end to a war. A treaty that runs, such as a mutual protection pact, is signed at peace.
+const endsWar = (term: Term): boolean => term.isTreaty() && !term.runs();
+
 /** How many deals a leader hears from a person before it has had enough of them. It gets over one of them each turn. */
 export const PATIENCE = 4;
 
@@ -352,8 +355,11 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
             meeting === null
               ? { hostile: false, sham: false, tribute: 0 }
               : stanceOf(meeting),
-          gives = deal.terms(player).some((term) => !term.isTreaty()),
-          ends = deal.terms().some((term) => term.isTreaty());
+          // A treaty that runs asks something of whoever signs it, as anything given does.
+          gives = deal
+            .terms(player)
+            .some((term) => !term.isTreaty() || term.runs()),
+          ends = deal.terms().some(endsWar);
 
         // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
         if (
@@ -408,7 +414,7 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
       new Effect(
         (deal: Deal): boolean =>
           !deal.terms().some((term) => term.runs()) ||
-          deal.terms().some((term) => term.isTreaty()) ||
+          deal.terms().some(endsWar) ||
           !atWarWith(deal.by(), deal.other())
       )
     ),

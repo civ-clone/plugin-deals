@@ -125,6 +125,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.GoldTerm': 'Gold',
   'Deals.name.JointResearchTerm': 'Gold each turn for joint research',
   'Deals.name.MapsTerm': 'World map',
+  'Deals.name.MutualProtectionTerm': 'A mutual protection pact',
   'Deals.name.PeaceTerm': 'Peace',
   'Deals.name.RightOfPassageTerm': 'Right of passage',
   'Deals.name.UnitTerm': '{{unit}}',
@@ -146,6 +147,7 @@ i18next.addResources('en', 'default', {
   'Deals.words.JointResearchTerm':
     '{{count}} gold each turn towards joint research',
   'Deals.words.MapsTerm': 'a map of the world',
+  'Deals.words.MutualProtectionTerm': 'a mutual protection pact',
   'Deals.words.PeaceTerm': 'peace',
   'Deals.words.RightOfPassageTerm': 'a right of passage through our land',
   'Deals.words.RightOfPassageTerm-asked':
