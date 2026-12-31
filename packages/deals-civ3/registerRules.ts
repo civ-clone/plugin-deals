@@ -2,6 +2,7 @@
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
 import '@civ-clone/base-deal-term-alliance-against/registerRules';
+import '@civ-clone/base-deal-term-contact/registerRules';
 import '@civ-clone/base-deal-term-embargo/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-resource/registerRules';
@@ -32,6 +33,7 @@ import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { helpedAgainst } from '@civ-clone/civ3/diplomacy/lib/protection';
 import { alliancesAgainst } from '@civ-clone/base-deal-term-alliance-against/allies';
+import ContactTerm from '@civ-clone/base-deal-term-contact/ContactTerm';
 import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
 import { embargoesOn } from '@civ-clone/base-deal-term-embargo/embargoes';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
@@ -103,6 +105,14 @@ export const LENT_FOR = 0.35;
 
 /** What a leader would want for its last, which it won't lend at all. */
 const PRICELESS = 100000;
+
+/**
+ * What it's worth to meet somebody, and what a leader wants for introducing them. Less than an embassy (`EMBASSY_WORTH`), or
+ *  the many a leader could introduce would be all a computer player ever asked it for.
+ */
+export const CONTACT_WORTH = 25;
+
+export const CONTACT_COST = 12;
 
 /**
  * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
@@ -227,6 +237,7 @@ export const register = (game: Game): void => {
     ),
     ...[
       AllianceAgainstTerm,
+      ContactTerm,
       EmbargoTerm,
       EmbassyTerm,
       MutualProtectionTerm,
@@ -310,6 +321,17 @@ export const register = (game: Game): void => {
           ? 0 - warWith(against)
           : 0;
       })
+    ),
+    new TermValue(
+      `${PREFIX}:term/value/contact`,
+      termIs(ContactTerm) as any,
+      new Effect((term: Term, player: Player): number =>
+        player === term.to()
+          ? CONTACT_WORTH
+          : player === term.from()
+          ? 0 - CONTACT_COST
+          : 0
+      )
     ),
     // Only somebody at war gains by it, and only from somebody who isn't, nor has agreed to one already: they trade nothing
     //  with their enemy as it is, and give nothing up.
@@ -395,12 +417,15 @@ export const register = (game: Game): void => {
         };
       })
     ),
-    // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
+    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway. Whom one of them
+    //  has met and the other hasn't is there for both to see, as in the game, though an embargo on them says less.
     new TermAsked(
-      `${PREFIX}:term/asked/treaties`,
+      `${PREFIX}:term/asked/once-agreed`,
       new Criterion(
         (from: Player, to: Player, kind: unknown): boolean =>
-          kind === EmbassyTerm || kind === RightOfPassageTerm
+          kind === ContactTerm ||
+          kind === EmbassyTerm ||
+          kind === RightOfPassageTerm
       ) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
         choicesOf(from, to, kind, game.rules)

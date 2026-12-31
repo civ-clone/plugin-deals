@@ -85,6 +85,7 @@ module.exports = (webRenderer) => {
     'core-agreement',
     'base-agreement-ends-at-war',
     'base-deal-term-city',
+    'base-deal-term-contact',
     'base-deal-term-embassy',
     'base-deal-term-gold-each-turn',
     'base-deal-term-joint-research',

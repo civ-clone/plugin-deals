@@ -116,6 +116,7 @@ i18next.addResources('en', 'default', {
   'Deals.kind.UnitTerm': 'Units',
   'Deals.kind.WarTerm': 'War',
   'Deals.kind.AllianceAgainstTerm': 'Military alliances',
+  'Deals.kind.ContactTerm': 'Communications',
   'Deals.kind.EmbargoTerm': 'Trade embargoes',
 
   'Deals.name.AdvanceTerm': '{{advance}}',
@@ -123,6 +124,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.AllianceTerm': 'An alliance',
   'Deals.name.CeasefireTerm': 'A ceasefire',
   'Deals.name.CityTerm': '{{city}}',
+  'Deals.name.ContactTerm': 'Communications with the {{with}}',
   'Deals.name.EmbargoTerm': 'A trade embargo on the {{against}}',
   'Deals.name.EmbassyTerm': 'An embassy',
   'Deals.name.EndTreatyTerm': 'An end to the treaty with the {{with}}',
@@ -145,6 +147,7 @@ i18next.addResources('en', 'default', {
   'Deals.words.CityTerm': 'our city {{city}}',
   'Deals.words.CityTerm-asked': 'your city {{city}}',
   'Deals.words.CityTerm-theirs': 'their city {{city}}',
+  'Deals.words.ContactTerm': 'communications with the {{with}}',
   'Deals.words.EmbargoTerm': 'a trade embargo on the {{against}}',
   'Deals.words.EmbassyTerm': 'an embassy in our capital',
   'Deals.words.EmbassyTerm-asked': 'an embassy in your capital',

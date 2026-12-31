@@ -3,11 +3,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.EMBARGO_COST = exports.EMBARGO_WORTH = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
+exports.register = exports.EMBARGO_COST = exports.EMBARGO_WORTH = exports.CONTACT_COST = exports.CONTACT_WORTH = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-embassy/registerRules");
 require("@civ-clone/base-deal-term-alliance-against/registerRules");
+require("@civ-clone/base-deal-term-contact/registerRules");
 require("@civ-clone/base-deal-term-embargo/registerRules");
 require("@civ-clone/base-deal-term-mutual-protection/registerRules");
 require("@civ-clone/base-deal-term-resource/registerRules");
@@ -28,6 +29,7 @@ const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValu
 const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 const protection_1 = require("@civ-clone/civ3/diplomacy/lib/protection");
 const allies_1 = require("@civ-clone/base-deal-term-alliance-against/allies");
+const ContactTerm_1 = __importDefault(require("@civ-clone/base-deal-term-contact/ContactTerm"));
 const EmbargoTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embargo/EmbargoTerm"));
 const embargoes_1 = require("@civ-clone/base-deal-term-embargo/embargoes");
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
@@ -81,6 +83,12 @@ exports.WAR_CITIES = 12;
 exports.LENT_FOR = 0.35;
 /** What a leader would want for its last, which it won't lend at all. */
 const PRICELESS = 100000;
+/**
+ * What it's worth to meet somebody, and what a leader wants for introducing them. Less than an embassy (`EMBASSY_WORTH`), or
+ *  the many a leader could introduce would be all a computer player ever asked it for.
+ */
+exports.CONTACT_WORTH = 25;
+exports.CONTACT_COST = 12;
 /**
  * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
  *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
@@ -146,6 +154,7 @@ const register = (game) => {
     // Everybody researches alone.
     new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[
         AllianceAgainstTerm_1.default,
+        ContactTerm_1.default,
         EmbargoTerm_1.default,
         EmbassyTerm_1.default,
         MutualProtectionTerm_1.default,
@@ -183,7 +192,11 @@ const register = (game) => {
             : player === term.from() && !(0, standing_1.atWar)(dependencies, player, against)
                 ? 0 - warWith(against)
                 : 0;
-    })), 
+    })), new TermValue_1.default(`${PREFIX}:term/value/contact`, (0, criteria_1.termIs)(ContactTerm_1.default), new Effect_1.default((term, player) => player === term.to()
+        ? exports.CONTACT_WORTH
+        : player === term.from()
+            ? 0 - exports.CONTACT_COST
+            : 0)), 
     // Only somebody at war gains by it, and only from somebody who isn't, nor has agreed to one already: they trade nothing
     //  with their enemy as it is, and give nothing up.
     new TermValue_1.default(`${PREFIX}:term/value/embargo`, (0, criteria_1.termIs)(EmbargoTerm_1.default), new Effect_1.default((term, player) => {
@@ -235,8 +248,11 @@ const register = (game) => {
                 : {}),
         };
     })), 
-    // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
-    new TermAsked_1.default(`${PREFIX}:term/asked/treaties`, new Criterion_1.default((from, to, kind) => kind === EmbassyTerm_1.default || kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
+    // Each is asked for as soon as it can be agreed, which the advances on the table tell a player anyway. Whom one of them
+    //  has met and the other hasn't is there for both to see, as in the game, though an embargo on them says less.
+    new TermAsked_1.default(`${PREFIX}:term/asked/once-agreed`, new Criterion_1.default((from, to, kind) => kind === ContactTerm_1.default ||
+        kind === EmbassyTerm_1.default ||
+        kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
         .filter(isAvailable)
         .map((term) => ({ term, most: null })))), 
     // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.

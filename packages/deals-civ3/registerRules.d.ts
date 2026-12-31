@@ -1,6 +1,7 @@
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
 import '@civ-clone/base-deal-term-alliance-against/registerRules';
+import '@civ-clone/base-deal-term-contact/registerRules';
 import '@civ-clone/base-deal-term-embargo/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-resource/registerRules';
@@ -25,6 +26,12 @@ export declare const WAR_CITIES = 12;
  *  it's told.
  */
 export declare const LENT_FOR = 0.35;
+/**
+ * What it's worth to meet somebody, and what a leader wants for introducing them. Less than an embassy (`EMBASSY_WORTH`), or
+ *  the many a leader could introduce would be all a computer player ever asked it for.
+ */
+export declare const CONTACT_WORTH = 25;
+export declare const CONTACT_COST = 12;
 /**
  * What it is worth to somebody at war that another stops trading with their enemy, and what it costs whoever does: 3 gold
  *  a turn, and 1. Far enough apart for two leaders to agree on what's paid.
