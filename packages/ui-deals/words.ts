@@ -1,5 +1,5 @@
 import type { OfferedTold } from '@civ-clone/deals/between';
-import type { Row } from '@civ-clone/deals/rows';
+import type { Row, RowOffered } from '@civ-clone/deals/rows';
 import { advanceName } from '@civ-clone/ui-client/lib/advances';
 import { t } from 'i18next';
 
@@ -103,6 +103,17 @@ const sayAs = (
       .join('-')}`,
     { ...Object.fromEntries(said), ...asText }
   );
+};
+
+/** What the player is warned of before they agree to `row`, or `null` where it breaks nothing. */
+export const breaksWords = ({ breaks = [] }: RowOffered): string | null => {
+  const names = breaks.map((name) =>
+    t(`${name}.plural`, { defaultValue: name, ns: 'civilization' })
+  );
+
+  return names.length === 0
+    ? null
+    : t('Deals.breaks', { nations: names.join(', '), ...asText });
 };
 
 /** `rows`, whoever gives them, one after another, as the player is told of them: "5 gold each turn and their map". */

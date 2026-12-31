@@ -24,6 +24,7 @@ export type Row = {
 export type RowOffered = Row & {
   most: number | null;
   size?: number;
+  breaks?: string[];
 };
 /** What is put: rows by their ids, with how much of those that are amounts. */
 export type Put = {

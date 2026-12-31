@@ -18,6 +18,7 @@ const ProposeDeal_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotia
 const Resolution_1 = __importDefault(require("@civ-clone/core-diplomacy/Proposal/Resolution"));
 const TableDeal_1 = __importDefault(require("./TableDeal"));
 const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
+const TermBreaks_1 = __importDefault(require("./Rules/TermBreaks"));
 const Terminate_1 = __importDefault(require("@civ-clone/core-diplomacy/Negotiation/Terminate"));
 const Unit_1 = __importDefault(require("@civ-clone/core-unit/Unit"));
 const reply_1 = require("./reply");
@@ -46,6 +47,13 @@ keyOf = (value) => {
         : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
 };
 const sizeOf = (game, city) => { var _a, _b; return (_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 1; };
+// Whom `player` would break an agreement with by any of `terms`, for its row.
+const breaksOf = (game, terms, player) => {
+    const names = new Set(terms
+        .flatMap((term) => game.rules.process(TermBreaks_1.default, term, player).flat())
+        .map(nameOf));
+    return names.size === 0 ? {} : { breaks: [...names] };
+};
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 const perTurnOf = (game, player, other) => ({
     own: (0, gold_1.goldPerTurn)(game, player),
@@ -104,6 +112,7 @@ const offersOf = (game, player, other, { mayAsk = () => true, putAs, standing, }
                         (terms[0].from() === player || (0, knows_1.knowsOf)(game, player, other))
                         ? { size: sizeOf(game, terms[0].city()) }
                         : {}),
+                    ...breaksOf(game, terms, player),
                 },
                 terms,
             });

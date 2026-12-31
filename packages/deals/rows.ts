@@ -17,6 +17,7 @@ import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import TableDeal from './TableDeal';
 import Term from '@civ-clone/core-deal/Term';
 import TermAsked from './Rules/TermAsked';
+import TermBreaks from './Rules/TermBreaks';
 import Terminate from '@civ-clone/core-diplomacy/Negotiation/Terminate';
 import Unit from '@civ-clone/core-unit/Unit';
 import { blankIn, ownFailure, replyWith, sameIn } from './reply';
@@ -44,7 +45,12 @@ export type Row = {
 };
 
 /** One that can be put: with the most there is, where it's an amount and the player knows, and the size of a city of theirs or, with an embassy, the other's. */
-export type RowOffered = Row & { most: number | null; size?: number };
+export type RowOffered = Row & {
+  most: number | null;
+  size?: number;
+  // Whom the player would break an agreement with by it, by civilization, where there's anybody (`TermBreaks`).
+  breaks?: string[];
+};
 
 /** What is put: rows by their ids, with how much of those that are amounts. */
 export type Put = { id: string; amount?: number };
@@ -108,6 +114,21 @@ const nameOf = (value: unknown): string =>
 
 const sizeOf = (game: Game, city: City): number =>
   game.cityGrowth.getBy('city', city)[0]?.size() ?? 1;
+
+// Whom `player` would break an agreement with by any of `terms`, for its row.
+const breaksOf = (
+  game: Game,
+  terms: Term[],
+  player: Player
+): Pick<RowOffered, 'breaks'> => {
+  const names = new Set(
+    terms
+      .flatMap((term) => game.rules.process(TermBreaks, term, player).flat())
+      .map(nameOf)
+  );
+
+  return names.size === 0 ? {} : { breaks: [...names] };
+};
 
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
 export const perTurnOf = (
@@ -198,6 +219,7 @@ export const offersOf = (
             (terms[0].from() === player || knowsOf(game, player, other))
               ? { size: sizeOf(game, terms[0].city()) }
               : {}),
+            ...breaksOf(game, terms, player),
           },
           terms,
         });

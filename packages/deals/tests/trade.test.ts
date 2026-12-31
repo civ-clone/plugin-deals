@@ -11,6 +11,7 @@ import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
 import Term from '@civ-clone/core-deal/Term';
 import TermChoices from '@civ-clone/core-deal/Rules/TermChoices';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
@@ -206,6 +207,39 @@ describe('computer players', (): void => {
     );
 
     await lookForDeals(game, players[0]);
+    expect(knows(players[0], Bronze)).equal(true);
+  });
+
+  it('put no treaty of a kind they don’t exchange', async (): Promise<void> => {
+    const { game, players, knows } = setUp([500, 0], [[], [Bronze]]);
+
+    // Worth more to each than the advance.
+    class PactTerm extends Term {
+      isTreaty(): boolean {
+        return true;
+      }
+
+      isSameAs(other: Term): boolean {
+        return other instanceof PactTerm && other.from() === this.from();
+      }
+    }
+
+    game.classes.register(PactTerm as any);
+    game.rules.register(
+      new TermInRules(kindIs(PactTerm), new Effect((): boolean => true)),
+      new TermChoices(
+        choosing(PactTerm),
+        new Effect((from: Player, to: Player): Term[] => [
+          new PactTerm(from, to),
+        ])
+      ),
+      new TermValue(termIs(PactTerm), new Effect((): number => 400)),
+      new TermCarriedOut(termIs(PactTerm), new Effect((): void => {}))
+    );
+
+    const deal = await lookForDeals(game, players[0]);
+
+    expect(deal?.terms().some((term) => term.isTreaty())).equal(false);
     expect(knows(players[0], Bronze)).equal(true);
   });
 

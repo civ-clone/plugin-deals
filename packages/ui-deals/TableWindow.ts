@@ -10,7 +10,7 @@ import type { TableSession } from './session';
 import Window from '@civ-clone/ui-component-window/Window';
 import { button } from '@civ-clone/ui-component-button/button';
 import { h } from '@civ-clone/ui-widgets/lib/html';
-import { kindName, rowName, theirWords } from './words';
+import { breaksWords, kindName, rowName, theirWords } from './words';
 import { s } from '@dom111/element';
 import { yieldIcon } from '@civ-clone/ui-city/components/lib/cityYields';
 import { t } from 'i18next';
@@ -404,6 +404,10 @@ export class TableWindow extends Window {
       `<section class="deals-side deals-${side}" aria-labelledby="deals-${side}"></section>`,
       element(`<h3 id="deals-${side}"></h3>`, title),
       this.#onTable(side, title),
+      ...this.#model!.on(side)
+        .map(breaksWords)
+        .filter((words): words is string => words !== null)
+        .map((words) => element('<p class="deals-breaks"></p>', words)),
       this.#toAdd(side)
     );
   }
