@@ -645,6 +645,15 @@ describe('an audience under Civilization III', (): void => {
     expect(await ask()).equal('Decline');
     remember(game, computer, person, 'test', -30);
 
+    const elsewhere = 'broke-passage-with-another';
+
+    remember(game, computer, person, elsewhere, 1);
+    expect(await ask()).equal('Decline');
+    game.interactions
+      .entries()
+      .filter((entry) => (entry as any).cause?.() === elsewhere)
+      .forEach((entry) => game.interactions.unregister(entry));
+
     expect(await ask()).equal('Accept');
     expect(letsThrough(game, computer, person)).equal(true);
     expect(letsThrough(game, person, computer)).equal(false);

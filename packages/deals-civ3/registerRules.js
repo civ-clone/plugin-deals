@@ -94,14 +94,15 @@ const register = (game) => {
     new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) &&
         (haveEmbassy(term.from(), term.to()) ||
             haveEmbassy(term.to(), term.from())))), 
-    // Whatever it's offered, it lets nobody it can't stand through its land.
+    // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
     new DealRefused_1.default(`${PREFIX}:refused/right-of-passage`, new Effect_1.default((deal, player) => {
         const term = deal
             .terms(player)
             .find((term) => term instanceof RightOfPassageTerm_1.default);
         return term !== undefined &&
             !(0, isHuman_1.default)(player, game.clients) &&
-            (0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, term.to())) === 'furious'
+            ((0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, term.to())) === 'furious' ||
+                ['broke-passage', 'broke-passage-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, term.to(), cause)))
             ? { reason: 'hostile', term: null }
             : null;
     })), 

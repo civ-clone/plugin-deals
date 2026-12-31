@@ -8,6 +8,7 @@ import {
   attitudeLevel,
   attitudeOf,
   remember,
+  remembers,
 } from '@civ-clone/civ3/diplomacy/lib/attitude';
 import {
   atPeace,
@@ -166,7 +167,7 @@ export const register = (game: Game): void => {
             haveEmbassy(term.to(), term.from()))
       )
     ),
-    // Whatever it's offered, it lets nobody it can't stand through its land.
+    // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
     new DealRefused(
       `${PREFIX}:refused/right-of-passage`,
       new Effect((deal: Deal, player: Player): Refusal | null => {
@@ -176,7 +177,10 @@ export const register = (game: Game): void => {
 
         return term !== undefined &&
           !isHuman(player, game.clients) &&
-          attitudeLevel(attitudeOf(game, player, term.to())) === 'furious'
+          (attitudeLevel(attitudeOf(game, player, term.to())) === 'furious' ||
+            ['broke-passage', 'broke-passage-with-another'].some((cause) =>
+              remembers(game, player, term.to(), cause)
+            ))
           ? { reason: 'hostile', term: null }
           : null;
       })
