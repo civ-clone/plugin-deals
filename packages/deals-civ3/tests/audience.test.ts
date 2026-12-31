@@ -43,6 +43,11 @@ import { dealBetween } from '@civ-clone/deals/trade';
 import { hasEmbassy } from '@civ-clone/base-diplomacy/lib/embassy';
 import { letsThrough } from '@civ-clone/base-deal-term-right-of-passage/letsThrough';
 import registerEmbassy from '@civ-clone/base-deal-term-embassy/registerRules';
+import DealRefused from '@civ-clone/deals/Rules/DealRefused';
+import DealValid from '@civ-clone/core-deal/Rules/DealValid';
+import Never from '@civ-clone/core-diplomacy/Expiries/Never';
+import Vendetta from '@civ-clone/library-diplomacy/Declarations/Vendetta';
+import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerMutualProtection from '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import { protects } from '@civ-clone/base-deal-term-mutual-protection/protectors';
 import registerRightOfPassage from '@civ-clone/base-deal-term-right-of-passage/registerRules';
@@ -896,6 +901,15 @@ describe('an audience under Civilization III', (): void => {
       forget(broke);
     }
 
+    // Everybody is at war with the barbarians.
+    const barbarians = new Player(game.rules);
+
+    barbarians.setCivilization(new Barbarian());
+    game.players.register(barbarians);
+    declareWar(dependencies, barbarians, person);
+    feel(-1);
+    expect(answer()).equal('agreed');
+
     // A war of the person's that it isn't in, and one that it is.
     const third = new Player(game.rules);
 
@@ -910,6 +924,40 @@ describe('an audience under Civilization III', (): void => {
     declareWar(dependencies, third, computer);
     feel(-1);
     expect(answer()).equal('agreed');
+  });
+
+  it('has nobody sign one with whoever they’ll never forgive, or are at war with', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set,
+      dependencies = dependenciesOf(game),
+      pact = (): Deal =>
+        new Deal(
+          person,
+          computer,
+          new MutualProtectionTerm(person, computer),
+          new MutualProtectionTerm(computer, person)
+        ),
+      // What the rules shared with the other games make of it, whatever this one's own do.
+      hostile = (): boolean =>
+        game.rules
+          .get(DealRefused)
+          .filter((rule) => rule.id() === 'deals-civ3:refused/hostile')
+          .some((rule) => rule.process(pact(), computer) !== null),
+      together = (): boolean =>
+        game.rules.process(DealValid, pact(), null).every((answer) => answer);
+
+    expect([hostile(), together()]).eql([false, true]);
+
+    const vendetta = new Vendetta(computer, person, new Never(), game.rules);
+
+    game.interactions.register(vendetta);
+    expect([hostile(), together()]).eql([true, true]);
+    vendetta.expire(computer);
+    expect(hostile()).equal(false);
+
+    declareWar(dependencies, person, computer);
+    // No peace comes with it, though both sign it.
+    expect([hostile(), together()]).eql([true, false]);
   });
 
   it('has a person sign one at the table, which binds both', async (): Promise<void> => {

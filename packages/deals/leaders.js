@@ -179,7 +179,11 @@ const registerLeaders = (game, leaders) => {
     })), new DealRefused_1.default(`${prefix}:refused/hostile`, new Effect_1.default((deal, player) => {
         const other = deal.players().find((one) => one !== player), meeting = heldWith(player), { hostile, sham, tribute } = meeting === null
             ? { hostile: false, sham: false, tribute: 0 }
-            : stanceOf(meeting), gives = deal.terms(player).some((term) => !term.isTreaty()), ends = deal.terms().some(endsWar);
+            : stanceOf(meeting), 
+        // A treaty that runs asks something of whoever signs it, as anything given does.
+        gives = deal
+            .terms(player)
+            .some((term) => !term.isTreaty() || term.runs()), ends = deal.terms().some(endsWar);
         // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
         if (meeting !== null &&
             deal.terms().some((term) => term instanceof PeaceTerm_1.default) &&

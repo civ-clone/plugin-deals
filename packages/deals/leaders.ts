@@ -355,7 +355,10 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
             meeting === null
               ? { hostile: false, sham: false, tribute: 0 }
               : stanceOf(meeting),
-          gives = deal.terms(player).some((term) => !term.isTreaty()),
+          // A treaty that runs asks something of whoever signs it, as anything given does.
+          gives = deal
+            .terms(player)
+            .some((term) => !term.isTreaty() || term.runs()),
           ends = deal.terms().some(endsWar);
 
         // Nor is there peace for the asking: with one it won't forgive, or one it made peace with lately, that has broken it.
