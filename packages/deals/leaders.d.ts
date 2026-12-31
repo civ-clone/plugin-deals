@@ -37,8 +37,8 @@ export interface LeaderRules {
   isFirstPeace?: (peace: Peace) => boolean;
   /**
    * What a leader makes of a deal with a person, once it is made: `over` is what it was handed in gold's worth, less all
-   *  it wanted for what it gave, and `raised` what it had asked for or offered, if the deal answers that. Nothing over
-   *  time is counted, as it can still be broken off.
+   *  it wanted for what it gave, and `raised` what it had asked for or offered that still stood. Nothing over time is
+   *  counted, as it can still be broken off, nor is anything over on a deal the leader put itself: it named the price.
    */
   onDealt?: (
     computer: Player,

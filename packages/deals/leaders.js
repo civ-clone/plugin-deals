@@ -254,12 +254,13 @@ const registerLeaders = (game, leaders) => {
         rules.register(
         // Before it's carried out, as what a thing is worth goes by who has it.
         new BeforeCarriedOut_1.default(`${prefix}:deal/before-carried-out/weigh`, withLeader, new Effect_1.default((proposal) => {
-            var _a, _b;
-            const negotiation = proposal.negotiation(), { computer, person } = sides(negotiation), deal = (_b = (_a = proposal.settled) === null || _a === void 0 ? void 0 : _a.call(proposal)) !== null && _b !== void 0 ? _b : proposal.deal();
+            const negotiation = proposal.negotiation(), { computer, person } = sides(negotiation), deal = proposal.deal();
             during(negotiation, () => {
                 const { losses, now } = (0, worth_1.worthOf)(game, deal, computer);
                 handed.set(proposal, {
-                    over: now - losses * (1 + (0, worth_1.marginWith)(game, computer, person)),
+                    over: proposal.by() === computer
+                        ? 0
+                        : now - losses * (1 + (0, worth_1.marginWith)(game, computer, person)),
                     raised: (0, table_1.raisedIn)(negotiation, computer),
                 });
             });

@@ -21,6 +21,7 @@ import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointRes
 import { MEETING_STEP_RULE } from '@civ-clone/civ3/diplomacy/RuleIds';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import { Navigation } from '@civ-clone/civ3/science/Advances';
+import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
@@ -77,15 +78,17 @@ export const register = (game: Game): void => {
     stance: (computer, person) => stance(dependencies, computer, person),
     // Two civilizations meet in peace here, whoever breaks it.
     isFirstPeace: (peace) => {
-      const [player, other] = peace.players();
+      const [player, other] = peace.players(),
+        between = game.interactions.getByPlayers(player, other);
 
-      return game.interactions
-        .getByPlayers(player, other)
-        .some(
+      return (
+        between.find((interaction) => interaction instanceof Peace) === peace &&
+        between.some(
           (interaction) =>
             interaction instanceof Contact &&
             interaction.when() === peace.when()
-        );
+        )
+      );
     },
     onDealt: (computer, person, over, raised) => {
       // A demand met with something else is met all the same, and is no present.
@@ -95,7 +98,7 @@ export const register = (game: Game): void => {
         return;
       }
 
-      if (raised === null && over > 0) {
+      if (over > 0) {
         remember(
           game,
           computer,

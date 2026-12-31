@@ -17,6 +17,7 @@ const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-j
 const RuleIds_1 = require("@civ-clone/civ3/diplomacy/RuleIds");
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const Advances_1 = require("@civ-clone/civ3/science/Advances");
+const Peace_1 = __importDefault(require("@civ-clone/base-diplomacy-declaration-peace/Peace"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
@@ -63,11 +64,10 @@ const register = (game) => {
         stance: (computer, person) => (0, stance_1.stance)(dependencies, computer, person),
         // Two civilizations meet in peace here, whoever breaks it.
         isFirstPeace: (peace) => {
-            const [player, other] = peace.players();
-            return game.interactions
-                .getByPlayers(player, other)
-                .some((interaction) => interaction instanceof Interactions_1.Contact &&
-                interaction.when() === peace.when());
+            const [player, other] = peace.players(), between = game.interactions.getByPlayers(player, other);
+            return (between.find((interaction) => interaction instanceof Peace_1.default) === peace &&
+                between.some((interaction) => interaction instanceof Interactions_1.Contact &&
+                    interaction.when() === peace.when()));
         },
         onDealt: (computer, person, over, raised) => {
             // A demand met with something else is met all the same, and is no present.
@@ -75,7 +75,7 @@ const register = (game) => {
                 (0, attitude_1.remember)(game, computer, person, 'tribute', TRIBUTE);
                 return;
             }
-            if (raised === null && over > 0) {
+            if (over > 0) {
                 (0, attitude_1.remember)(game, computer, person, 'gifts', 0 - Math.floor(over / exports.GIFT_FOR_ONE));
             }
         },

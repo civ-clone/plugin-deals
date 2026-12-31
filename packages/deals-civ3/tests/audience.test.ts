@@ -27,6 +27,8 @@ import { declareWar } from '@civ-clone/civ3/diplomacy/lib/declareWar';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { stance } from '@civ-clone/civ3/diplomacy/lib/stance';
+import TableDeal from '@civ-clone/deals/TableDeal';
+import Cost from '@civ-clone/core-science/Rules/Cost';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -410,6 +412,74 @@ describe('an audience under Civilization III', (): void => {
     expect(await put(set, ...peaceBetween(set))).equal('Accept');
 
     at(60);
+    declareWar(dependencies, computer, person);
+    expect(await put(set, ...peaceBetween(set))).equal('Decline');
+  });
+
+  it('doesn’t take what a leader asked for itself as a present', async (): Promise<void> => {
+    const set = setUp({ hostile: true }),
+      { dependencies, game, person, computer } = set;
+
+    // Dearer than any price it would name, and all there is to pay it with.
+    game.advances.register(Navigation);
+    game.rules.register(new Cost(new Effect((): number => 5000) as any));
+    game.playerResearch.getByPlayer(person).addAdvance(Navigation);
+    game.playerTreasuries.getByPlayerAndType(person, Gold).set(1);
+    declareWar(dependencies, computer, person);
+
+    const negotiation = new OpenedTalks(person, computer, game.rules),
+      say = async (step: IAction): Promise<IAction> => {
+        negotiation.proceed(step);
+
+        if (step instanceof Resolution) {
+          await step.proposal().resolve(step);
+        }
+
+        return step;
+      };
+
+    await say(negotiation.nextSteps()[0]);
+    await say(negotiation.nextSteps()[0]);
+    await say(
+      replyWith(
+        new Deal(person, computer, ...peaceBetween(set)),
+        negotiation.nextSteps(),
+        game.rules
+      ) as IAction
+    );
+
+    // It may turn what was put down before it names its own.
+    let counter = await say(negotiation.nextSteps()[0]);
+
+    if (!(counter instanceof TableDeal)) {
+      counter = await say(
+        negotiation
+          .nextSteps()
+          .find((step) => step instanceof TableDeal && step.by() === computer)!
+      );
+    }
+
+    expect((counter as TableDeal).by()).equal(computer);
+    expect(
+      (counter as TableDeal)
+        .deal()
+        .terms(person)
+        .map((term) => term.constructor.name)
+    ).include('AdvanceTerm');
+    await say(negotiation.nextSteps().find((step) => step instanceof Accept)!);
+
+    expect(atPeace(dependencies, person, computer)).equal(true);
+    expect(held(set, 'gifts')).equal(0);
+  });
+
+  it('counts only the peace two met in as that, whatever they make on the same turn', async (): Promise<void> => {
+    const set = setUp(),
+      { at, dependencies, person, computer } = set;
+
+    declareWar(dependencies, computer, person);
+    expect(await put(set, ...peaceBetween(set))).equal('Accept');
+
+    at(52);
     declareWar(dependencies, computer, person);
     expect(await put(set, ...peaceBetween(set))).equal('Decline');
   });

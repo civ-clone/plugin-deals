@@ -92,8 +92,8 @@ export interface LeaderRules {
   isFirstPeace?: (peace: Peace) => boolean;
   /**
    * What a leader makes of a deal with a person, once it is made: `over` is what it was handed in gold's worth, less all
-   *  it wanted for what it gave, and `raised` what it had asked for or offered, if the deal answers that. Nothing over
-   *  time is counted, as it can still be broken off.
+   *  it wanted for what it gave, and `raised` what it had asked for or offered that still stood. Nothing over time is
+   *  counted, as it can still be broken off, nor is anything over on a deal the leader put itself: it named the price.
    */
   onDealt?: (
     computer: Player,
@@ -495,13 +495,16 @@ export const registerLeaders = (game: Game, leaders: LeaderRules): void => {
         new Effect((proposal: any): void => {
           const negotiation = proposal.negotiation() as Negotiation,
             { computer, person } = sides(negotiation),
-            deal: Deal = proposal.settled?.() ?? proposal.deal();
+            deal: Deal = proposal.deal();
 
           during(negotiation, (): void => {
             const { losses, now } = worthOf(game, deal, computer);
 
             handed.set(proposal, {
-              over: now - losses * (1 + marginWith(game, computer, person)),
+              over:
+                proposal.by() === computer
+                  ? 0
+                  : now - losses * (1 + marginWith(game, computer, person)),
               raised: raisedIn(negotiation, computer),
             });
           });
