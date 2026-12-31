@@ -1506,6 +1506,7 @@ describe('an audience under Civilization III', (): void => {
 
     expect(valueOf(lent(Wine), person, game.rules)).equal(LENGTH);
     expect(termWorth(game, lent(Wine), computer)).equal(-7);
+    expect(termWorth(game, lent(Wine, 2), computer)).equal(-14);
     expect(
       judge(game, new Deal(computer, person, lent(Wine)), computer)
     ).include({ answer: 'short' });
