@@ -1,6 +1,8 @@
 import {
   GIFT_FOR_ONE,
   LENGTH,
+  EMBARGO_COST,
+  EMBARGO_WORTH,
   LENT_FOR,
   MARGIN_FOR_ATTITUDE,
   register,
@@ -43,6 +45,9 @@ import { termWorth } from '@civ-clone/deals/worth';
 import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
+import registerEmbargo from '@civ-clone/base-deal-term-embargo/registerRules';
+import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
+import { isEmbargoed } from '@civ-clone/base-deal-term-embargo/embargoes';
 import ResourceTerm from '@civ-clone/base-deal-term-resource/ResourceTerm';
 import networkOf from '@civ-clone/civ3/resources/lib/network';
 import { Dyes, Iron, Wine } from '@civ-clone/civ3/world/TerrainFeatures';
@@ -139,6 +144,7 @@ const setUp = ({
   registerJointResearch(game);
   registerEmbassy(game);
   registerAllianceAgainst(game);
+  registerEmbargo(game);
   registerMutualProtection(game);
   registerRightOfPassage(game);
   registerCiv3(game);
@@ -1433,6 +1439,82 @@ describe('an audience under Civilization III', (): void => {
         ?.terms()
         .map((term) => term.constructor.name)
     ).include('RightOfPassageTerm');
+  });
+
+  const embargo = (one: Player, two: Player, against: Player): Deal =>
+    new Deal(
+      one,
+      two,
+      new EmbargoTerm(one, two, against),
+      new EmbargoTerm(two, one, against)
+    );
+
+  it('has embargoes with Nationalism, and none on a barbarian', async (): Promise<void> => {
+    const { computer, game, person, third } = withThird(),
+      why = (): string | undefined =>
+        checkDeal(embargo(person, computer, third), game.rules)?.reason;
+
+    expect(why()).equal('unavailable');
+    game.playerResearch.getByPlayer(computer).addAdvance(Nationalism);
+    expect(why()).equal(undefined);
+    third.setCivilization(new Barbarian());
+    expect(why()).equal('unavailable');
+  });
+
+  it('has a leader join an embargo on one it likes less, for gold unless it’s at war with them', async (): Promise<void> => {
+    const { computer, dependencies, feel, game, person, third } = withThird(),
+      deal = embargo(person, computer, third),
+      worth = (term: Term, player: Player): number =>
+        valueOf(term, player, game.rules);
+
+    game.playerResearch.getByPlayer(person).addAdvance(Nationalism);
+    feel(computer, person, -5);
+    feel(computer, third, 5);
+    expect(judge(game, deal, computer).answer).equal('short');
+    expect(deal.terms().map((term) => worth(term, computer))).eql([
+      0,
+      -EMBARGO_COST,
+    ]);
+
+    // Who left an alliance is only kept out of the next one of those.
+    remember(game, computer, person, 'broke-alliance-with-another', 2);
+    feel(computer, person, -5);
+    expect(judge(game, deal, computer).answer).equal('short');
+
+    feel(computer, third, -5);
+    expect(judge(game, deal, computer).answer).equal('refused');
+    feel(computer, third, 5);
+    feel(computer, person, 3);
+    expect(judge(game, deal, computer).answer).equal('refused');
+    feel(computer, person, -5);
+
+    declareWar(dependencies, third, computer);
+    expect(deal.terms().map((term) => worth(term, computer))).eql([
+      EMBARGO_WORTH,
+      0,
+    ]);
+    expect(judge(game, deal, computer).answer).equal('agreed');
+  });
+
+  it('has computer players at war agree on one', async (): Promise<void> => {
+    const { computer, dependencies, feel, game, person, third } =
+      withThird(false);
+
+    [person, computer].forEach((player) => {
+      declareWar(dependencies, third, player);
+      game.playerResearch.getByPlayer(player).addAdvance(Nationalism);
+    });
+    feel(computer, person, -5);
+    feel(person, computer, -5);
+
+    const deal = dealBetween(game, person, computer)!;
+
+    expect(deal.terms().map((term) => term.constructor.name)).eql([
+      'EmbargoTerm',
+      'EmbargoTerm',
+    ]);
+    await carryOut(deal, game.rules);
+    expect(isEmbargoed(game, third, computer)).equal(true);
   });
 
   // The computer has a capital joined to the person's by Airports, with Wine three times and Iron once by it. Theirs makes

@@ -3,11 +3,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
+exports.register = exports.EMBARGO_COST = exports.EMBARGO_WORTH = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-embassy/registerRules");
 require("@civ-clone/base-deal-term-alliance-against/registerRules");
+require("@civ-clone/base-deal-term-embargo/registerRules");
 require("@civ-clone/base-deal-term-mutual-protection/registerRules");
 require("@civ-clone/base-deal-term-resource/registerRules");
 require("@civ-clone/base-deal-term-right-of-passage/registerRules");
@@ -21,11 +22,13 @@ const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Pr
 const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
+const AgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-against/AgainstTerm"));
 const AllianceAgainstTerm_1 = __importDefault(require("@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const Agreement_1 = require("@civ-clone/core-agreement/Agreement");
 const protection_1 = require("@civ-clone/civ3/diplomacy/lib/protection");
 const allies_1 = require("@civ-clone/base-deal-term-alliance-against/allies");
+const EmbargoTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embargo/EmbargoTerm"));
 const MutualProtectionTerm_1 = __importDefault(require("@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm"));
 const ResourceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-resource/ResourceTerm"));
 const lending_1 = require("@civ-clone/base-deal-term-resource/lending");
@@ -76,6 +79,12 @@ exports.WAR_CITIES = 12;
 exports.LENT_FOR = 0.35;
 /** What a leader would want for its last, which it won't lend at all. */
 const PRICELESS = 100000;
+/**
+ * What it is worth to somebody at war that another trades nothing with their enemy, and what it costs whoever does it: 2
+ *  gold a turn, and 1.
+ */
+exports.EMBARGO_WORTH = 2 * exports.LENGTH;
+exports.EMBARGO_COST = exports.LENGTH;
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
 /**
@@ -135,6 +144,7 @@ const register = (game) => {
     // Everybody researches alone.
     new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[
         AllianceAgainstTerm_1.default,
+        EmbargoTerm_1.default,
         EmbassyTerm_1.default,
         MutualProtectionTerm_1.default,
         RightOfPassageTerm_1.default,
@@ -147,9 +157,9 @@ const register = (game) => {
         (0, standing_1.atPeace)(dependencies, term.from(), term.to()))), 
     // Against somebody both have met. That a leader hasn't is only for those with an embassy with it to know: anybody else is
     //  refused.
-    new TermAvailable_1.default(`${PREFIX}:term/available/alliance`, (0, criteria_1.termIs)(AllianceAgainstTerm_1.default), new Effect_1.default((term) => {
+    new TermAvailable_1.default(`${PREFIX}:term/available/against`, new Criterion_1.default((term) => term instanceof AgainstTerm_1.default), new Effect_1.default((term) => {
         const against = term.against();
-        return (eitherKnows(term, Advances_1.Writing) &&
+        return (eitherKnows(term, term instanceof EmbargoTerm_1.default ? Advances_1.Nationalism : Advances_1.Writing) &&
             eitherHasEmbassy(term) &&
             (0, standing_1.atPeace)(dependencies, term.from(), term.to()) &&
             !(0, isBarbarian_1.default)(against) &&
@@ -170,6 +180,17 @@ const register = (game) => {
                 : 0
             : player === term.from() && !(0, standing_1.atWar)(dependencies, player, against)
                 ? 0 - warWith(against)
+                : 0;
+    })), 
+    // Only somebody at war gains by it, and it is trade forgone for anybody who isn't.
+    new TermValue_1.default(`${PREFIX}:term/value/embargo`, (0, criteria_1.termIs)(EmbargoTerm_1.default), new Effect_1.default((term, player) => {
+        const fights = (0, standing_1.atWar)(dependencies, player, term.against());
+        return player === term.to()
+            ? fights
+                ? exports.EMBARGO_WORTH
+                : 0
+            : player === term.from() && !fights
+                ? 0 - exports.EMBARGO_COST
                 : 0;
     })), 
     // A resource is worth 1 gold a turn for each citizen it makes happy, or each city that could build with it, however much
@@ -243,18 +264,19 @@ const register = (game) => {
             ? { reason: 'hostile', term }
             : null;
     })), 
-    // It joins no war beside one it doesn't care for, or known to have left a war of the kind early, nor one on anybody it
-    //  likes as well or has any agreement with, or that it hasn't met.
-    new DealRefused_1.default(`${PREFIX}:refused/alliance`, new Effect_1.default((deal, player) => {
+    // It joins no war or embargo beside one it doesn't care for, nor one on anybody it likes as well or has any agreement
+    //  with, or that it hasn't met, nor a war beside one known to have left another of the kind early.
+    new DealRefused_1.default(`${PREFIX}:refused/against`, new Effect_1.default((deal, player) => {
         const term = deal
             .terms(player)
-            .find((term) => term instanceof AllianceAgainstTerm_1.default);
+            .find((term) => term instanceof AgainstTerm_1.default);
         if (term === undefined || (0, isHuman_1.default)(player, game.clients)) {
             return null;
         }
         const [other, against] = [term.to(), term.against()], feeling = (0, attitude_1.attitudeOf)(game, player, other);
         return ['annoyed', 'furious'].includes((0, attitude_1.attitudeLevel)(feeling)) ||
-            ['broke-alliance', 'broke-alliance-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, other, cause)) ||
+            (term instanceof AllianceAgainstTerm_1.default &&
+                ['broke-alliance', 'broke-alliance-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, other, cause))) ||
             !(0, standing_1.haveMet)(dependencies, player, against) ||
             (!(0, standing_1.atWar)(dependencies, player, against) &&
                 ((0, attitude_1.attitudeOf)(game, player, against) <= feeling ||

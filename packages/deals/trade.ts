@@ -10,7 +10,7 @@ import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import MayTrade from './Rules/MayTrade';
 import Player from '@civ-clone/core-player/Player';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
-import AllianceAgainstTerm from '@civ-clone/base-deal-term-alliance-against/AllianceAgainstTerm';
+import AgainstTerm from '@civ-clone/base-deal-term-against/AgainstTerm';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import { Term, TermType } from '@civ-clone/core-deal/Term';
@@ -86,11 +86,12 @@ const asMuchAsSuits = (
 };
 
 /** What two players let each other have, one for one, before either asks a price for it. */
-const EXCHANGED: TermType[] = [
+const EXCHANGED = [
     EmbassyTerm,
     RightOfPassageTerm,
     MutualProtectionTerm,
-    AllianceAgainstTerm,
+    // An alliance, or an embargo.
+    AgainstTerm,
   ],
   isExchanged = (term: Term): boolean =>
     EXCHANGED.some((kind) => term instanceof kind);

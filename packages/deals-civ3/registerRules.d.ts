@@ -1,6 +1,7 @@
 import '@civ-clone/civ3/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-embassy/registerRules';
 import '@civ-clone/base-deal-term-alliance-against/registerRules';
+import '@civ-clone/base-deal-term-embargo/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-resource/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
@@ -23,6 +24,12 @@ export declare const WAR_CITIES = 12;
  *  enough that two leaders can agree on it, as each wants a margin, and counts on less of what runs than it's told.
  */
 export declare const LENT_FOR = 0.35;
+/**
+ * What it is worth to somebody at war that another trades nothing with their enemy, and what it costs whoever does it: 2
+ *  gold a turn, and 1.
+ */
+export declare const EMBARGO_WORTH: number;
+export declare const EMBARGO_COST = 20;
 /**
  * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader
  *  wants for a deal goes by how it feels about them.
