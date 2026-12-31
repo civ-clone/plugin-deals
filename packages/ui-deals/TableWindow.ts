@@ -407,8 +407,11 @@ export class TableWindow extends Window {
       ...this.#model!.on(side)
         .map(breaksWords)
         .filter((words): words is string => words !== null)
-        .map((words) =>
-          element('<p class="deals-breaks" role="status"></p>', words)
+        .map((words, index) =>
+          element(
+            `<p class="deals-breaks" id="deals-breaks-${side}-${index}"></p>`,
+            words
+          )
         ),
       this.#toAdd(side)
     );
@@ -494,6 +497,17 @@ export class TableWindow extends Window {
       button.dataset.key = 'would';
     });
     putting.dataset.key = 'put';
+
+    // What it breaks is read out with the button that does it.
+    const breaks = [...this.#body.querySelectorAll('.deals-breaks')];
+
+    if (breaks.length > 0) {
+      putting.setAttribute(
+        'aria-describedby',
+        breaks.map(({ id }) => id).join(' ')
+      );
+    }
+
     leaving.forEach((button) => {
       button.dataset.key = 'leave';
     });
