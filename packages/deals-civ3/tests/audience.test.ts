@@ -887,8 +887,11 @@ describe('an audience under Civilization III', (): void => {
     feel(-1);
     expect(answer()).equal('agreed');
 
+    // However well it likes them otherwise.
+    feel(-30);
+
     for (const broke of ['broke-protection', 'broke-protection-with-another']) {
-      remember(game, computer, person, broke, 0.5);
+      remember(game, computer, person, broke, 1);
       expect(answer()).equal('refused');
       forget(broke);
     }
