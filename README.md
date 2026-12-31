@@ -35,7 +35,8 @@ Every term is worth something to each side, in gold (`TermValue`, whose answers 
 - **Maps** are a quarter of a gold for each tile the other hasn't seen, and half that to give.
 - **A unit** is its cost, and half as much again to give.
 - **A resource lent** in Civilization III is 1 gold a turn for each citizen it would make happy, or for each city that could
-  build with it, and nothing to one that has it. Its lender wants about a third of that, and never lends its last.
+  build with it, and nothing to one that has it or can't use it yet. Its lender wants about a third of that for each source, use or
+  not, and never lends its last.
 - **A trade embargo** in Civilization III is 40 gold to somebody at war with whoever it's on, and costs anybody who isn't 20.
   A leader joins none on anybody it likes as well as whoever asks, or has any agreement with.
 - **A city** is 20 gold for each of its people and half what its buildings cost, less what the computer player doubts of
