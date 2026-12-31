@@ -35,7 +35,10 @@ import {
   Writing,
 } from '@civ-clone/civ3/science/Advances';
 import Player from '@civ-clone/core-player/Player';
-import Term from '@civ-clone/core-deal/Term';
+import Term, { TermType } from '@civ-clone/core-deal/Term';
+import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import { choicesOf } from '@civ-clone/core-deal/terms';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
@@ -77,6 +80,15 @@ export const register = (game: Game): void => {
       false,
     eitherKnows = (term: Term, AdvanceType: typeof Navigation): boolean =>
       [term.from(), term.to()].some((player) => knows(player, AdvanceType)),
+    isAvailable = (term: Term): boolean =>
+      game.rules
+        .process(
+          TermAvailable,
+          term,
+          new Deal(term.to(), term.from(), term),
+          null
+        )
+        .every((answer) => answer),
     haveEmbassy = (player: Player, other: Player): boolean =>
       hasEmbassy(
         { interactionRegistry: game.interactions, ruleRegistry: game.rules },
@@ -167,6 +179,25 @@ export const register = (game: Game): void => {
             haveEmbassy(term.to(), term.from()))
       )
     ),
+    // Both are asked for as soon as they can be agreed, for all that a player knows: one who needs the other's advance for
+    //  it only hears of that with an embassy.
+    new TermAsked(
+      `${PREFIX}:term/asked/treaties`,
+      new Criterion(
+        (from: Player, to: Player, kind: unknown): boolean =>
+          kind === EmbassyTerm || kind === RightOfPassageTerm
+      ) as any,
+      new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
+        choicesOf(from, to, kind, game.rules)
+          .filter(
+            (term) =>
+              isAvailable(term) &&
+              (knows(to, kind === EmbassyTerm ? Writing : MapMaking) ||
+                haveEmbassy(to, from))
+          )
+          .map((term) => ({ term, most: null }))
+      )
+    ),
     // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
     new DealRefused(
       `${PREFIX}:refused/right-of-passage`,
@@ -181,7 +212,7 @@ export const register = (game: Game): void => {
             ['broke-passage', 'broke-passage-with-another'].some((cause) =>
               remembers(game, player, term.to(), cause)
             ))
-          ? { reason: 'hostile', term: null }
+          ? { reason: 'hostile', term }
           : null;
       })
     ),

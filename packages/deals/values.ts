@@ -68,6 +68,9 @@ export const EMBASSY_WORTH = 30,
 /** What a right of passage is worth to whoever is let through, in gold for each city its giver has: there's more to cross. */
 export const PASSAGE_WORTH = 10;
 
+/** The most of its giver's cities that count towards that, or a great empire would live by selling it. */
+export const PASSAGE_CITIES = 12;
+
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 export const PASSAGE_GIVEN = 0.6;
 
@@ -268,7 +271,9 @@ export const valueRules = (game: Game): TermValue[] => [
     got: EMBASSY_WORTH,
   })),
   rule('right-of-passage', RightOfPassageTerm, (term) => {
-    const worth = PASSAGE_WORTH * game.cities.getByPlayer(term.from()).length;
+    const worth =
+      PASSAGE_WORTH *
+      Math.min(PASSAGE_CITIES, game.cities.getByPlayer(term.from()).length);
 
     return {
       given: Math.round(worth * PASSAGE_GIVEN),

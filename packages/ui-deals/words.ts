@@ -105,8 +105,8 @@ const sayAs = (
   );
 };
 
-/** `rows`, whoever gives them, one after another: "5 gold each turn and the loan of Iron (2)". */
-export const listWords = (rows: Row[]): string => list(rows);
+/** `rows`, whoever gives them, one after another, as the player is told of them: "5 gold each turn and their map". */
+export const listWords = (rows: Row[]): string => list(rows, true);
 
 /** `rows` as the other player says them: what they give is "our city", and what they'd be given is "your city". */
 export const theirWords = (rows: Row[]): string =>

@@ -29,6 +29,9 @@ import { dependenciesOf } from '@civ-clone/civ3/diplomacy/registerRules';
 import { stance } from '@civ-clone/civ3/diplomacy/lib/stance';
 import TableDeal from '@civ-clone/deals/TableDeal';
 import Cost from '@civ-clone/core-science/Rules/Cost';
+import { askedOn, putOn, tableOf } from '@civ-clone/deals/rows';
+import { valueOf } from '@civ-clone/core-deal/terms';
+import { judge } from '@civ-clone/deals/judge';
 import Embassy from '@civ-clone/base-unit-action-establish-embassy/Embassy';
 import EmbassyTerm from '@civ-clone/base-deal-term-embassy/EmbassyTerm';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
@@ -645,14 +648,25 @@ describe('an audience under Civilization III', (): void => {
     expect(await ask()).equal('Decline');
     remember(game, computer, person, 'test', -30);
 
-    const elsewhere = 'broke-passage-with-another';
-
-    remember(game, computer, person, elsewhere, 1);
-    expect(await ask()).equal('Decline');
-    game.interactions
-      .entries()
-      .filter((entry) => (entry as any).cause?.() === elsewhere)
-      .forEach((entry) => game.interactions.unregister(entry));
+    for (const broke of ['broke-passage', 'broke-passage-with-another']) {
+      remember(game, computer, person, broke, 1);
+      expect(
+        judge(
+          game,
+          new Deal(
+            person,
+            computer,
+            new RightOfPassageTerm(computer, person),
+            new GoldTerm(person, computer, 200)
+          ),
+          computer
+        ).answer
+      ).not.equal('agreed');
+      game.interactions
+        .entries()
+        .filter((entry) => (entry as any).cause?.() === broke)
+        .forEach((entry) => game.interactions.unregister(entry));
+    }
 
     expect(await ask()).equal('Accept');
     expect(letsThrough(game, computer, person)).equal(true);
@@ -661,13 +675,117 @@ describe('an audience under Civilization III', (): void => {
     expect(held(set, 'right-of-passage')).equal(-5);
   });
 
+  /** What the table says with the leader, whose steps are looked at anew each time. */
+  const tableWith = async (set: Set) => {
+    const { game, person, computer } = set,
+      negotiation = new OpenedTalks(person, computer, game.rules),
+      say = async (step: IAction): Promise<IAction> => {
+        negotiation.proceed(step);
+
+        if (step instanceof Resolution) {
+          await step.proposal().resolve(step);
+        }
+
+        return step;
+      },
+      choices = () =>
+        negotiation
+          .nextSteps()
+          .map((step, index) => ({ id: String(index), step }));
+
+    await say(negotiation.nextSteps()[0]);
+    await say(negotiation.nextSteps()[0]);
+
+    return {
+      asks: () =>
+        tableOf(game, person, choices())!
+          .other.map(({ id }) => id)
+          .filter((id) => /Embassy|Passage/.test(id)),
+      ask: (...rows: { id: string; amount?: number }[]) =>
+        askedOn(game, person, choices(), rows) as any,
+      put: async (
+        ...rows: { id: string; amount?: number }[]
+      ): Promise<string> => {
+        const { answer } = putOn(game, person, choices(), rows) as any;
+
+        await say(choices().find(({ id }) => id === answer)!.step);
+
+        return (await say(negotiation.nextSteps()[0])).constructor.name;
+      },
+    };
+  };
+
+  it('has a person ask for both at the table, once they know they can', async (): Promise<void> => {
+    const set = setUp(),
+      { game, person, computer } = set,
+      learn = (player: Player, AdvanceType: typeof Writing): void => {
+        game.playerResearch.getByPlayer(player).addAdvance(AdvanceType);
+      },
+      passage = 'RightOfPassageTerm:other',
+      embassy = 'EmbassyTerm:other',
+      table = await tableWith(set);
+
+    // The leader could agree to one, but nothing says so.
+    learn(computer, Writing);
+    learn(computer, MapMaking);
+    expect(table.asks()).eql([]);
+
+    // Nor could a passage be agreed, with no embassy.
+    learn(person, MapMaking);
+    expect(table.asks()).eql([]);
+
+    learn(person, Writing);
+    expect(table.asks()).eql([embassy]);
+    expect(table.ask({ id: embassy }).would).equal('instead');
+    expect(table.ask({ id: embassy }, { id: 'EmbassyTerm:own' }).would).equal(
+      'agreed'
+    );
+    expect(await table.put({ id: embassy }, { id: 'EmbassyTerm:own' })).equal(
+      'Accept'
+    );
+    // Which is what a passage takes.
+    expect(table.asks()).eql([passage]);
+
+    // One that knows of a passage broken off takes that alone off the table.
+    remember(game, computer, person, 'broke-passage-with-another', 1);
+    expect(table.ask({ id: passage }, { id: 'GoldTerm:own', amount: 200 })).eql(
+      { would: 'never', ids: [passage] }
+    );
+  });
+
+  it('puts a price on both, with an end to what a great empire asks', (): void => {
+    const { game, person, computer } = setUp({ hostile: false }),
+      built = (count: number): void => {
+        for (let i = 0; i < count; i++) {
+          game.cities.register(
+            Object.assign(Object.create(City.prototype), {
+              player: () => person,
+              tile: () => null,
+              destroyed: () => false,
+            })
+          );
+        }
+      },
+      embassy = new EmbassyTerm(person, computer),
+      passage = new RightOfPassageTerm(person, computer),
+      given = (term: Term): number => valueOf(term, person, game.rules, null),
+      got = (term: Term): number => valueOf(term, computer, game.rules, null);
+
+    expect([given(embassy), got(embassy)]).eql([-10, 30]);
+    expect([given(passage), got(passage)].map(Math.abs)).eql([0, 0]);
+    built(5);
+    expect([given(passage), got(passage)]).eql([-30, 50]);
+    built(20);
+    expect([given(passage), got(passage)]).eql([-72, 120]);
+  });
+
   it('has computer players exchange both', async (): Promise<void> => {
     const { game, person, computer } = setUp({ people: false });
 
-    [person, computer].forEach((player) => {
+    [person, computer].forEach((player, index) => {
       game.playerResearch.getByPlayer(player).addAdvance(Writing);
       game.playerResearch.getByPlayer(player).addAdvance(MapMaking);
-      Array.from({ length: 3 }, () =>
+      Array.from({ length: 5 * (index + 1) }, () =>
         game.cities.register(
           Object.assign(Object.create(City.prototype), {
             player: () => player,
@@ -687,6 +805,12 @@ describe('an audience under Civilization III', (): void => {
     };
 
     expect(await kinds()).eql(['EmbassyTerm', 'EmbassyTerm']);
-    expect(await kinds()).eql(['RightOfPassageTerm', 'RightOfPassageTerm']);
+    // It gets the use of twice the land, and pays for that as it does.
+    expect((await kinds()).sort()).eql([
+      'GoldEachTurnTerm',
+      'RightOfPassageTerm',
+      'RightOfPassageTerm',
+    ]);
+    expect(dealBetween(game, person, computer)).equal(null);
   });
 });

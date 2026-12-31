@@ -36,6 +36,8 @@ export declare const EMBASSY_WORTH = 30,
   EMBASSY_GIVEN = 10;
 /** What a right of passage is worth to whoever is let through, in gold for each city its giver has: there's more to cross. */
 export declare const PASSAGE_WORTH = 10;
+/** The most of its giver's cities that count towards that, or a great empire would live by selling it. */
+export declare const PASSAGE_CITIES = 12;
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 export declare const PASSAGE_GIVEN = 0.6;
 /**

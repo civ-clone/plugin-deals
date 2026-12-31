@@ -14,6 +14,7 @@ const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldT
 const MayTrade_1 = __importDefault(require("./Rules/MayTrade"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
+const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const carryOut_1 = require("@civ-clone/core-deal/carryOut");
 const amounts_1 = require("./amounts");
 const settle_1 = require("@civ-clone/core-deal/settle");
@@ -62,13 +63,18 @@ const asMuchAsSuits = (game, term, player, other) => {
     return best;
 };
 /** What two players let each other have, one for one, before either asks a price for it. */
-const EXCHANGED = [EmbassyTerm_1.default, RightOfPassageTerm_1.default];
+const EXCHANGED = [EmbassyTerm_1.default, RightOfPassageTerm_1.default], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
 const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default && kind !== CityTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty())
+    // Nor what can't be agreed yet, which would only take the place of what could.
+    .filter((term) => !isExchanged(term) ||
+    game.rules
+        .process(TermAvailable_1.default, term, new Deal_1.default(player, other, term), null)
+        .every((answer) => answer))
     .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.
@@ -119,9 +125,15 @@ const dealBetween = (game, player, other) => {
             continue;
         }
         // What each would let the other have, they may simply exchange.
-        const [back] = EXCHANGED.some((kind) => term instanceof kind)
+        const [back] = isExchanged(term)
             ? (0, terms_1.choicesOf)(player, other, term.constructor, game.rules)
-            : [], exchanged = back === undefined ? null : answerTo(term, back);
+            : [], even = back === undefined ? null : answerTo(term, back), 
+        // What runs, and is worth more one way than the other, is evened up as it runs.
+        exchanged = back === undefined ||
+            !term.runs() ||
+            (even !== null && suits(game, even, player))
+            ? even
+            : answerTo(term, back, new GoldEachTurnTerm_1.default(player, other, 1));
         if (exchanged !== null && suits(game, exchanged, player)) {
             return exchanged;
         }

@@ -14,6 +14,7 @@ const standing_1 = require("@civ-clone/civ3/diplomacy/lib/standing");
 const AgreementLength_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementLength"));
 const Interactions_1 = require("@civ-clone/civ3/diplomacy/Interactions");
 const DemandTribute_1 = __importDefault(require("@civ-clone/library-diplomacy/Proposals/DemandTribute"));
+const Deal_1 = __importDefault(require("@civ-clone/core-deal/Deal"));
 const DealRefused_1 = __importDefault(require("@civ-clone/deals/Rules/DealRefused"));
 const EmbassyTerm_1 = __importDefault(require("@civ-clone/base-deal-term-embassy/EmbassyTerm"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
@@ -24,6 +25,9 @@ const RuleIds_1 = require("@civ-clone/civ3/diplomacy/RuleIds");
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const Peace_1 = __importDefault(require("@civ-clone/base-diplomacy-declaration-peace/Peace"));
 const Advances_1 = require("@civ-clone/civ3/science/Advances");
+const TermAsked_1 = __importDefault(require("@civ-clone/deals/Rules/TermAsked"));
+const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
+const terms_1 = require("@civ-clone/core-deal/terms");
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
 const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermInRules"));
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
@@ -56,7 +60,9 @@ const register = (game) => {
     const dependencies = (0, registerRules_1.dependenciesOf)(game), knows = (player, AdvanceType) => {
         var _a, _b;
         return (_b = (_a = game.playerResearch.getBy('player', player)[0]) === null || _a === void 0 ? void 0 : _a.completed(AdvanceType)) !== null && _b !== void 0 ? _b : false;
-    }, eitherKnows = (term, AdvanceType) => [term.from(), term.to()].some((player) => knows(player, AdvanceType)), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other);
+    }, eitherKnows = (term, AdvanceType) => [term.from(), term.to()].some((player) => knows(player, AdvanceType)), isAvailable = (term) => game.rules
+        .process(TermAvailable_1.default, term, new Deal_1.default(term.to(), term.from(), term), null)
+        .every((answer) => answer), haveEmbassy = (player, other) => (0, embassy_1.hasEmbassy)({ interactionRegistry: game.interactions, ruleRegistry: game.rules }, player, other);
     (0, leaders_1.default)(game, {
         dependencies,
         prefix: PREFIX,
@@ -94,6 +100,13 @@ const register = (game) => {
     new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) &&
         (haveEmbassy(term.from(), term.to()) ||
             haveEmbassy(term.to(), term.from())))), 
+    // Both are asked for as soon as they can be agreed, for all that a player knows: one who needs the other's advance for
+    //  it only hears of that with an embassy.
+    new TermAsked_1.default(`${PREFIX}:term/asked/treaties`, new Criterion_1.default((from, to, kind) => kind === EmbassyTerm_1.default || kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
+        .filter((term) => isAvailable(term) &&
+        (knows(to, kind === EmbassyTerm_1.default ? Advances_1.Writing : Advances_1.MapMaking) ||
+            haveEmbassy(to, from)))
+        .map((term) => ({ term, most: null })))), 
     // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
     new DealRefused_1.default(`${PREFIX}:refused/right-of-passage`, new Effect_1.default((deal, player) => {
         const term = deal
@@ -103,7 +116,7 @@ const register = (game) => {
             !(0, isHuman_1.default)(player, game.clients) &&
             ((0, attitude_1.attitudeLevel)((0, attitude_1.attitudeOf)(game, player, term.to())) === 'furious' ||
                 ['broke-passage', 'broke-passage-with-another'].some((cause) => (0, attitude_1.remembers)(game, player, term.to(), cause)))
-            ? { reason: 'hostile', term: null }
+            ? { reason: 'hostile', term }
             : null;
     })), 
     // Maps are traded once either of the two can sail the oceans.

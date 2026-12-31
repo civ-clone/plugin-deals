@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PASSAGE_GIVEN = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
@@ -55,6 +55,8 @@ exports.CITY_GIVEN = 5;
 exports.EMBASSY_WORTH = 30, exports.EMBASSY_GIVEN = 10;
 /** What a right of passage is worth to whoever is let through, in gold for each city its giver has: there's more to cross. */
 exports.PASSAGE_WORTH = 10;
+/** The most of its giver's cities that count towards that, or a great empire would live by selling it. */
+exports.PASSAGE_CITIES = 12;
 /** What it is to whoever lets them, as a part of that. Below 1, or no two would ever let each other through. */
 exports.PASSAGE_GIVEN = 0.6;
 /** `research` as it would be with `more` known too, to see what the next would cost: nothing is learnt. */
@@ -182,7 +184,8 @@ const valueRules = (game) => [
         got: exports.EMBASSY_WORTH,
     })),
     rule('right-of-passage', RightOfPassageTerm_1.default, (term) => {
-        const worth = exports.PASSAGE_WORTH * game.cities.getByPlayer(term.from()).length;
+        const worth = exports.PASSAGE_WORTH *
+            Math.min(exports.PASSAGE_CITIES, game.cities.getByPlayer(term.from()).length);
         return {
             given: Math.round(worth * exports.PASSAGE_GIVEN),
             got: worth,
