@@ -100,12 +100,9 @@ const register = (game) => {
     new TermAvailable_1.default(`${PREFIX}:term/available/right-of-passage`, (0, criteria_1.termIs)(RightOfPassageTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.MapMaking) &&
         (haveEmbassy(term.from(), term.to()) ||
             haveEmbassy(term.to(), term.from())))), 
-    // Both are asked for as soon as they can be agreed, for all that a player knows: one who needs the other's advance for
-    //  it only hears of that with an embassy.
+    // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
     new TermAsked_1.default(`${PREFIX}:term/asked/treaties`, new Criterion_1.default((from, to, kind) => kind === EmbassyTerm_1.default || kind === RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
-        .filter((term) => isAvailable(term) &&
-        (knows(to, kind === EmbassyTerm_1.default ? Advances_1.Writing : Advances_1.MapMaking) ||
-            haveEmbassy(to, from)))
+        .filter(isAvailable)
         .map((term) => ({ term, most: null })))), 
     // Whatever it's offered, it lets nobody it can't stand through its land, nor anybody known to have broken that off.
     new DealRefused_1.default(`${PREFIX}:refused/right-of-passage`, new Effect_1.default((deal, player) => {

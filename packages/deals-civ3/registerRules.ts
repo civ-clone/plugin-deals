@@ -179,8 +179,7 @@ export const register = (game: Game): void => {
             haveEmbassy(term.to(), term.from()))
       )
     ),
-    // Both are asked for as soon as they can be agreed, for all that a player knows: one who needs the other's advance for
-    //  it only hears of that with an embassy.
+    // Both are asked for as soon as they can be agreed, which the advances on the table tell a player anyway.
     new TermAsked(
       `${PREFIX}:term/asked/treaties`,
       new Criterion(
@@ -189,12 +188,7 @@ export const register = (game: Game): void => {
       ) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
         choicesOf(from, to, kind, game.rules)
-          .filter(
-            (term) =>
-              isAvailable(term) &&
-              (knows(to, kind === EmbassyTerm ? Writing : MapMaking) ||
-                haveEmbassy(to, from))
-          )
+          .filter(isAvailable)
           .map((term) => ({ term, most: null }))
       )
     ),

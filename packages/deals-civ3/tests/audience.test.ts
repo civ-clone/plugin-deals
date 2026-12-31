@@ -639,11 +639,21 @@ describe('an audience under Civilization III', (): void => {
     expect(why()).equal('unavailable');
     game.playerResearch.getByPlayer(computer).addAdvance(MapMaking);
     expect([why(), await ask()]).eql(['unavailable', 'Decline']);
+
+    // Whichever of them has it.
+    [
+      [person, computer],
+      [computer, person],
+    ].forEach(([has, of]) => {
+      const embassy = new Embassy(has, of, game.rules, game.turn);
+
+      game.interactions.register(embassy);
+      expect(why()).equal(undefined);
+      game.interactions.unregister(embassy);
+    });
     game.interactions.register(
       new Embassy(computer, person, game.rules, game.turn)
     );
-
-    expect(why()).equal(undefined);
     remember(game, computer, person, 'test', 30);
     expect(await ask()).equal('Decline');
     remember(game, computer, person, 'test', -30);
@@ -715,7 +725,7 @@ describe('an audience under Civilization III', (): void => {
     };
   };
 
-  it('has a person ask for both at the table, once they know they can', async (): Promise<void> => {
+  it('has a person ask for both at the table, once it can be agreed', async (): Promise<void> => {
     const set = setUp(),
       { game, person, computer } = set,
       learn = (player: Player, AdvanceType: typeof Writing): void => {
@@ -725,16 +735,8 @@ describe('an audience under Civilization III', (): void => {
       embassy = 'EmbassyTerm:other',
       table = await tableWith(set);
 
-    // The leader could agree to one, but nothing says so.
+    // No passage without an embassy, nor for an embassy alone.
     learn(computer, Writing);
-    learn(computer, MapMaking);
-    expect(table.asks()).eql([]);
-
-    // Nor could a passage be agreed, with no embassy.
-    learn(person, MapMaking);
-    expect(table.asks()).eql([]);
-
-    learn(person, Writing);
     expect(table.asks()).eql([embassy]);
     expect(table.ask({ id: embassy }).would).equal('instead');
     expect(table.ask({ id: embassy }, { id: 'EmbassyTerm:own' }).would).equal(
@@ -743,7 +745,8 @@ describe('an audience under Civilization III', (): void => {
     expect(await table.put({ id: embassy }, { id: 'EmbassyTerm:own' })).equal(
       'Accept'
     );
-    // Which is what a passage takes.
+    expect(table.asks()).eql([]);
+    learn(computer, MapMaking);
     expect(table.asks()).eql([passage]);
 
     // One that knows of a passage broken off takes that alone off the table.
