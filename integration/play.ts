@@ -162,10 +162,9 @@ engine.on('turn:start', () => {
 // Talks that the person has opened with `other`, at the table, or `null` if there are none to be had.
 const talksWith = async (person: any, other: any): Promise<any> => {
     const { rules } = defaultGame,
-      negotiation: any =
-        env.DEALS_SET === 'civ1'
-          ? new OpenedTalks(person, other, rules)
-          : new Negotiation(person, other, rules);
+      negotiation: any = ['civ1', 'civ3'].includes(env.DEALS_SET ?? '')
+        ? new OpenedTalks(person, other, rules)
+        : new Negotiation(person, other, rules);
 
     for (let i = 0; i < 30; i++) {
       const steps: any[] = negotiation.nextSteps();

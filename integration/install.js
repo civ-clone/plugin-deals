@@ -25,8 +25,30 @@ const versionOf = (directory) =>
     });
   };
 
+// A web-renderer that has yet to offer these in one of its sets says they conflict with it, and won't build with glue that
+//  nothing could ever load.
+const offer = (webRenderer) => {
+  const file = path.join(webRenderer, 'package.json'),
+    host = JSON.parse(fs.readFileSync(file, 'utf8')),
+    conflicts = host['civ-clone']?.conflicts ?? {},
+    held = Object.keys(conflicts).filter((name) =>
+      conflicts[name].includes('@civ-clone/deals')
+    );
+
+  if (held.length > 0) {
+    held.forEach((name) => {
+      conflicts[name] = conflicts[name].filter(
+        (other) => other !== '@civ-clone/deals'
+      );
+    });
+    fs.writeFileSync(file, `${JSON.stringify(host, null, 2)}\n`);
+  }
+};
+
 // `DEALS_WITH`: other plugins' repositories to play with, comma separated, whose `packages/*` are copied in too.
 module.exports = (webRenderer) => {
+  offer(webRenderer);
+
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
   [
     'civ2-diplomacy',
