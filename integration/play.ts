@@ -321,9 +321,14 @@ const talksWith = async (person: any, other: any): Promise<any> => {
             negotiation.proceed(step);
 
             // What is agreed to isn't carried out, so each is asked of the same game.
-            const [response] = negotiation.nextSteps();
+            const [response] = negotiation.nextSteps(),
+              // Under Civilization II, a yes to a peace or an alliance may begin with a call to its war.
+              isCall =
+                env.DEALS_SET === 'civ2' &&
+                nameOf(response) === 'JoinWar' &&
+                ['OfferPeace', 'ProposeAlliance'].includes(nameOf(step));
 
-            if (!(response instanceof Accept)) {
+            if (!(response instanceof Accept) && !isCall) {
               broken.push({
                 sort,
                 put,
