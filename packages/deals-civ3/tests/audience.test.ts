@@ -2108,6 +2108,10 @@ describe('an audience under Civilization III', (): void => {
     const maps: any[][] = [[], []],
       { computer, game, person } = setUp({ maps }),
       land = Array.from({ length: 8 }, (_, index) => ({ name: index })),
+      // A city as far as the registry that lists it by its player is concerned.
+      city = Object.assign(Object.create(City.prototype), {
+        player: () => computer,
+      }),
       territory = new TerritoryMapTerm(computer, person),
       check = (): string | undefined =>
         checkDeal(new Deal(person, computer, territory), game.rules)?.reason,
@@ -2121,11 +2125,8 @@ describe('an audience under Civilization III', (): void => {
 
     // Whoever holds it has seen it.
     maps[1].push(...land);
-    land.forEach((tile) =>
-      game
-        .extension(tileOwners)
-        .claim(tile as any, { player: () => computer } as any)
-    );
+    game.cities.register(city);
+    land.forEach((tile) => game.extension(tileOwners).claim(tile as any, city));
 
     expect(check()).equal('unavailable');
     game.playerResearch.getByPlayer(person).addAdvance(Navigation);
