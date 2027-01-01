@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = exports.brokenBy = void 0;
+exports.askedOn = exports.putOn = exports.termsPut = exports.tableOf = exports.startOf = exports.putOf = exports.offersOf = exports.rowsOf = exports.rowsOfTerms = exports.rowOf = exports.perTurnOf = exports.brokenBy = exports.keyOf = exports.nameOf = void 0;
 const countersigned_1 = require("./countersigned");
 const settle_1 = require("@civ-clone/core-deal/settle");
 const amounts_1 = require("./amounts");
@@ -46,6 +46,9 @@ keyOf = (value) => {
         ? value.name
         : (_b = (_a = value === null || value === void 0 ? void 0 : value.id) === null || _a === void 0 ? void 0 : _a.call(value)) !== null && _b !== void 0 ? _b : String(value);
 };
+exports.nameOf = nameOf, 
+// Which one of its kind it is, where there's more than one that reads the same.
+exports.keyOf = keyOf;
 const sizeOf = (game, city) => { var _a, _b; return (_b = (_a = game.cityGrowth.getBy('city', city)[0]) === null || _a === void 0 ? void 0 : _a.size()) !== null && _b !== void 0 ? _b : 1; };
 /** Whom `player` would break an agreement with by any of `terms`, each once. */
 const brokenBy = (game, terms, player) => [
@@ -53,7 +56,7 @@ const brokenBy = (game, terms, player) => [
 ];
 exports.brokenBy = brokenBy;
 const breaksOf = (game, terms, player) => {
-    const names = (0, exports.brokenBy)(game, terms, player).map(nameOf);
+    const names = (0, exports.brokenBy)(game, terms, player).map(exports.nameOf);
     return names.length === 0 ? {} : { breaks: names };
 };
 /** What `player`'s table says each gains a turn: `other`'s only with an embassy, as with their gold. */
@@ -73,14 +76,14 @@ const rowOf = (term, player) => {
         id: [
             term.constructor.name,
             from,
-            ...about.map(([, value]) => keyOf(value)),
+            ...about.map(([, value]) => (0, exports.keyOf)(value)),
         ].join(':'),
         kind: term.constructor.name,
         from,
         about: Object.fromEntries(about.flatMap(([key, value]) => [
-            [key, nameOf(value)],
+            [key, (0, exports.nameOf)(value)],
             ...(value instanceof City_1.default
-                ? [[`${key}Founder`, nameOf(value.originalPlayer())]]
+                ? [[`${key}Founder`, (0, exports.nameOf)(value.originalPlayer())]]
                 : []),
         ])),
         amount: (0, amounts_1.amountOf)(term),
