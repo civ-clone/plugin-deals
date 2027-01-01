@@ -78,6 +78,8 @@ export type WouldReply =
   | {
       would: 'short';
     };
+export declare const nameOf: (value: unknown) => string,
+  keyOf: (value: unknown) => string;
 /** Whom `player` would break an agreement with by any of `terms`, each once. */
 export declare const brokenBy: (
   game: Game,

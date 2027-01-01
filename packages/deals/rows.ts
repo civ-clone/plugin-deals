@@ -96,7 +96,7 @@ export type WouldReply =
 // The most gold that can be put, so that no sum of it goes wrong.
 const MOST = 1e6;
 
-const nameOf = (value: unknown): string =>
+export const nameOf = (value: unknown): string =>
     typeof value === 'function'
       ? value.name
       : value instanceof Player

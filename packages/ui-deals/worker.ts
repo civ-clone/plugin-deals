@@ -5,7 +5,15 @@ import {
   agreedFor,
   breakOffById,
 } from '@civ-clone/deals/agreed';
-import { Choice, askedOn, putOn, rowsOf, tableOf } from '@civ-clone/deals/rows';
+import {
+  Choice,
+  askedOn,
+  brokenBy,
+  nameOf,
+  putOn,
+  rowsOf,
+  tableOf,
+} from '@civ-clone/deals/rows';
 import {
   dealPut,
   failureOf,
@@ -15,6 +23,7 @@ import {
 import type Agreement from '@civ-clone/core-agreement/Agreement';
 import type { AgreementEnding } from '@civ-clone/core-agreement/agreeing';
 import AdditionalData from '@civ-clone/core-data-object/AdditionalData';
+import Deal from '@civ-clone/core-deal/Deal';
 import Notification from '@civ-clone/ui-protocol/Notification';
 import Player from '@civ-clone/core-player/Player';
 import TableDeal from '@civ-clone/deals/TableDeal';
@@ -71,6 +80,8 @@ contribute('@civ-clone/ui-deals', {
   offers: {
     deal: (put, player, other) => dealPut(defaultGame, player, other, put),
     told: (offer, player) => toldOf(defaultGame, offer, player) as any,
+    breaks: (deal: Deal, player: Player): string[] =>
+      brokenBy(defaultGame, deal.terms(), player).map(nameOf),
   },
   requests: {
     // The table with another person, outside any talks, and why a deal can't be sent them or theirs accepted.
