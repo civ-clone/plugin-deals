@@ -21,7 +21,8 @@ export declare const goldOf: (game: Game, player: Player) => number;
  *  instead, and `other` takes that or says what would even it up. What runs, such as a loan, it pays for each turn, and
  *  it asks for no more of it than it has a use for. Research together is put to them as it is, with as
  *  much from each. Both come out ahead by what each thinks things worth,
- *  as with any deal a computer player agrees to.
+ *  as with any deal a computer player agrees to, but that `other` may count what `player` offers for more than it is
+ *  (`TradeRate`).
  */
 export declare const dealBetween: (
   game: Game,

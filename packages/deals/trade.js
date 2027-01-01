@@ -75,7 +75,7 @@ const EXCHANGED = [
 ], isExchanged = (term) => EXCHANGED.some((kind) => term instanceof kind);
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
-const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
+const wantedFrom = (game, player, other, rate) => (0, kinds_1.kindsIn)(game)
     .filter((kind) => kind !== GoldTerm_1.default && kind !== GoldEachTurnTerm_1.default && kind !== CityTerm_1.default)
     .flatMap((kind) => (0, terms_1.choicesOf)(other, player, kind, game.rules))
     .filter((term) => !term.isTreaty() || isExchanged(term))
@@ -89,7 +89,7 @@ const wantedFrom = (game, player, other) => (0, kinds_1.kindsIn)(game)
     .map((term) => asMuchAsSuits(game, term, player, other))
     .map((term) => [term, (0, worth_1.termWorth)(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.
-    .filter(([term, worth]) => worth > 0 && worth > 0 - (0, worth_1.termWorth)(game, term, other))
+    .filter(([term, worth]) => worth > 0 && worth * rate > 0 - (0, worth_1.termWorth)(game, term, other))
     .sort(([, worth], [, next]) => next - worth)
     .slice(0, exports.ASKED_FOR)
     .map(([term]) => term);
@@ -102,9 +102,9 @@ const suits = (game, deal, player) => deal
     (0, settle_1.checkDeal)(deal, game.rules) === null;
 // The advance `player` could give for `term` that `other` would find nearest to what it costs them, at least that much if
 //  there is one.
-const advanceFor = (game, player, other, term) => {
+const advanceFor = (game, player, other, term, rate) => {
     var _a, _b;
-    const price = 0 - (0, worth_1.termWorth)(game, term, other), worths = (0, terms_1.choicesOf)(player, other, AdvanceTerm_1.default, game.rules)
+    const price = (0 - (0, worth_1.termWorth)(game, term, other)) / rate, worths = (0, terms_1.choicesOf)(player, other, AdvanceTerm_1.default, game.rules)
         .map((choice) => [choice, (0, worth_1.termWorth)(game, choice, other)])
         .sort(([, a], [, b]) => a - b), [best] = (_b = (_a = worths.find(([, worth]) => worth > price)) !== null && _a !== void 0 ? _a : worths[worths.length - 1]) !== null && _b !== void 0 ? _b : [null];
     return best;
@@ -115,17 +115,18 @@ const advanceFor = (game, player, other, term) => {
  *  instead, and `other` takes that or says what would even it up. What runs, such as a loan, it pays for each turn, and
  *  it asks for no more of it than it has a use for. Research together is put to them as it is, with as
  *  much from each. Both come out ahead by what each thinks things worth,
- *  as with any deal a computer player agrees to.
+ *  as with any deal a computer player agrees to, but that `other` may count what `player` offers for more than it is
+ *  (`TradeRate`).
  */
 const dealBetween = (game, player, other) => {
     var _a;
-    const answerTo = (...terms) => {
+    const rate = (0, worth_1.tradeRate)(game, other, player), answerTo = (...terms) => {
         const put = new Deal_1.default(player, other, ...terms);
-        return (0, judge_1.judge)(game, put, other).answer === 'agreed'
+        return (0, judge_1.judge)(game, put, other, 0, rate).answer === 'agreed'
             ? put
-            : (0, counter_1.counterTo)(game, put, other);
+            : (0, counter_1.counterTo)(game, put, other, 0, false, [], rate);
     };
-    for (const term of wantedFrom(game, player, other)) {
+    for (const term of wantedFrom(game, player, other, rate)) {
         if (term instanceof JointResearchTerm_1.default) {
             const [own] = (0, terms_1.choicesOf)(player, other, JointResearchTerm_1.default, game.rules), amount = Math.min(term.amount(), (_a = own === null || own === void 0 ? void 0 : own.amount()) !== null && _a !== void 0 ? _a : 0, (0, promises_1.seenThrough)(game, player, other), (0, promises_1.seenThrough)(game, other, player)), together = amount > 0
                 ? answerTo(new JointResearchTerm_1.default(other, player, amount), new JointResearchTerm_1.default(player, other, amount))
@@ -161,7 +162,7 @@ const dealBetween = (game, player, other) => {
         if (priced !== null && suits(game, priced, player)) {
             return priced;
         }
-        const advance = advanceFor(game, player, other, term), swapped = advance === null ? null : answerTo(term, advance);
+        const advance = advanceFor(game, player, other, term, rate), swapped = advance === null ? null : answerTo(term, advance);
         if (swapped !== null && suits(game, swapped, player)) {
             return swapped;
         }

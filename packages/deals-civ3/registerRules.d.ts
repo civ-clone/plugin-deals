@@ -6,6 +6,7 @@ import '@civ-clone/base-deal-term-embargo/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-resource/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
+import '@civ-clone/base-deal-term-unit/registerRules';
 import '@civ-clone/civ3/resources/registerRules';
 import '@civ-clone/deals/registerRules';
 import { AttitudeLevel } from '@civ-clone/civ3/diplomacy/lib/attitude';
@@ -38,6 +39,12 @@ export declare const CONTACT_COST = 12;
  */
 export declare const EMBARGO_WORTH: number;
 export declare const EMBARGO_COST = 20;
+/**
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up:
+ *  it grew in one of their cities, and works half as fast for anybody else. Far enough apart that few leaders sell theirs.
+ */
+export declare const WORKER_WORTH = 20;
+export declare const WORKER_COST = 60;
 /**
  * Deals under Civilization III's rules: a person may talk to any leader they've met, embassy or not, and what a leader
  *  wants for a deal goes by how it feels about them.

@@ -29,8 +29,8 @@ export declare const refusalsOf: (
 ) => Refusal[];
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
- *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
- *  the deal is in place of something they asked for, counting only what they get as it is made.
+ *  player: the margin they want can't be less than nothing. Only what they make of it for looking (`rate`) can. `least` is what they must come out ahead by besides, where
+ *  the deal is in place of something they asked for, counting only what they get as it is made. What they get counts for `rate` times what it is (`TradeRate`).
  *
  * What they hand over as it is made is only paid for by what they are handed. A promise pays for nothing but another: it
  *  can be broken once they have given what it was for.
@@ -39,5 +39,6 @@ export declare const judge: (
   game: Game,
   deal: Deal,
   player: Player,
-  least?: number
+  least?: number,
+  rate?: number
 ) => Judgement;

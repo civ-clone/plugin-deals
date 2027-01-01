@@ -16,6 +16,12 @@ export declare const marginWith: (
   player: Player,
   other: Player
 ) => number;
+/** What `player` takes an offer of `by`'s to count for, where `by` came looking for the deal. */
+export declare const tradeRate: (
+  game: Game,
+  player: Player,
+  by: Player
+) => number;
 /** Whether anything says what `term` is worth to `player`. */
 export declare const isValued: (
   game: Game,

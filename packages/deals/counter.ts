@@ -81,10 +81,12 @@ export const counterTo = (
   least: number = 0,
   further: boolean = false,
   // What they have already said they want on it.
-  before: Term[] = []
+  before: Term[] = [],
+  // What the other's offer counts for (`TradeRate`).
+  rate: number = 1
 ): Deal | null => {
   const other = otherOn(deal, player),
-    first = judge(game, deal, player, least);
+    first = judge(game, deal, player, least, rate);
 
   if (first.answer === 'agreed') {
     return null;
@@ -149,7 +151,7 @@ export const counterTo = (
       const put = make(...netted(made, player, other));
 
       return isFair(put.terms()) &&
-        judge(game, put, player, least).answer === 'agreed' &&
+        judge(game, put, player, least, rate).answer === 'agreed' &&
         checkDeal(put, game.rules) === null
         ? put
         : null;
@@ -167,14 +169,19 @@ export const counterTo = (
     }
   }
 
-  const made = judge(game, make(...terms), player, least);
+  const made = judge(game, make(...terms), player, least, rate);
 
   // There was more they won't agree to, each of which comes off, or down, in turn, or more that they want for it.
   if (made.answer === 'refused' && refusals.length > 0) {
-    return counterTo(game, make(...terms), player, least, further, [
-      ...before,
-      ...wanted,
-    ]);
+    return counterTo(
+      game,
+      make(...terms),
+      player,
+      least,
+      further,
+      [...before, ...wanted],
+      rate
+    );
   }
 
   if (made.answer !== 'short') {
@@ -225,7 +232,7 @@ export const counterTo = (
         }
 
         // What isn't given needs no margin on it either.
-        const less = by / (1 + marginWith(game, player, other)),
+        const less = by / ((1 + marginWith(game, player, other)) / rate),
           left = Math.floor((given.amount() - less) / ROUNDED_TO) * ROUNDED_TO;
 
         return left > 0
@@ -275,7 +282,7 @@ export const counterTo = (
           return null;
         }
 
-        const unpaid = judge(game, make(...left), player, least),
+        const unpaid = judge(game, make(...left), player, least, rate),
           put = goldFrom(other),
           limit = most(GoldTerm);
 
@@ -384,7 +391,7 @@ export const counterTo = (
     added.push(next[0]);
 
     const now = [...terms, ...added],
-      answer = judge(game, make(...now), player, least);
+      answer = judge(game, make(...now), player, least, rate);
 
     if (answer.answer === 'agreed') {
       const enough = offer(now);
@@ -425,9 +432,9 @@ export const counterTo = (
     for (let some = half(amount ?? 0); some > 0; some = half(some)) {
       const less = make(...without(term), withAmount(term, some)),
         found =
-          judge(game, less, player, least).answer === 'agreed'
+          judge(game, less, player, least, rate).answer === 'agreed'
             ? offer(less.terms())
-            : counterTo(game, less, player, least);
+            : counterTo(game, less, player, least, false, [], rate);
 
       if (found !== null) {
         return found;
@@ -443,9 +450,9 @@ export const counterTo = (
       .map(([term]) => term),
     cheapest = dearest[dearest.length - 1],
     lookAt = (less: Deal, more: boolean = false): Deal | null =>
-      judge(game, less, player, least).answer === 'agreed'
+      judge(game, less, player, least, rate).answer === 'agreed'
         ? offer(less.terms())
-        : counterTo(game, less, player, least, more);
+        : counterTo(game, less, player, least, more, [], rate);
 
   // Looking at each of so many would take too long.
   if (dearest.length > LOOKED_AT) {

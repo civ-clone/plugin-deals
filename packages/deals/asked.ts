@@ -9,6 +9,7 @@ import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Player from '@civ-clone/core-player/Player';
 import { TermType } from '@civ-clone/core-deal/Term';
 import TermAsked, { Asked } from './Rules/TermAsked';
+import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 import { knowsOf } from './knows';
 
@@ -35,10 +36,11 @@ export const askedRules = (game: Game): TermAsked[] => {
         }));
       })
     ),
-    // The advances they have over the player, embassy or not: there is no use in asking for one they couldn't give.
+    // The advances they have over the player, embassy or not: there is no use in asking for one they couldn't give. Nor for a
+    //  map of land they don't have.
     new TermAsked(
       'deals:term/asked/advance',
-      asking(AdvanceTerm) as any,
+      asking(AdvanceTerm, TerritoryMapTerm) as any,
       new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
         choicesOf(from, to, kind, game.rules).map((term) => ({
           term,

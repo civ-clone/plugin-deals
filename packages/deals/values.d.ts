@@ -63,6 +63,12 @@ export declare const mapsWorth: (
   from: Player,
   to: Player
 ) => number;
+/** What being shown only the map of `from`'s territory is worth to `to`. */
+export declare const territoryMapWorth: (
+  game: Game,
+  from: Player,
+  to: Player
+) => number;
 /** What `term`'s unit cost to build. */
 export declare const unitWorth: (game: Game, term: UnitTerm) => number;
 /** What `city` is worth to whoever is given it: its people and what is built in it, whatever units come with it. */

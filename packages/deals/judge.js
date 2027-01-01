@@ -23,13 +23,13 @@ const refusalsOf = (game, deal, player) => [
 exports.refusalsOf = refusalsOf;
 /**
  * What `player` makes of `deal`. They never agree to one that leaves them worse off, whatever they think of the other
- *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
- *  the deal is in place of something they asked for, counting only what they get as it is made.
+ *  player: the margin they want can't be less than nothing. Only what they make of it for looking (`rate`) can. `least` is what they must come out ahead by besides, where
+ *  the deal is in place of something they asked for, counting only what they get as it is made. What they get counts for `rate` times what it is (`TradeRate`).
  *
  * What they hand over as it is made is only paid for by what they are handed. A promise pays for nothing but another: it
  *  can be broken once they have given what it was for.
  */
-const judge = (game, deal, player, least = 0) => {
+const judge = (game, deal, player, least = 0, rate = 1) => {
     const refusals = (0, exports.refusalsOf)(game, deal, player);
     if (deal.terms().length === 0) {
         refusals.push({ reason: 'empty', term: null });
@@ -37,7 +37,7 @@ const judge = (game, deal, player, least = 0) => {
     if (refusals.length > 0) {
         return { answer: 'refused', refusals };
     }
-    const { gains, losses, lostNow, now } = (0, worth_1.worthOf)(game, deal, player), margin = 1 + (0, worth_1.marginWith)(game, player, (0, worth_1.otherOn)(deal, player)), by = Math.max(losses * margin - gains, 
+    const { gains, losses, lostNow, now } = (0, worth_1.worthOf)(game, deal, player), margin = (1 + (0, worth_1.marginWith)(game, player, (0, worth_1.otherOn)(deal, player))) / rate, by = Math.max(losses * margin - gains, 
     // What it asked for is met by what it is handed too.
     (least > 0 ? losses * margin + least : lostNow * margin) - now);
     return by > 0 ? { answer: 'short', by } : { answer: 'agreed' };

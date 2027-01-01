@@ -5,6 +5,8 @@ import {
   EMBARGO_COST,
   EMBARGO_WORTH,
   MARGIN_FOR_ATTITUDE,
+  WORKER_COST,
+  WORKER_WORTH,
   register,
 } from '../registerRules';
 import {
@@ -46,7 +48,14 @@ import Barbarian from '@civ-clone/base-civilization-barbarian/Barbarian';
 import registerAllianceAgainst from '@civ-clone/base-deal-term-alliance-against/registerRules';
 import MutualProtectionTerm from '@civ-clone/base-deal-term-mutual-protection/MutualProtectionTerm';
 import ContactTerm from '@civ-clone/base-deal-term-contact/ContactTerm';
-import { EMBASSY_WORTH } from '@civ-clone/deals/values';
+import { EMBASSY_WORTH, TILE_SEEN } from '@civ-clone/deals/values';
+import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import registerUnitTerm from '@civ-clone/base-deal-term-unit/registerRules';
+import { Deity, Regent } from '@civ-clone/civ3/difficulty/Difficulties';
+import { Settlers, Workers } from '@civ-clone/civ3/unit/Units';
+import { nationOf } from '@civ-clone/civ3/unit/lib/nationOf';
+import { tileOwners } from '@civ-clone/core-territory/TileOwner';
 import registerContactTerm from '@civ-clone/base-deal-term-contact/registerRules';
 import registerEmbargo from '@civ-clone/base-deal-term-embargo/registerRules';
 import EmbargoTerm from '@civ-clone/base-deal-term-embargo/EmbargoTerm';
@@ -116,7 +125,7 @@ import Term from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import { expect } from 'chai';
 import { lengthOf } from '@civ-clone/core-agreement/agreeing';
-import { marginWith, worthOf } from '@civ-clone/deals/worth';
+import { marginWith, tradeRate, worthOf } from '@civ-clone/deals/worth';
 import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
 import registerAgreements from '@civ-clone/core-agreement/registerRules';
 import registerCiv3 from '@civ-clone/civ3/diplomacy/registerRules';
@@ -1943,5 +1952,171 @@ describe('an audience under Civilization III', (): void => {
           (term as ResourceTerm).amount?.(),
         ])
     ).eql([['Wine', 1]]);
+  });
+
+  // Each has a capital, and what `of` makes there or elsewhere for them.
+  const withWorkers = (people: boolean = true) => {
+    const set = withResources(people),
+      { game, person, computer } = set,
+      place = (Type: typeof Workers, player: Player, tile?: any): Unit => {
+        const unit = new Type(
+          null,
+          player,
+          tile ?? game.cities.getByPlayer(player)[0].tile(),
+          game.rules
+        );
+
+        // Nothing of the world is here to be seen.
+        unit.applyVisibility = () => {};
+        game.units.register(unit);
+
+        return unit;
+      };
+
+    registerUnitTerm(game);
+
+    return {
+      ...set,
+      place,
+      asked: (from: Player, to: Player): Unit[] =>
+        game.rules
+          .process(TermAsked, from, to, UnitTerm as any)
+          .flat()
+          .map(({ term }) => (term as UnitTerm).unit()),
+    };
+  };
+
+  it('has Workers given from one capital to the other, and nobody else', async (): Promise<void> => {
+    const { asked, computer, game, person, place } = withWorkers(),
+      workers = place(Workers, computer),
+      settlers = place(Settlers as any, computer),
+      away = place(Workers, computer, {
+        getNeighbours: () => [],
+      }),
+      mayGive = (unit: Unit): string | undefined =>
+        checkDeal(
+          new Deal(person, computer, new UnitTerm(computer, person, unit)),
+          game.rules
+        )?.reason;
+
+    expect([workers, settlers, away].map(mayGive)).eql([
+      undefined,
+      'unavailable',
+      'unavailable',
+    ]);
+    expect(asked(computer, person).map((unit) => unit === workers)).eql([true]);
+
+    await carryOut(
+      new Deal(person, computer, new UnitTerm(computer, person, workers)),
+      game.rules
+    );
+
+    expect([
+      workers.player() === person,
+      workers.tile() === game.cities.getByPlayer(person)[0].tile(),
+      nationOf(workers, game) === computer,
+    ]).eql([true, true, true]);
+
+    // Given back, they are among their own.
+    await carryOut(
+      new Deal(person, computer, new UnitTerm(person, computer, workers)),
+      game.rules
+    );
+    expect([
+      workers.player() === computer,
+      nationOf(workers, game) === computer,
+    ]).eql([true, true]);
+  });
+
+  it('has nobody given Workers who has no capital', (): void => {
+    const { asked, computer, game, person, place } = withWorkers();
+
+    place(Workers, computer);
+    game.cityImprovements
+      .entries()
+      .filter(
+        (improvement) =>
+          improvement instanceof Palace &&
+          improvement.city().player() === person
+      )
+      .forEach((palace) => game.cityImprovements.unregister(palace));
+
+    expect(asked(computer, person).length).equal(0);
+  });
+
+  it('has Workers worth more to whoever gives them up than to whoever gets them', (): void => {
+    const { computer, game, person, place } = withWorkers(),
+      term = new UnitTerm(computer, person, place(Workers, computer));
+
+    // What they cost to build isn't known here.
+    expect(
+      [person, computer].map((player) => termWorth(game, term, player))
+    ).eql([WORKER_WORTH, 0 - WORKER_COST]);
+  });
+
+  it('has a map of a territory given with Navigation, and worth nothing beside one of the world', (): void => {
+    const maps: any[][] = [[], []],
+      { computer, game, person } = setUp({ maps }),
+      land = Array.from({ length: 8 }, (_, index) => ({ name: index })),
+      territory = new TerritoryMapTerm(computer, person),
+      check = (): string | undefined =>
+        checkDeal(new Deal(person, computer, territory), game.rules)?.reason,
+      worth = (...terms: Term[]): number =>
+        termWorth(
+          game,
+          territory,
+          person,
+          new Deal(person, computer, territory, ...terms)
+        );
+
+    // Whoever holds it has seen it.
+    maps[1].push(...land);
+    land.forEach((tile) =>
+      game
+        .extension(tileOwners)
+        .claim(tile as any, { player: () => computer } as any)
+    );
+
+    expect(check()).equal('unavailable');
+    game.playerResearch.getByPlayer(person).addAdvance(Navigation);
+    expect(check()).equal(undefined);
+    expect(
+      checkDeal(
+        new Deal(person, computer, new TerritoryMapTerm(person, computer)),
+        game.rules
+      )?.reason
+    ).equal('invalid');
+
+    expect(worth()).equal(8 * TILE_SEEN);
+    expect(worth(new MapsTerm(computer, person))).equal(0);
+    maps[0].push(...land);
+    expect(worth()).equal(0);
+  });
+
+  it('has the computer players trade more with each other the higher the level', (): void => {
+    const sold = (people: boolean, level: any): [boolean, boolean] => {
+      const { computer, game, person } = setUp({ people });
+
+      game.difficulty.set(level);
+
+      const deal = new Deal(
+        person,
+        computer,
+        new GoldTerm(person, computer, 70),
+        new GoldTerm(computer, person, 100)
+      );
+
+      return [
+        judge(game, deal, computer, 0, tradeRate(game, computer, person))
+          .answer === 'agreed',
+        judge(game, deal, computer).answer === 'agreed',
+      ];
+    };
+
+    expect([sold(false, Deity), sold(false, Regent), sold(true, Deity)]).eql([
+      [true, false],
+      [false, false],
+      [false, false],
+    ]);
   });
 });

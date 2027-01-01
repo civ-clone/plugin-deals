@@ -23,7 +23,7 @@ import { counterTo } from './counter';
 import { judge, refusalsOf } from './judge';
 import { kindsIn } from './kinds';
 import { seenThrough } from './promises';
-import { termWorth } from './worth';
+import { termWorth, tradeRate } from './worth';
 
 /** How many turns go by between one computer player's looks at what another has. */
 export const EVERY = 10;
@@ -98,7 +98,12 @@ const EXCHANGED = [
 
 // What it would most like, of all that `other` could give it. Gold is only ever the price, and no computer player gives a
 //  city.
-const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
+const wantedFrom = (
+  game: Game,
+  player: Player,
+  other: Player,
+  rate: number
+): Term[] =>
   kindsIn(game)
     .filter(
       (kind) =>
@@ -126,7 +131,8 @@ const wantedFrom = (game: Game, player: Player, other: Player): Term[] =>
     .map((term): [Term, number] => [term, termWorth(game, term, player)])
     // Nor what its owner would want more for than it is worth, such as a unit.
     .filter(
-      ([term, worth]) => worth > 0 && worth > 0 - termWorth(game, term, other)
+      ([term, worth]) =>
+        worth > 0 && worth * rate > 0 - termWorth(game, term, other)
     )
     .sort(([, worth], [, next]) => next - worth)
     .slice(0, ASKED_FOR)
@@ -147,9 +153,10 @@ const advanceFor = (
   game: Game,
   player: Player,
   other: Player,
-  term: Term
+  term: Term,
+  rate: number
 ): Term | null => {
-  const price = 0 - termWorth(game, term, other),
+  const price = (0 - termWorth(game, term, other)) / rate,
     worths = choicesOf(player, other, AdvanceTerm, game.rules)
       .map((choice): [Term, number] => [choice, termWorth(game, choice, other)])
       .sort(([, a], [, b]) => a - b),
@@ -165,22 +172,24 @@ const advanceFor = (
  *  instead, and `other` takes that or says what would even it up. What runs, such as a loan, it pays for each turn, and
  *  it asks for no more of it than it has a use for. Research together is put to them as it is, with as
  *  much from each. Both come out ahead by what each thinks things worth,
- *  as with any deal a computer player agrees to.
+ *  as with any deal a computer player agrees to, but that `other` may count what `player` offers for more than it is
+ *  (`TradeRate`).
  */
 export const dealBetween = (
   game: Game,
   player: Player,
   other: Player
 ): Deal | null => {
-  const answerTo = (...terms: Term[]): Deal | null => {
-    const put = new Deal(player, other, ...terms);
+  const rate = tradeRate(game, other, player),
+    answerTo = (...terms: Term[]): Deal | null => {
+      const put = new Deal(player, other, ...terms);
 
-    return judge(game, put, other).answer === 'agreed'
-      ? put
-      : counterTo(game, put, other);
-  };
+      return judge(game, put, other, 0, rate).answer === 'agreed'
+        ? put
+        : counterTo(game, put, other, 0, false, [], rate);
+    };
 
-  for (const term of wantedFrom(game, player, other)) {
+  for (const term of wantedFrom(game, player, other, rate)) {
     if (term instanceof JointResearchTerm) {
       const [own] = choicesOf(player, other, JointResearchTerm, game.rules),
         amount = Math.min(
@@ -237,7 +246,7 @@ export const dealBetween = (
       return priced;
     }
 
-    const advance = advanceFor(game, player, other, term),
+    const advance = advanceFor(game, player, other, term, rate),
       swapped = advance === null ? null : answerTo(term, advance);
 
     if (swapped !== null && suits(game, swapped, player)) {

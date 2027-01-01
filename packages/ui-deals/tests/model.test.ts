@@ -118,7 +118,10 @@ describe('the table as it is put together', (): void => {
         { id: 'PeaceTerm:both:' },
       ],
       model = new TableModel(
-        table({ start, standing: { put: start, accept: 'yes', decline: 'no' } })
+        table({
+          start,
+          standing: { put: start, accept: 'yes', decline: 'no' },
+        })
       );
 
     expect(model.isStanding()).equal(true);

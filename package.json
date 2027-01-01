@@ -28,7 +28,7 @@
     "@civ-clone/base-deal-term-gold": "^0.1.0",
     "@civ-clone/base-deal-term-gold-each-turn": "^0.1.1",
     "@civ-clone/base-deal-term-joint-research": "^0.1.0",
-    "@civ-clone/base-deal-term-maps": "^0.1.0",
+    "@civ-clone/base-deal-term-maps": "^0.1.1",
     "@civ-clone/base-deal-term-peace": "^0.1.0",
     "@civ-clone/base-deal-term-mutual-protection": "^0.1.0",
     "@civ-clone/base-deal-term-resource": "^0.1.0",

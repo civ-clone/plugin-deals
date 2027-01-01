@@ -12,6 +12,7 @@ const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldT
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const TermAsked_1 = __importDefault(require("./Rules/TermAsked"));
+const TerritoryMapTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/TerritoryMapTerm"));
 const terms_1 = require("@civ-clone/core-deal/terms");
 const knows_1 = require("./knows");
 const asking = (...kinds) => new Criterion_1.default((from, to, kind) => kinds.includes(kind));
@@ -28,8 +29,9 @@ const askedRules = (game) => {
                 most: term.amount(),
             }));
         })),
-        // The advances they have over the player, embassy or not: there is no use in asking for one they couldn't give.
-        new TermAsked_1.default('deals:term/asked/advance', asking(AdvanceTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
+        // The advances they have over the player, embassy or not: there is no use in asking for one they couldn't give. Nor for a
+        //  map of land they don't have.
+        new TermAsked_1.default('deals:term/asked/advance', asking(AdvanceTerm_1.default, TerritoryMapTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules).map((term) => ({
             term,
             most: null,
         })))),

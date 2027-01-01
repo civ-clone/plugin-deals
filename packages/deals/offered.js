@@ -12,6 +12,7 @@ const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-go
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
+const TerritoryMapTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/TerritoryMapTerm"));
 const TermOffered_1 = __importDefault(require("@civ-clone/base-diplomacy/Rules/TermOffered"));
 const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
 const embassy_1 = require("@civ-clone/base-diplomacy/lib/embassy");
@@ -24,6 +25,7 @@ const kinds = [
     GoldTerm_1.default,
     JointResearchTerm_1.default,
     MapsTerm_1.default,
+    TerritoryMapTerm_1.default,
     UnitTerm_1.default,
 ];
 // With others aboard, whose ship it would still be.

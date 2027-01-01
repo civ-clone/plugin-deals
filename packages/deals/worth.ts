@@ -6,6 +6,7 @@ import Term from '@civ-clone/core-deal/Term';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TrustIn from './Rules/TrustIn';
 import { backingOf, isGoldPromised } from './promises';
+import TradeRate from './Rules/TradeRate';
 import { valueOf } from '@civ-clone/core-deal/terms';
 
 /** The player on `deal` who isn't `player`. */
@@ -32,6 +33,12 @@ export const marginWith = (game: Game, player: Player, other: Player): number =>
       .process(DealMargin, player, other)
       .reduce((total, margin) => total + margin, 0)
   );
+
+/** What `player` takes an offer of `by`'s to count for, where `by` came looking for the deal. */
+export const tradeRate = (game: Game, player: Player, by: Player): number =>
+  game.rules
+    .process(TradeRate, player, by)
+    .reduce((total, rate) => total * rate, 1);
 
 /** Whether anything says what `term` is worth to `player`. */
 export const isValued = (
