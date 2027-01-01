@@ -21,6 +21,8 @@ import Accept from '@civ-clone/core-diplomacy/Proposal/Accept';
 import City from '@civ-clone/core-city/City';
 import DemandTribute from '@civ-clone/library-diplomacy/Proposals/DemandTribute';
 import Effect from '@civ-clone/core-rule/Effect';
+import Tile from '@civ-clone/core-world/Tile';
+import Transferred from '@civ-clone/core-unit/Rules/Transferred';
 import Initiate from '@civ-clone/core-diplomacy/Negotiation/Initiate';
 import MilitaryStrength from '@civ-clone/core-power/Rules/MilitaryStrength';
 import Negotiation from '@civ-clone/core-diplomacy/Negotiation';
@@ -1958,6 +1960,7 @@ describe('an audience under Civilization III', (): void => {
   const withWorkers = (people: boolean = true) => {
     const set = withResources(people),
       { game, person, computer } = set,
+      looked: [Player, Tile][] = [],
       place = (Type: typeof Workers, player: Player, tile?: any): Unit => {
         const unit = new Type(
           null,
@@ -1966,8 +1969,8 @@ describe('an audience under Civilization III', (): void => {
           game.rules
         );
 
-        // Nothing of the world is here to be seen.
-        unit.applyVisibility = () => {};
+        // Nothing of the world is here to be seen, but who would have looked from where is.
+        unit.applyVisibility = () => looked.push([unit.player(), unit.tile()]);
         game.units.register(unit);
 
         return unit;
@@ -1977,6 +1980,7 @@ describe('an audience under Civilization III', (): void => {
 
     return {
       ...set,
+      looked,
       place,
       asked: (from: Player, to: Player): Unit[] =>
         game.rules
@@ -2026,6 +2030,52 @@ describe('an audience under Civilization III', (): void => {
       workers.player() === computer,
       nationOf(workers, game) === computer,
     ]).eql([true, true]);
+  });
+
+  it('shows whoever is given Workers only what is round their own capital', async (): Promise<void> => {
+    const { computer, game, looked, person, place } = withWorkers(),
+      workers = place(Workers, computer),
+      [home, left] = [person, computer].map((player) =>
+        game.cities.getByPlayer(player)[0].tile()
+      ),
+      gone: unknown[] = [];
+
+    // As whoever changes sides looks about them, in every rule set.
+    game.rules.register(
+      new Transferred(
+        new Effect((unit: Unit): void => unit.applyVisibility())
+      ) as any
+    );
+    game.engine.on('deals:unit-left', (unit: Unit, from: Tile) =>
+      gone.push([unit === workers, from === left])
+    );
+
+    await carryOut(
+      new Deal(person, computer, new UnitTerm(computer, person, workers)),
+      game.rules
+    );
+
+    expect(looked.length > 0).equal(true);
+    expect(
+      looked.every(([player, tile]) => player === person && tile === home)
+    ).equal(true);
+    expect(gone).eql([[true, true]]);
+  });
+
+  it('has Workers worth no more than they cost to whoever has enough', (): void => {
+    const { computer, game, person, place } = withWorkers(),
+      terms = [0, 1].map(
+        () => new UnitTerm(computer, person, place(Workers, computer))
+      ),
+      worth = (): number[] =>
+        terms.map((term) =>
+          termWorth(game, term, person, new Deal(person, computer, ...terms))
+        );
+
+    // One for their only city.
+    expect(worth()).eql([WORKER_WORTH, 0]);
+    place(Workers, person);
+    expect(worth()).eql([0, 0]);
   });
 
   it('has nobody given Workers who has no capital', (): void => {

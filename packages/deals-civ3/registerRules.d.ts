@@ -40,8 +40,9 @@ export declare const CONTACT_COST = 12;
 export declare const EMBARGO_WORTH: number;
 export declare const EMBARGO_COST = 20;
 /**
- * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up:
- *  it grew in one of their cities, and works half as fast for anybody else. Far enough apart that few leaders sell theirs.
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up,
+ *  one of whose cities it grew in. Far enough apart that few leaders sell theirs. Whoever has one for each of their cities
+ *  has enough, and another is worth no more than it cost, so that nobody builds them to sell.
  */
 export declare const WORKER_WORTH = 20;
 export declare const WORKER_COST = 60;

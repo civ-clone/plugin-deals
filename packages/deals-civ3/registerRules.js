@@ -109,8 +109,9 @@ exports.CONTACT_COST = 12;
 exports.EMBARGO_WORTH = 3 * exports.LENGTH;
 exports.EMBARGO_COST = exports.LENGTH;
 /**
- * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up:
- *  it grew in one of their cities, and works half as fast for anybody else. Far enough apart that few leaders sell theirs.
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up,
+ *  one of whose cities it grew in. Far enough apart that few leaders sell theirs. Whoever has one for each of their cities
+ *  has enough, and another is worth no more than it cost, so that nobody builds them to sell.
  */
 exports.WORKER_WORTH = 20;
 exports.WORKER_COST = 60;
@@ -370,18 +371,31 @@ const register = (game) => {
             (0, flips_1.capitalOf)(term.to(), game) !== null);
     })), new TermAsked_1.default(`${PREFIX}:term/asked/workers`, (0, criteria_1.choosing)(UnitTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
         .filter(isAvailable)
-        .map((term) => ({ term, most: null })))), new TermValue_1.default(`${PREFIX}:term/value/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term, player) => player === term.to()
-        ? exports.WORKER_WORTH
-        : player === term.from()
-            ? 0 - exports.WORKER_COST
-            : 0)), 
-    // They go to the other's capital, and are of the people they were, as if they had been captured.
+        .map((term) => ({ term, most: null })))), new TermValue_1.default(`${PREFIX}:term/value/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term, player, deal = null) => {
+        var _a;
+        if (player !== term.to()) {
+            return player === term.from() ? 0 - exports.WORKER_COST : 0;
+        }
+        const given = ((_a = deal === null || deal === void 0 ? void 0 : deal.terms()) !== null && _a !== void 0 ? _a : []).filter((other) => other instanceof UnitTerm_1.default && other.to() === player), 
+        // Those before this one on the deal are counted as theirs by then.
+        others = game.units
+            .getByPlayer(player)
+            .filter((unit) => unit instanceof Units_1.Workers).length +
+            Math.max(0, given.indexOf(term));
+        return others < game.cities.getByPlayer(player).length
+            ? exports.WORKER_WORTH
+            : 0;
+    })), 
+    // They go to the other's capital, and are of the people they were, as if they had been captured. They are there before
+    //  they change hands, or their new owner would see what's round the capital they left.
     new TermCarriedOut_1.default(`${PREFIX}:term/carried-out/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term) => {
-        const unit = term.unit(), nation = (0, nationOf_1.nationOf)(unit, game);
+        const unit = term.unit(), nation = (0, nationOf_1.nationOf)(unit, game), left = unit.tile();
+        unit.setTile((0, flips_1.capitalOf)(term.to(), game).tile());
         unit.transfer(term.to());
         (0, nationOf_1.setNation)(unit, nation, game);
-        unit.setTile((0, flips_1.capitalOf)(term.to(), game).tile());
         unit.applyVisibility();
+        // No move was made, so nothing else says that they aren't where they were.
+        game.engine.emit('deals:unit-left', unit, left);
     })), 
     // Maps are traded once either of the two can sail the oceans.
     new TermAvailable_1.default(`${PREFIX}:term/available/maps`, new Criterion_1.default((term) => term instanceof MapsTerm_1.default || term instanceof TerritoryMapTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Navigation))));

@@ -136,8 +136,9 @@ export const EMBARGO_WORTH = 3 * LENGTH;
 export const EMBARGO_COST = LENGTH;
 
 /**
- * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up:
- *  it grew in one of their cities, and works half as fast for anybody else. Far enough apart that few leaders sell theirs.
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up,
+ *  one of whose cities it grew in. Far enough apart that few leaders sell theirs. Whoever has one for each of their cities
+ *  has enough, and another is worth no more than it cost, so that nobody builds them to sell.
  */
 export const WORKER_WORTH = 20;
 
@@ -617,26 +618,44 @@ export const register = (game: Game): void => {
     new TermValue(
       `${PREFIX}:term/value/workers`,
       termIs(UnitTerm) as any,
-      new Effect((term: Term, player: Player): number =>
-        player === term.to()
-          ? WORKER_WORTH
-          : player === term.from()
-          ? 0 - WORKER_COST
-          : 0
+      new Effect(
+        (term: Term, player: Player, deal: Deal | null = null): number => {
+          if (player !== term.to()) {
+            return player === term.from() ? 0 - WORKER_COST : 0;
+          }
+
+          const given = (deal?.terms() ?? []).filter(
+              (other) => other instanceof UnitTerm && other.to() === player
+            ),
+            // Those before this one on the deal are counted as theirs by then.
+            others =
+              game.units
+                .getByPlayer(player)
+                .filter((unit) => unit instanceof Workers).length +
+              Math.max(0, given.indexOf(term));
+
+          return others < game.cities.getByPlayer(player).length
+            ? WORKER_WORTH
+            : 0;
+        }
       )
     ),
-    // They go to the other's capital, and are of the people they were, as if they had been captured.
+    // They go to the other's capital, and are of the people they were, as if they had been captured. They are there before
+    //  they change hands, or their new owner would see what's round the capital they left.
     new TermCarriedOut(
       `${PREFIX}:term/carried-out/workers`,
       termIs(UnitTerm) as any,
       new Effect((term: Term): void => {
         const unit = (term as UnitTerm).unit(),
-          nation = nationOf(unit, game);
+          nation = nationOf(unit, game),
+          left = unit.tile();
 
+        unit.setTile(capitalOf(term.to(), game)!.tile());
         unit.transfer(term.to());
         setNation(unit, nation, game);
-        unit.setTile(capitalOf(term.to(), game)!.tile());
         unit.applyVisibility();
+        // No move was made, so nothing else says that they aren't where they were.
+        game.engine.emit('deals:unit-left', unit, left);
       })
     ),
     // Maps are traded once either of the two can sail the oceans.
