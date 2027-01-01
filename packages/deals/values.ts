@@ -16,6 +16,8 @@ import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachT
 import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
 import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
+import { territoryMapOf } from '@civ-clone/base-deal-term-maps/territoryMap';
 import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
 import Player from '@civ-clone/core-player/Player';
 import Term from '@civ-clone/core-deal/Term';
@@ -156,6 +158,22 @@ export const mapsWorth = (game: Game, from: Player, to: Player): number => {
       );
 };
 
+/** What being shown only the map of `from`'s territory is worth to `to`. */
+export const territoryMapWorth = (
+  game: Game,
+  from: Player,
+  to: Player
+): number => {
+  const [known] = game.playerWorlds.getBy('player', to);
+
+  return known === undefined
+    ? 0
+    : Math.round(
+        territoryMapOf(game, from).filter((tile) => !known.includes(tile))
+          .length * TILE_SEEN
+      );
+};
+
 // What one of `Item` costs to build.
 const costOf = (game: Game, Item: unknown): number =>
   game.rules
@@ -273,6 +291,16 @@ export const valueRules = (game: Game): TermValue[] => [
   }),
   rule('maps', MapsTerm, (term) => {
     const worth = mapsWorth(game, term.from(), term.to());
+
+    return { given: Math.round(worth * MAPS_GIVEN), got: worth };
+  }),
+  // Nothing beside a map of all its giver knows, which shows that land too.
+  rule('territory-map', TerritoryMapTerm, (term, deal) => {
+    const worth =
+      deal?.terms(term.from()).some((other) => other instanceof MapsTerm) ===
+      true
+        ? 0
+        : territoryMapWorth(game, term.from(), term.to());
 
     return { given: Math.round(worth * MAPS_GIVEN), got: worth };
   }),

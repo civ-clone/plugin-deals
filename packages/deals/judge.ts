@@ -43,6 +43,9 @@ export const refusalsOf = (
  *  player: the margin they want can't be less than nothing. `least` is what they must come out ahead by besides, where
  *  the deal is in place of something they asked for, counting only what they get as it is made.
  *
+ * What they get counts for `rate` times what it is (`TradeRate`), so above 1 they may agree to a deal that leaves them worse
+ *  off. It is only for two computer players.
+ *
  * What they hand over as it is made is only paid for by what they are handed. A promise pays for nothing but another: it
  *  can be broken once they have given what it was for.
  */
@@ -50,7 +53,8 @@ export const judge = (
   game: Game,
   deal: Deal,
   player: Player,
-  least: number = 0
+  least: number = 0,
+  rate: number = 1
 ): Judgement => {
   const refusals = refusalsOf(game, deal, player);
 
@@ -63,7 +67,7 @@ export const judge = (
   }
 
   const { gains, losses, lostNow, now } = worthOf(game, deal, player),
-    margin = 1 + marginWith(game, player, otherOn(deal, player)),
+    margin = (1 + marginWith(game, player, otherOn(deal, player))) / rate,
     by = Math.max(
       losses * margin - gains,
       // What it asked for is met by what it is handed too.

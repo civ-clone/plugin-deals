@@ -3,11 +3,12 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.worthOf = exports.termWorth = exports.isValued = exports.marginWith = exports.trustIn = exports.otherOn = void 0;
+exports.worthOf = exports.termWorth = exports.isValued = exports.tradeRate = exports.marginWith = exports.trustIn = exports.otherOn = void 0;
 const DealMargin_1 = __importDefault(require("./Rules/DealMargin"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const TrustIn_1 = __importDefault(require("./Rules/TrustIn"));
 const promises_1 = require("./promises");
+const TradeRate_1 = __importDefault(require("./Rules/TradeRate"));
 const terms_1 = require("@civ-clone/core-deal/terms");
 /** The player on `deal` who isn't `player`. */
 const otherOn = (deal, player) => deal.players().find((one) => one !== player);
@@ -22,6 +23,11 @@ const marginWith = (game, player, other) => Math.max(0, game.rules
     .process(DealMargin_1.default, player, other)
     .reduce((total, margin) => total + margin, 0));
 exports.marginWith = marginWith;
+/** What `player` takes an offer of `by`'s to count for, where `by` came looking for the deal. */
+const tradeRate = (game, player, by) => game.rules
+    .process(TradeRate_1.default, player, by)
+    .reduce((total, rate) => total * rate, 1);
+exports.tradeRate = tradeRate;
 /** Whether anything says what `term` is worth to `player`. */
 const isValued = (game, term, player, deal = null) => game.rules.process(TermValue_1.default, term, player, deal).length > 0;
 exports.isValued = isValued;

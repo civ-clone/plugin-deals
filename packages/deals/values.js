@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.valueRules = exports.cityWorth = exports.unitWorth = exports.mapsWorth = exports.advanceWorth = exports.PROTECTION_GIVEN = exports.PROTECTION_CITIES = exports.PROTECTION_WORTH = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
+exports.valueRules = exports.cityWorth = exports.unitWorth = exports.territoryMapWorth = exports.mapsWorth = exports.advanceWorth = exports.PROTECTION_GIVEN = exports.PROTECTION_CITIES = exports.PROTECTION_WORTH = exports.PASSAGE_GIVEN = exports.PASSAGE_CITIES = exports.PASSAGE_WORTH = exports.EMBASSY_GIVEN = exports.EMBASSY_WORTH = exports.CITY_GIVEN = exports.BUILDING_WORTH = exports.CITIZEN_WORTH = exports.UNIT_GIVEN = exports.MAPS_GIVEN = exports.TILE_SEEN = exports.ADVANCE_COMMON = exports.ADVANCE_KEPT = exports.ADVANCE_GIVEN = void 0;
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const BuildCost_1 = __importDefault(require("@civ-clone/core-city-build/Rules/BuildCost"));
 const Cost_1 = __importDefault(require("@civ-clone/core-science/Rules/Cost"));
@@ -19,6 +19,8 @@ const GoldEachTurnTerm_1 = __importDefault(require("@civ-clone/base-deal-term-go
 const GoldTerm_1 = __importDefault(require("@civ-clone/base-deal-term-gold/GoldTerm"));
 const JointResearchTerm_1 = __importDefault(require("@civ-clone/base-deal-term-joint-research/JointResearchTerm"));
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
+const TerritoryMapTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/TerritoryMapTerm"));
+const territoryMap_1 = require("@civ-clone/base-deal-term-maps/territoryMap");
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const promises_1 = require("./promises");
 const worth_1 = require("./worth");
@@ -108,6 +110,15 @@ const mapsWorth = (game, from, to) => {
             exports.TILE_SEEN);
 };
 exports.mapsWorth = mapsWorth;
+/** What being shown only the map of `from`'s territory is worth to `to`. */
+const territoryMapWorth = (game, from, to) => {
+    const [known] = game.playerWorlds.getBy('player', to);
+    return known === undefined
+        ? 0
+        : Math.round((0, territoryMap_1.territoryMapOf)(game, from).filter((tile) => !known.includes(tile))
+            .length * exports.TILE_SEEN);
+};
+exports.territoryMapWorth = territoryMapWorth;
 // What one of `Item` costs to build.
 const costOf = (game, Item) => {
     var _a, _b;
@@ -184,6 +195,14 @@ const valueRules = (game) => [
     }),
     rule('maps', MapsTerm_1.default, (term) => {
         const worth = (0, exports.mapsWorth)(game, term.from(), term.to());
+        return { given: Math.round(worth * exports.MAPS_GIVEN), got: worth };
+    }),
+    // Nothing beside a map of all its giver knows, which shows that land too.
+    rule('territory-map', TerritoryMapTerm_1.default, (term, deal) => {
+        const worth = (deal === null || deal === void 0 ? void 0 : deal.terms(term.from()).some((other) => other instanceof MapsTerm_1.default)) ===
+            true
+            ? 0
+            : (0, exports.territoryMapWorth)(game, term.from(), term.to());
         return { given: Math.round(worth * exports.MAPS_GIVEN), got: worth };
     }),
     rule('embassy', EmbassyTerm_1.default, () => ({

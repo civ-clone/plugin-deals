@@ -9,6 +9,7 @@ import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointRes
 import Deal from '@civ-clone/core-deal/Deal';
 import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Offer from '@civ-clone/base-diplomacy/Offer';
+import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
 import Term, { TermType } from '@civ-clone/core-deal/Term';
 import TermOffered from '@civ-clone/base-diplomacy/Rules/TermOffered';
 import Unit from '@civ-clone/core-unit/Unit';
@@ -24,6 +25,7 @@ const kinds = [
   GoldTerm,
   JointResearchTerm,
   MapsTerm,
+  TerritoryMapTerm,
   UnitTerm,
 ] as unknown as TermType[];
 

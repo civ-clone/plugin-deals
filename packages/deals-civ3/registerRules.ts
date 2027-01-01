@@ -7,6 +7,7 @@ import '@civ-clone/base-deal-term-embargo/registerRules';
 import '@civ-clone/base-deal-term-mutual-protection/registerRules';
 import '@civ-clone/base-deal-term-resource/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
+import '@civ-clone/base-deal-term-unit/registerRules';
 import '@civ-clone/civ3/resources/registerRules';
 import '@civ-clone/deals/registerRules';
 import {
@@ -58,6 +59,14 @@ import {
   Writing,
 } from '@civ-clone/civ3/science/Advances';
 import Player from '@civ-clone/core-player/Player';
+import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
+import TradeRate from '@civ-clone/deals/Rules/TradeRate';
+import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
+import UnitTerm from '@civ-clone/base-deal-term-unit/UnitTerm';
+import { Workers } from '@civ-clone/civ3/unit/Units';
+import { capitalOf } from '@civ-clone/civ3/culture/lib/flips';
+import { levelNumbers } from '@civ-clone/civ3/difficulty/level';
+import { nationOf, setNation } from '@civ-clone/civ3/unit/lib/nationOf';
 import Term, { TermType } from '@civ-clone/core-deal/Term';
 import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
 import Criterion from '@civ-clone/core-rule/Criterion';
@@ -125,6 +134,15 @@ export const CONTACT_COST = 12;
 export const EMBARGO_WORTH = 3 * LENGTH;
 
 export const EMBARGO_COST = LENGTH;
+
+/**
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up,
+ *  one of whose cities it grew in. Far enough apart that few leaders sell theirs. Whoever has one for each of their cities
+ *  has enough, and another is worth no more than it cost, so that nobody builds them to sell.
+ */
+export const WORKER_WORTH = 20;
+
+export const WORKER_COST = 60;
 
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
@@ -246,6 +264,8 @@ export const register = (game: Game): void => {
       EmbassyTerm,
       MutualProtectionTerm,
       RightOfPassageTerm,
+      TerritoryMapTerm,
+      UnitTerm,
     ].map(
       (kind) =>
         new TermInRules(
@@ -253,6 +273,15 @@ export const register = (game: Game): void => {
           kindIs(kind),
           new Effect((): boolean => true)
         )
+    ),
+    // The higher the level, the more the computer players make of what each other offers.
+    new TradeRate(
+      `${PREFIX}:trade-rate`,
+      new Effect((player: Player, by: Player): number =>
+        [player, by].some((one) => isHuman(one, game.clients))
+          ? 1
+          : levelNumbers(game.difficulty).computerTrade / 100
+      )
     ),
     // Peace with an ally's enemy goes back on the alliance.
     new TermBreaks(
@@ -561,10 +590,81 @@ export const register = (game: Game): void => {
           : null;
       })
     ),
+    // Of anybody's units only Workers can be given, and only from the capital, to somebody with one of their own for them
+    //  to go to.
+    new TermAvailable(
+      `${PREFIX}:term/available/workers`,
+      termIs(UnitTerm) as any,
+      new Effect((term: Term): boolean => {
+        const unit = (term as UnitTerm).unit();
+
+        return (
+          unit instanceof Workers &&
+          !game.transports.hasUnit(unit) &&
+          unit.tile() === capitalOf(term.from(), game)?.tile() &&
+          capitalOf(term.to(), game) !== null
+        );
+      })
+    ),
+    new TermAsked(
+      `${PREFIX}:term/asked/workers`,
+      choosing(UnitTerm) as any,
+      new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
+        choicesOf(from, to, kind, game.rules)
+          .filter(isAvailable)
+          .map((term) => ({ term, most: null }))
+      )
+    ),
+    new TermValue(
+      `${PREFIX}:term/value/workers`,
+      termIs(UnitTerm) as any,
+      new Effect(
+        (term: Term, player: Player, deal: Deal | null = null): number => {
+          if (player !== term.to()) {
+            return player === term.from() ? 0 - WORKER_COST : 0;
+          }
+
+          const given = (deal?.terms() ?? []).filter(
+              (other) => other instanceof UnitTerm && other.to() === player
+            ),
+            // Those before this one on the deal are counted as theirs by then.
+            others =
+              game.units
+                .getByPlayer(player)
+                .filter((unit) => unit instanceof Workers).length +
+              Math.max(0, given.indexOf(term));
+
+          return others < game.cities.getByPlayer(player).length
+            ? WORKER_WORTH
+            : 0;
+        }
+      )
+    ),
+    // They go to the other's capital, and are of the people they were, as if they had been captured. They are there before
+    //  they change hands, or their new owner would see what's round the capital they left.
+    new TermCarriedOut(
+      `${PREFIX}:term/carried-out/workers`,
+      termIs(UnitTerm) as any,
+      new Effect((term: Term): void => {
+        const unit = (term as UnitTerm).unit(),
+          nation = nationOf(unit, game),
+          left = unit.tile();
+
+        unit.setTile(capitalOf(term.to(), game)!.tile());
+        unit.transfer(term.to());
+        setNation(unit, nation, game);
+        unit.applyVisibility();
+        // No move was made, so nothing else says that they aren't where they were.
+        game.engine.emit('deals:unit-left', unit, left);
+      })
+    ),
     // Maps are traded once either of the two can sail the oceans.
     new TermAvailable(
       `${PREFIX}:term/available/maps`,
-      termIs(MapsTerm) as any,
+      new Criterion(
+        (term: Term): boolean =>
+          term instanceof MapsTerm || term instanceof TerritoryMapTerm
+      ) as any,
       new Effect((term: Term): boolean => eitherKnows(term, Navigation))
     )
   );

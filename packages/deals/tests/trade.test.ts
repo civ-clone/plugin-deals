@@ -15,6 +15,7 @@ import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import TermInRules from '@civ-clone/core-deal/Rules/TermInRules';
 import TurnStart from '@civ-clone/core-player/Rules/TurnStart';
+import TradeRate from '../Rules/TradeRate';
 import { agreements } from '@civ-clone/core-agreement/Agreement';
 import { expect } from 'chai';
 import { choosing, kindIs, termIs } from '@civ-clone/core-deal/criteria';
@@ -100,6 +101,29 @@ describe('computer players', (): void => {
     expect(knows(players[0], Bronze)).equal(true);
     // 60 lost to its seller, and a tenth over, in 5s.
     expect(purse()).eql([430, 70]);
+  });
+
+  it('sell for less to one that comes looking, where the rules count its offer for more', async (): Promise<void> => {
+    const { game, players, purse } = setUp([500, 0], [[], [Bronze]]),
+      asked: Player[][] = [];
+
+    game.rules.register(
+      new TradeRate(
+        new Effect((player: Player, by: Player): number => {
+          asked.push([player, by]);
+
+          return 2;
+        })
+      )
+    );
+
+    await lookForDeals(game, players[0]);
+
+    // 66 is wanted, so 33 that count for twice that do, in 5s.
+    expect(purse()).eql([465, 35]);
+    expect(asked.map((pair) => pair.map((one) => players.indexOf(one)))).eql([
+      [1, 0],
+    ]);
   });
 
   it('pay before they can spend the gold on anything else', async (): Promise<void> => {

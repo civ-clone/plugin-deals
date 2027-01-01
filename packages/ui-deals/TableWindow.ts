@@ -675,7 +675,10 @@ export class TableWindow extends Window {
                   ...asText,
                 })
               : asked.length > 0
-              ? t('Deals.would.never-to', { names: namesOf(asked), ...asText })
+              ? t('Deals.would.never-to', {
+                  names: namesOf(asked),
+                  ...asText,
+                })
               : wrong.length > 0
               ? t('Deals.would.never-take', {
                   names: namesOf(wrong),

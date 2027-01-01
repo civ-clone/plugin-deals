@@ -132,6 +132,8 @@ more of it than they have a use for.
 Each two look at each other every 10 turns, at the start of a turn. One asks for what it would most like, the other names
 its price, and the first takes it if it's worth it and leaves it half of its gold. If not, it offers an advance in place of gold.
 Joint research is put with as much from each, up to what both could see through. A rule set has to say who trades (`MayTrade`).
+A rule set can have the other count what it's offered for more than it is (`TradeRate`), so that more comes of it. Civilization
+III does, by its level. It never applies to a person's deals.
 
 ## Checking it in a game
 
@@ -153,4 +155,7 @@ that is only for this.
 - Two civilizations meet in peace, so that first peace isn't held against a person who asks for another soon after.
 - Embassies can be exchanged or sold once either player knows Writing. A right of passage needs Map Making, and an
   embassy between the two, and neither a furious leader nor one who knows you broke one off ever gives one.
-- What is given each turn, and a right of passage, runs for 20 turns. Maps are traded once either player knows Navigation. There is no joint research.
+- What is given each turn, and a right of passage, runs for 20 turns. Maps, of the world or of a territory alone, are traded
+  once either player knows Navigation. There is no joint research.
+- Workers in the capital can be given to somebody who has a capital for them to go to. They stay of the people they were.
+  A leader with Workers for each of its cities pays no more for others than they cost to build.

@@ -138,6 +138,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.PeaceTerm': 'Peace',
   'Deals.name.ResourceTerm': '{{resource}} on loan',
   'Deals.name.RightOfPassageTerm': 'Right of passage',
+  'Deals.name.TerritoryMapTerm': 'Territory map',
   'Deals.name.UnitTerm': '{{unit}}',
   'Deals.name.WarTerm': 'War on the {{against}}',
   'Deals.name.WithdrawalTerm': 'Withdrawing troops',
@@ -169,6 +170,9 @@ i18next.addResources('en', 'default', {
     'a right of passage through your land',
   'Deals.words.RightOfPassageTerm-theirs':
     'a right of passage through their land',
+  'Deals.words.TerritoryMapTerm': 'a map of our territory',
+  'Deals.words.TerritoryMapTerm-asked': 'a map of your territory',
+  'Deals.words.TerritoryMapTerm-theirs': 'a map of their territory',
   'Deals.words.UnitTerm': 'one of our units ({{unit}})',
   'Deals.words.UnitTerm-asked': 'one of your units ({{unit}})',
   'Deals.words.UnitTerm-theirs': 'one of their units ({{unit}})',

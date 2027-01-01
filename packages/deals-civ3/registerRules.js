@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.register = exports.EMBARGO_COST = exports.EMBARGO_WORTH = exports.CONTACT_COST = exports.CONTACT_WORTH = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
+exports.register = exports.WORKER_COST = exports.WORKER_WORTH = exports.EMBARGO_COST = exports.EMBARGO_WORTH = exports.CONTACT_COST = exports.CONTACT_WORTH = exports.LENT_FOR = exports.WAR_CITIES = exports.WAR_WORTH = exports.GIFT_FOR_ONE = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
 require("@civ-clone/civ3/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-embassy/registerRules");
@@ -13,6 +13,7 @@ require("@civ-clone/base-deal-term-embargo/registerRules");
 require("@civ-clone/base-deal-term-mutual-protection/registerRules");
 require("@civ-clone/base-deal-term-resource/registerRules");
 require("@civ-clone/base-deal-term-right-of-passage/registerRules");
+require("@civ-clone/base-deal-term-unit/registerRules");
 require("@civ-clone/civ3/resources/registerRules");
 require("@civ-clone/deals/registerRules");
 const attitude_1 = require("@civ-clone/civ3/diplomacy/lib/attitude");
@@ -45,6 +46,14 @@ const RuleIds_1 = require("@civ-clone/civ3/diplomacy/RuleIds");
 const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsTerm"));
 const Peace_1 = __importDefault(require("@civ-clone/base-diplomacy-declaration-peace/Peace"));
 const Advances_1 = require("@civ-clone/civ3/science/Advances");
+const TerritoryMapTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/TerritoryMapTerm"));
+const TradeRate_1 = __importDefault(require("@civ-clone/deals/Rules/TradeRate"));
+const TermCarriedOut_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermCarriedOut"));
+const UnitTerm_1 = __importDefault(require("@civ-clone/base-deal-term-unit/UnitTerm"));
+const Units_1 = require("@civ-clone/civ3/unit/Units");
+const flips_1 = require("@civ-clone/civ3/culture/lib/flips");
+const level_1 = require("@civ-clone/civ3/difficulty/level");
+const nationOf_1 = require("@civ-clone/civ3/unit/lib/nationOf");
 const TermAsked_1 = __importDefault(require("@civ-clone/deals/Rules/TermAsked"));
 const Criterion_1 = __importDefault(require("@civ-clone/core-rule/Criterion"));
 const terms_1 = require("@civ-clone/core-deal/terms");
@@ -99,6 +108,13 @@ exports.CONTACT_COST = 12;
  */
 exports.EMBARGO_WORTH = 3 * exports.LENGTH;
 exports.EMBARGO_COST = exports.LENGTH;
+/**
+ * What the citizen in a Worker is worth, on top of what it cost to build, to whoever is given one, and to whoever gives it up,
+ *  one of whose cities it grew in. Far enough apart that few leaders sell theirs. Whoever has one for each of their cities
+ *  has enough, and another is worth no more than it cost, so that nobody builds them to sell.
+ */
+exports.WORKER_WORTH = 20;
+exports.WORKER_COST = 60;
 /** What a demand met counts for, as in Civ3's own talks. */
 const TRIBUTE = -1;
 /**
@@ -163,7 +179,13 @@ const register = (game) => {
         EmbassyTerm_1.default,
         MutualProtectionTerm_1.default,
         RightOfPassageTerm_1.default,
+        TerritoryMapTerm_1.default,
+        UnitTerm_1.default,
     ].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), 
+    // The higher the level, the more the computer players make of what each other offers.
+    new TradeRate_1.default(`${PREFIX}:trade-rate`, new Effect_1.default((player, by) => [player, by].some((one) => (0, isHuman_1.default)(one, game.clients))
+        ? 1
+        : (0, level_1.levelNumbers)(game.difficulty).computerTrade / 100)), 
     // Peace with an ally's enemy goes back on the alliance.
     new TermBreaks_1.default(`${PREFIX}:term/breaks/peace`, (0, criteria_1.termIs)(PeaceTerm_1.default), new Effect_1.default((term, player) => term.from() === player ? (0, desertedBy_1.desertedBy)(game, player, term.to()) : [])), 
     // As does a war on somebody the player has any other agreement with.
@@ -338,8 +360,45 @@ const register = (game) => {
             ? { reason: 'hostile', term }
             : null;
     })), 
+    // Of anybody's units only Workers can be given, and only from the capital, to somebody with one of their own for them
+    //  to go to.
+    new TermAvailable_1.default(`${PREFIX}:term/available/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term) => {
+        var _a;
+        const unit = term.unit();
+        return (unit instanceof Units_1.Workers &&
+            !game.transports.hasUnit(unit) &&
+            unit.tile() === ((_a = (0, flips_1.capitalOf)(term.from(), game)) === null || _a === void 0 ? void 0 : _a.tile()) &&
+            (0, flips_1.capitalOf)(term.to(), game) !== null);
+    })), new TermAsked_1.default(`${PREFIX}:term/asked/workers`, (0, criteria_1.choosing)(UnitTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
+        .filter(isAvailable)
+        .map((term) => ({ term, most: null })))), new TermValue_1.default(`${PREFIX}:term/value/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term, player, deal = null) => {
+        var _a;
+        if (player !== term.to()) {
+            return player === term.from() ? 0 - exports.WORKER_COST : 0;
+        }
+        const given = ((_a = deal === null || deal === void 0 ? void 0 : deal.terms()) !== null && _a !== void 0 ? _a : []).filter((other) => other instanceof UnitTerm_1.default && other.to() === player), 
+        // Those before this one on the deal are counted as theirs by then.
+        others = game.units
+            .getByPlayer(player)
+            .filter((unit) => unit instanceof Units_1.Workers).length +
+            Math.max(0, given.indexOf(term));
+        return others < game.cities.getByPlayer(player).length
+            ? exports.WORKER_WORTH
+            : 0;
+    })), 
+    // They go to the other's capital, and are of the people they were, as if they had been captured. They are there before
+    //  they change hands, or their new owner would see what's round the capital they left.
+    new TermCarriedOut_1.default(`${PREFIX}:term/carried-out/workers`, (0, criteria_1.termIs)(UnitTerm_1.default), new Effect_1.default((term) => {
+        const unit = term.unit(), nation = (0, nationOf_1.nationOf)(unit, game), left = unit.tile();
+        unit.setTile((0, flips_1.capitalOf)(term.to(), game).tile());
+        unit.transfer(term.to());
+        (0, nationOf_1.setNation)(unit, nation, game);
+        unit.applyVisibility();
+        // No move was made, so nothing else says that they aren't where they were.
+        game.engine.emit('deals:unit-left', unit, left);
+    })), 
     // Maps are traded once either of the two can sail the oceans.
-    new TermAvailable_1.default(`${PREFIX}:term/available/maps`, (0, criteria_1.termIs)(MapsTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Navigation))));
+    new TermAvailable_1.default(`${PREFIX}:term/available/maps`, new Criterion_1.default((term) => term instanceof MapsTerm_1.default || term instanceof TerritoryMapTerm_1.default), new Effect_1.default((term) => eitherKnows(term, Advances_1.Navigation))));
 };
 exports.register = register;
 // The plugin loader imports each package for this side effect.

@@ -27,6 +27,7 @@ export declare const counterTo: (
   player: Player,
   least?: number,
   further?: boolean,
-  before?: Term[]
+  before?: Term[],
+  rate?: number
 ) => Deal | null;
 export default counterTo;
