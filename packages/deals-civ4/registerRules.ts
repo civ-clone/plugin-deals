@@ -1,4 +1,5 @@
 // Their rules are the ones this adds an audience to.
+import '@civ-clone/civ4/approaches/registerRules';
 import '@civ-clone/civ4/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
@@ -10,13 +11,13 @@ import DealRefused, { Refusal } from '@civ-clone/deals/Rules/DealRefused';
 import {
   RefusedAt,
   Tradable,
+  keepsAdvance,
   knowsTrading,
   refusesFor,
 } from '@civ-clone/civ4/diplomacy/lib/trading';
 import TermAsked, { Asked } from '@civ-clone/deals/Rules/TermAsked';
 import { choosing, kindIs, termIs } from '@civ-clone/core-deal/criteria';
 import { peacePrice, willTalk } from '@civ-clone/civ4/diplomacy/lib/wars';
-import { remember, remembered } from '@civ-clone/base-attitude';
 import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import AgreementLength from '@civ-clone/core-agreement/Rules/AgreementLength';
 import { Contact } from '@civ-clone/base-diplomacy-interaction-contact/Contact';
@@ -35,7 +36,6 @@ import Peace from '@civ-clone/base-diplomacy-declaration-peace/Peace';
 import Player from '@civ-clone/core-player/Player';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
-import TermCarriedOut from '@civ-clone/core-deal/Rules/TermCarriedOut';
 import TermOffered from '@civ-clone/base-diplomacy/Rules/TermOffered';
 import TermValue from '@civ-clone/core-deal/Rules/TermValue';
 import { goldOf } from '@civ-clone/deals/trade';
@@ -44,17 +44,15 @@ import Term, { TermType } from '@civ-clone/core-deal/Term';
 import TerritoryMapTerm from '@civ-clone/base-deal-term-maps/TerritoryMapTerm';
 import { areEnemies } from '@civ-clone/civ4/diplomacy/lib/enemies';
 import { choicesOf } from '@civ-clone/core-deal/terms';
-import { civilizations } from '@civ-clone/base-game-end/lib/civilizations';
 import { defaultGame } from '@civ-clone/core-game/defaultGame';
 import { dependenciesOf } from '@civ-clone/civ4/diplomacy/lib/dependencies';
+import { getErrands } from './errands';
 import { hasMet } from '@civ-clone/civ4/diplomacy/lib/hasMet';
 import isHuman from '@civ-clone/base-difficulty/lib/isHuman';
-import { levelOf } from '@civ-clone/civ4/difficulty/level';
 import { register as registerAdvance } from '@civ-clone/base-deal-term-advance/registerRules';
 import { register as registerGold } from '@civ-clone/base-deal-term-gold/registerRules';
 import { marginWith, otherOn, termWorth } from '@civ-clone/deals/worth';
 import registerLeaders from '@civ-clone/deals/leaders';
-import { temperOf } from '@civ-clone/civ4/diplomacy/lib/leaders';
 import { wouldOpenBorders } from '@civ-clone/civ4/diplomacy/Rules/Player/openBorders';
 
 const PREFIX = 'deals-civ4';
@@ -141,36 +139,7 @@ export const register = (game: Game): void => {
     tooCold =
       (what: RefusedAt) =>
       (player: Player, term: Term): boolean =>
-        refusesFor(player, term.to(), what, game),
-    knownBy = (player: Player, term: AdvanceTerm): boolean =>
-      game.playerResearch
-        .getBy('player', player)
-        .some((research) => research.completed(term.advance())),
-    levelOfPlayer = (player: Player) =>
-      levelOf(player, game.difficulty, game.clients),
-    // Nobody's the first to let an advance out of their hands, unless they're more given to it than most.
-    isTooNew = (player: Player, term: AdvanceTerm): boolean => {
-      const met = civilizations(game.players.entries(), game.rules).filter(
-          (other) =>
-            other !== player &&
-            other !== term.to() &&
-            hasMet(player, other, game)
-        ),
-        known = met.filter((other) => knownBy(other, term)).length,
-        wanted =
-          (temperOf(player).techTradeKnownPercent ?? 0) *
-          (1 + (levelOfPlayer(term.to()).techTradeKnownModifier ?? 0) / 100);
-
-      // Where it knows nobody else, it can't tell.
-      return met.length === 0
-        ? wanted > 0
-        : (100 * known) / met.length < wanted;
-    },
-    // Nor does anybody go on giving them to somebody who has had too many, from whomever.
-    hasHadTooMany = (player: Player, other: Player, more: number): boolean =>
-      remembered(game, player, other, 'ReceivedTechFromAny') + more >
-      (temperOf(player).noTechTradeThreshold ?? 0) *
-        (1 + levelOfPlayer(other).noTechTradeModifier / 100);
+        refusesFor(player, term.to(), what, game);
 
   const dependencies = dependenciesOf(game),
     // What `deals` has for a right of passage, which the other games let one have without the other.
@@ -383,38 +352,19 @@ export const register = (game: Game): void => {
       [MapsTerm, TerritoryMapTerm],
       tooCold('mapRefuseAttitudeThreshold')
     ),
-    keeps(
-      'advances',
-      [AdvanceTerm],
-      (player, term, deal) =>
-        tooCold('techRefuseAttitudeThreshold')(player, term) ||
-        // A friend may have any.
-        (attitudeLevel(player, term.to(), game) !== 'Friendly' &&
-          (isTooNew(player, term as AdvanceTerm) ||
-            hasHadTooMany(
-              player,
-              term.to(),
-              // Each of those on the same deal counts, but for the last.
-              deal.terms(player).filter((each) => each instanceof AdvanceTerm)
-                .length - 1
-            )))
+    keeps('advances', [AdvanceTerm], (player, term, deal) =>
+      keepsAdvance(
+        player,
+        term.to(),
+        (term as AdvanceTerm).advance(),
+        game,
+        // Each of those on the same deal counts, but for the last.
+        deal.terms(player).filter((each) => each instanceof AdvanceTerm)
+          .length - 1
+      )
     ),
-    // Whoever's given one thanks them for it, and everybody else makes a note of it.
-    new TermCarriedOut(
-      `${PREFIX}:term/carried-out/remembered`,
-      termIs(AdvanceTerm) as any,
-      new Effect((term: Term): void => {
-        remember(game, term.to(), term.from(), 'TradedTechToUs', 1);
-
-        civilizations(game.players.entries(), game.rules)
-          .filter(
-            (other) => other !== term.to() && hasMet(other, term.to(), game)
-          )
-          .forEach((other) =>
-            remember(game, other, term.to(), 'ReceivedTechFromAny', 1)
-          );
-      })
-    )
+    // What a leader may come to somebody with, where there's a table to talk it over at.
+    ...getErrands(game, PREFIX)
   );
 };
 

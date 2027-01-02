@@ -5,6 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.register = exports.MARGIN_FOR_ATTITUDE = exports.LENGTH = void 0;
 // Their rules are the ones this adds an audience to.
+require("@civ-clone/civ4/approaches/registerRules");
 require("@civ-clone/civ4/diplomacy/registerRules");
 require("@civ-clone/base-deal-term-right-of-passage/registerRules");
 require("@civ-clone/deals/registerRules");
@@ -14,7 +15,6 @@ const trading_1 = require("@civ-clone/civ4/diplomacy/lib/trading");
 const TermAsked_1 = __importDefault(require("@civ-clone/deals/Rules/TermAsked"));
 const criteria_1 = require("@civ-clone/core-deal/criteria");
 const wars_1 = require("@civ-clone/civ4/diplomacy/lib/wars");
-const base_attitude_1 = require("@civ-clone/base-attitude");
 const AdvanceTerm_1 = __importDefault(require("@civ-clone/base-deal-term-advance/AdvanceTerm"));
 const AgreementLength_1 = __importDefault(require("@civ-clone/core-agreement/Rules/AgreementLength"));
 const Contact_1 = require("@civ-clone/base-diplomacy-interaction-contact/Contact");
@@ -30,7 +30,6 @@ const MapsTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/MapsT
 const Peace_1 = __importDefault(require("@civ-clone/base-diplomacy-declaration-peace/Peace"));
 const RightOfPassageTerm_1 = __importDefault(require("@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm"));
 const TermAvailable_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermAvailable"));
-const TermCarriedOut_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermCarriedOut"));
 const TermOffered_1 = __importDefault(require("@civ-clone/base-diplomacy/Rules/TermOffered"));
 const TermValue_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermValue"));
 const trade_1 = require("@civ-clone/deals/trade");
@@ -38,17 +37,15 @@ const TermInRules_1 = __importDefault(require("@civ-clone/core-deal/Rules/TermIn
 const TerritoryMapTerm_1 = __importDefault(require("@civ-clone/base-deal-term-maps/TerritoryMapTerm"));
 const enemies_1 = require("@civ-clone/civ4/diplomacy/lib/enemies");
 const terms_1 = require("@civ-clone/core-deal/terms");
-const civilizations_1 = require("@civ-clone/base-game-end/lib/civilizations");
 const defaultGame_1 = require("@civ-clone/core-game/defaultGame");
 const dependencies_1 = require("@civ-clone/civ4/diplomacy/lib/dependencies");
+const errands_1 = require("./errands");
 const hasMet_1 = require("@civ-clone/civ4/diplomacy/lib/hasMet");
 const isHuman_1 = __importDefault(require("@civ-clone/base-difficulty/lib/isHuman"));
-const level_1 = require("@civ-clone/civ4/difficulty/level");
 const registerRules_1 = require("@civ-clone/base-deal-term-advance/registerRules");
 const registerRules_2 = require("@civ-clone/base-deal-term-gold/registerRules");
 const worth_1 = require("@civ-clone/deals/worth");
 const leaders_1 = __importDefault(require("@civ-clone/deals/leaders"));
-const leaders_2 = require("@civ-clone/civ4/diplomacy/lib/leaders");
 const openBorders_1 = require("@civ-clone/civ4/diplomacy/Rules/Player/openBorders");
 const PREFIX = 'deals-civ4';
 /** For how many turns anything given each turn runs: as long as such a deal has to be kept in the game, where it goes on until it's called off. */
@@ -97,28 +94,7 @@ const register = (game) => {
             .find((term) => kinds.some((kind) => term instanceof kind) &&
             refuses(player, term, deal));
         return term === undefined ? null : { reason: 'hostile', term };
-    })), tooCold = (what) => (player, term) => (0, trading_1.refusesFor)(player, term.to(), what, game), knownBy = (player, term) => game.playerResearch
-        .getBy('player', player)
-        .some((research) => research.completed(term.advance())), levelOfPlayer = (player) => (0, level_1.levelOf)(player, game.difficulty, game.clients), 
-    // Nobody's the first to let an advance out of their hands, unless they're more given to it than most.
-    isTooNew = (player, term) => {
-        var _a, _b;
-        const met = (0, civilizations_1.civilizations)(game.players.entries(), game.rules).filter((other) => other !== player &&
-            other !== term.to() &&
-            (0, hasMet_1.hasMet)(player, other, game)), known = met.filter((other) => knownBy(other, term)).length, wanted = ((_a = (0, leaders_2.temperOf)(player).techTradeKnownPercent) !== null && _a !== void 0 ? _a : 0) *
-            (1 + ((_b = levelOfPlayer(term.to()).techTradeKnownModifier) !== null && _b !== void 0 ? _b : 0) / 100);
-        // Where it knows nobody else, it can't tell.
-        return met.length === 0
-            ? wanted > 0
-            : (100 * known) / met.length < wanted;
-    }, 
-    // Nor does anybody go on giving them to somebody who has had too many, from whomever.
-    hasHadTooMany = (player, other, more) => {
-        var _a;
-        return (0, base_attitude_1.remembered)(game, player, other, 'ReceivedTechFromAny') + more >
-            ((_a = (0, leaders_2.temperOf)(player).noTechTradeThreshold) !== null && _a !== void 0 ? _a : 0) *
-                (1 + levelOfPlayer(other).noTechTradeModifier / 100);
-    };
+    })), tooCold = (what) => (player, term) => (0, trading_1.refusesFor)(player, term.to(), what, game);
     const dependencies = (0, dependencies_1.dependenciesOf)(game), 
     // What `deals` has for a right of passage, which the other games let one have without the other.
     passage = game.rules.getById('deals:term/value/right-of-passage'), 
@@ -219,21 +195,12 @@ const register = (game) => {
         .map((player) => deal
         .terms(player)
         .some((term) => term instanceof RightOfPassageTerm_1.default))
-        .every((opens, index, both) => opens === both[0]))), keeps('open-borders', [RightOfPassageTerm_1.default], (player, term) => !(0, openBorders_1.wouldOpenBorders)(player, term.to(), game)), keeps('maps', [MapsTerm_1.default, TerritoryMapTerm_1.default], tooCold('mapRefuseAttitudeThreshold')), keeps('advances', [AdvanceTerm_1.default], (player, term, deal) => tooCold('techRefuseAttitudeThreshold')(player, term) ||
-        // A friend may have any.
-        ((0, attitude_1.attitudeLevel)(player, term.to(), game) !== 'Friendly' &&
-            (isTooNew(player, term) ||
-                hasHadTooMany(player, term.to(), 
-                // Each of those on the same deal counts, but for the last.
-                deal.terms(player).filter((each) => each instanceof AdvanceTerm_1.default)
-                    .length - 1)))), 
-    // Whoever's given one thanks them for it, and everybody else makes a note of it.
-    new TermCarriedOut_1.default(`${PREFIX}:term/carried-out/remembered`, (0, criteria_1.termIs)(AdvanceTerm_1.default), new Effect_1.default((term) => {
-        (0, base_attitude_1.remember)(game, term.to(), term.from(), 'TradedTechToUs', 1);
-        (0, civilizations_1.civilizations)(game.players.entries(), game.rules)
-            .filter((other) => other !== term.to() && (0, hasMet_1.hasMet)(other, term.to(), game))
-            .forEach((other) => (0, base_attitude_1.remember)(game, other, term.to(), 'ReceivedTechFromAny', 1));
-    })));
+        .every((opens, index, both) => opens === both[0]))), keeps('open-borders', [RightOfPassageTerm_1.default], (player, term) => !(0, openBorders_1.wouldOpenBorders)(player, term.to(), game)), keeps('maps', [MapsTerm_1.default, TerritoryMapTerm_1.default], tooCold('mapRefuseAttitudeThreshold')), keeps('advances', [AdvanceTerm_1.default], (player, term, deal) => (0, trading_1.keepsAdvance)(player, term.to(), term.advance(), game, 
+    // Each of those on the same deal counts, but for the last.
+    deal.terms(player).filter((each) => each instanceof AdvanceTerm_1.default)
+        .length - 1)), 
+    // What a leader may come to somebody with, where there's a table to talk it over at.
+    ...(0, errands_1.getErrands)(game, PREFIX));
 };
 exports.register = register;
 // The plugin loader imports each package for this side effect.

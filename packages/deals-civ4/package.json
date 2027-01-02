@@ -18,7 +18,6 @@
     ]
   },
   "peerDependencies": {
-    "@civ-clone/base-attitude": "^0.1.0",
     "@civ-clone/base-deal-term-advance": "^0.1.0",
     "@civ-clone/base-deal-term-gold": "^0.1.0",
     "@civ-clone/base-deal-term-gold-each-turn": "^0.1.1",
@@ -27,10 +26,9 @@
     "@civ-clone/base-deal-term-peace": "^0.1.0",
     "@civ-clone/base-deal-term-right-of-passage": "^0.1.0",
     "@civ-clone/base-difficulty": "^0.1.0",
-    "@civ-clone/base-diplomacy": "^0.1.17",
+    "@civ-clone/base-diplomacy": "^0.1.19",
     "@civ-clone/base-diplomacy-declaration-peace": "^0.1.0",
     "@civ-clone/base-diplomacy-interaction-contact": "^0.1.0",
-    "@civ-clone/base-game-end": "^0.1.4",
     "@civ-clone/civ4": "*",
     "@civ-clone/core-agreement": "^0.1.0",
     "@civ-clone/core-deal": "^0.1.1",

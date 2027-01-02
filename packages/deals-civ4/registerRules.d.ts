@@ -1,3 +1,4 @@
+import '@civ-clone/civ4/approaches/registerRules';
 import '@civ-clone/civ4/diplomacy/registerRules';
 import '@civ-clone/base-deal-term-right-of-passage/registerRules';
 import '@civ-clone/deals/registerRules';
