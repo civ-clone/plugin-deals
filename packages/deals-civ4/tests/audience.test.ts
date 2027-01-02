@@ -21,6 +21,7 @@ import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
 import City from '@civ-clone/core-city/City';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import Cost from '@civ-clone/core-science/Rules/Cost';
+import Approaching from '@civ-clone/civ4/approaches/Rules/Approaching';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -52,6 +53,7 @@ import { leaderTable } from '@civ-clone/civ4/civilizations/leaderTable';
 import { marginWith, trustIn } from '@civ-clone/deals/worth';
 import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
 import registerAgreements from '@civ-clone/core-agreement/registerRules';
+import registerApproaches from '@civ-clone/civ4/approaches/registerRules';
 import registerCiv4 from '@civ-clone/civ4/diplomacy/registerRules';
 import registerDeals from '@civ-clone/deals/registerRules';
 import registerEachTurn from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
@@ -78,6 +80,7 @@ const setUp = ({ leader = 'Saladin', met = true, people = 1 } = {}) => {
   registerJointResearch(game);
   registerRightOfPassage(game);
   registerCiv4(game);
+  registerApproaches(game);
   registerDeals(game);
   register(game);
 
@@ -564,5 +567,140 @@ describe('an audience under Civilization IV', (): void => {
       )
     ).equal('Accept');
     expect(areEnemies(person, computer, game)).equal(false);
+  });
+
+  /** What the leader comes to the person with of `why`, if anything, where its luck has it come. */
+  const comesWith = (
+    { computer, game, person }: ReturnType<typeof setUp>,
+    why: string,
+    luck = 0
+  ): Deal | null => {
+    (game as any).rng = Object.assign(() => luck, game.rng);
+
+    return (
+      game.rules
+        .process(Approaching, computer, person)
+        .find((errand) => errand.why === why)
+        ?.deal() ?? null
+    );
+  };
+
+  it('is come to for a trade of advances, evened up in gold by whoever has the better of it', (): void => {
+    const played = setUp(),
+      { computer, game, learn, person, third } = played,
+      // What the leader has to give is worth `worth`, and what the person has 200.
+      costs = (worth: number): void => {
+        game.rules.unregister(...game.rules.get(Cost));
+        game.rules.register(
+          new Cost(
+            'test:cost',
+            new Effect((advance) => (advance === Writing ? worth : 200))
+          )
+        );
+      },
+      lines = (deal: Deal | null): string[] | undefined =>
+        deal
+          ?.terms()
+          .map(
+            (term) =>
+              `${term.from() === computer ? 'gives' : 'wants'} ${
+                term instanceof AdvanceTerm
+                  ? term.advance().name
+                  : (term as GoldTerm).amount()
+              }`
+          );
+
+    costs(200);
+    learn(person, CodeOfLaws);
+    learn(computer, Writing);
+    learn(third, Writing);
+    // Neither has learnt to trade them.
+    expect(comesWith(played, 'TradeTech')).equal(null);
+    learn(computer, Alphabet, Currency);
+    learn(person, Alphabet, Currency);
+
+    const even = comesWith(played, 'TradeTech');
+
+    expect(even!.by() === computer).equal(true);
+    // Others have what it gives, so it's worth less to them than what it gets, and it adds to it.
+    expect(lines(even)).eql(['gives Writing', 'gives 66', 'wants CodeOfLaws']);
+
+    costs(500);
+    expect(lines(comesWith(played, 'TradeTech'))).eql([
+      'gives Writing',
+      'wants CodeOfLaws',
+      'wants 100',
+    ]);
+
+    // It asks for no more than they have, where it does well enough out of that.
+    game.playerTreasuries.getByPlayerAndType(person, Gold).set(20);
+    expect(lines(comesWith(played, 'TradeTech'))).eql([
+      'gives Writing',
+      'wants CodeOfLaws',
+      'wants 20',
+    ]);
+
+    costs(2000);
+    expect(comesWith(played, 'TradeTech')).equal(null);
+
+    // Nor does it give more than half of what it has.
+    costs(200);
+    game.playerTreasuries.getByPlayerAndType(computer, Gold).set(80);
+    expect(lines(comesWith(played, 'TradeTech'))).eql([
+      'gives Writing',
+      'gives 40',
+      'wants CodeOfLaws',
+    ]);
+
+    // It asks for nothing of theirs in return for what it won't part with.
+    setRemembered(game, computer, person, 'ReceivedTechFromAny', 1000);
+    game.playerTreasuries.getByPlayerAndType(computer, Gold).set(1000);
+    expect(lines(comesWith(played, 'TradeTech'))).eql([
+      'gives 166',
+      'wants CodeOfLaws',
+    ]);
+
+    // With too little to give for it, it doesn't come at all.
+    game.playerTreasuries.getByPlayerAndType(computer, Gold).set(100);
+    expect(comesWith(played, 'TradeTech')).equal(null);
+  });
+
+  it('is come to with a map for a map', (): void => {
+    const played = setUp(),
+      { computer, game, learn, person } = played,
+      shows = (by: Player, ...tiles: unknown[]): void => {
+        Object.assign(game.playerWorlds.getByPlayer(by), {
+          includes: (tile: unknown) => tiles.includes(tile),
+          tiles: () => tiles.map((tile) => ({ tile: () => tile })),
+        });
+      };
+    const tiles = Array.from({ length: 100 }, () => ({})),
+      few = tiles.slice(0, 10);
+
+    shows(computer, ...few);
+    shows(person, ...tiles);
+    expect(comesWith(played, 'TradeMap')).equal(null);
+    learn(computer, Paper);
+
+    // It lets nobody see its own unless it's pleased with them.
+    expect(comesWith(played, 'TradeMap')).equal(null);
+    setRemembered(game, computer, person, 'AcceptedReligion', 5);
+
+    const swap = comesWith(played, 'TradeMap');
+
+    expect(
+      swap!.terms().map((term) => [term.constructor, term.from() === computer])
+    ).eql([
+      [MapsTerm, true],
+      [MapsTerm, false],
+    ]);
+
+    // It has far more on its own than they have on theirs.
+    shows(person, ...few);
+    shows(computer, ...tiles);
+    expect(comesWith(played, 'TradeMap')).equal(null);
+    // Nor is there anything to be had from a map it knows all of.
+    shows(computer, ...few);
+    expect(comesWith(played, 'TradeMap')).equal(null);
   });
 });
