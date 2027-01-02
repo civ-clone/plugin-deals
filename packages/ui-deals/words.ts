@@ -1,7 +1,14 @@
 import type { OfferedTold } from '@civ-clone/deals/between';
 import type { Row, RowOffered } from '@civ-clone/deals/rows';
 import { advanceName } from '@civ-clone/ui-client/lib/advances';
+import { Registry } from '@civ-clone/ui-platform/lib/registry';
 import { t } from 'i18next';
+
+/**
+ * What a game calls a term otherwise than the rest do, by the term's class: the i18next context its words are kept
+ *  under (`Deals.name.RightOfPassageTerm_open-borders`).
+ */
+export const termContexts = new Registry<string>('name for a term');
 
 // Set as text, never as markup.
 const asText = { interpolation: { escapeValue: false } };
@@ -38,6 +45,7 @@ export const kindName = (kind: string): string =>
 export const rowName = (row: Pick<Row, 'about' | 'kind'>): string =>
   t(`Deals.name.${row.kind}`, {
     ...aboutOf(row),
+    context: termContexts.get(row.kind),
     ...asText,
     defaultValue: Object.values(aboutOf(row)).join(' ') || kindName(row.kind),
   });
@@ -56,6 +64,7 @@ export const rowWords = (row: Row, ofThem = false): string =>
     ],
     {
       ...aboutOf(row),
+      context: termContexts.get(row.kind),
       count: row.amount ?? 1,
       ...asText,
       defaultValue:

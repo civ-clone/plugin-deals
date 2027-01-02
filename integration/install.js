@@ -25,18 +25,22 @@ const versionOf = (directory) =>
     });
   };
 
-// A web-renderer that has yet to offer these with Civilization III says they conflict with it, and won't build with glue
-//  that nothing could ever load. This takes that out of its package.json.
+// A web-renderer that has yet to offer these with Civilization III or IV says they conflict with it, and won't build with
+//  glue that nothing could ever load. This takes that out of its package.json.
 const offer = (webRenderer) => {
   const file = path.join(webRenderer, 'package.json'),
     host = JSON.parse(fs.readFileSync(file, 'utf8')),
     conflicts = host['civ-clone']?.conflicts ?? {},
-    held = conflicts['@civ-clone/civ3'] ?? [];
-
-  if (held.includes('@civ-clone/deals')) {
-    conflicts['@civ-clone/civ3'] = held.filter(
-      (name) => name !== '@civ-clone/deals'
+    holding = ['@civ-clone/civ3', '@civ-clone/civ4'].filter((set) =>
+      conflicts[set]?.includes('@civ-clone/deals')
     );
+
+  if (holding.length > 0) {
+    holding.forEach((set) => {
+      conflicts[set] = conflicts[set].filter(
+        (name) => name !== '@civ-clone/deals'
+      );
+    });
     fs.writeFileSync(file, `${JSON.stringify(host, null, 2)}\n`);
   }
 };
@@ -48,7 +52,7 @@ module.exports = (webRenderer) => {
     const target = path.join(webRenderer, 'node_modules/@civ-clone', name);
 
     if (
-      name !== 'civ3' &&
+      !['civ3', 'civ4'].includes(name) &&
       fs.existsSync(target) &&
       fs.lstatSync(target).isSymbolicLink() &&
       !isOlder(versionOf(target), versionOf(source))
@@ -78,9 +82,11 @@ module.exports = (webRenderer) => {
   offer(webRenderer);
 
   // The engine packages a web-renderer hasn't got yet, or has an older release of, as this repository installed them.
-  //  Civilization III has no releases to tell apart, and what's here goes with its latest rules, so it's always this one.
+  //  Civilization III and IV have no releases to tell apart, and what's here goes with their latest rules, so it's always
+  //  these.
   [
     'civ3',
+    'civ4',
     'civ2-diplomacy',
     'core-agreement',
     'base-agreement-ends-at-war',

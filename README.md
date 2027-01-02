@@ -11,6 +11,7 @@ one of their own, and trade with each other.
 | `deals-civ2` | Civilization II: the table in its talks, and what its computer players make of treaties and wars. |
 | `deals-civ1` | Civilization: the audience a person with an embassy may ask a leader for, with the table in it.   |
 | `deals-civ3` | Civilization III: the same with any leader they have met, who deals by how it feels about them.   |
+| `deals-civ4` | Civilization IV: the same with any leader who’ll hear them, for what either has learnt to trade.  |
 | `ui-deals`   | The table on the page: its window, its words, and what the page asks of the game for it.          |
 
 What a deal is, and how one is checked and carried out, are
