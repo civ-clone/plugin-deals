@@ -1,5 +1,5 @@
 import { breakOff, lengthOf } from '@civ-clone/core-agreement/agreeing';
-import { agreements } from '@civ-clone/core-agreement/Agreement';
+import { Agreement, agreements } from '@civ-clone/core-agreement/Agreement';
 import {
   Alphabet,
   CodeOfLaws,
@@ -22,6 +22,8 @@ import City from '@civ-clone/core-city/City';
 import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
 import Cost from '@civ-clone/core-science/Rules/Cost';
 import Approaching from '@civ-clone/civ4/approaches/Rules/Approaching';
+import Criterion from '@civ-clone/core-rule/Criterion';
+import Requirements from '@civ-clone/core-science/Rules/Requirements';
 import Client from '@civ-clone/core-client/Client';
 import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
 import Deal from '@civ-clone/core-deal/Deal';
@@ -610,6 +612,7 @@ describe('an audience under Civilization IV', (): void => {
               }`
           );
 
+    game.advances.register(Alphabet, CodeOfLaws, Currency, Writing);
     costs(200);
     learn(person, CodeOfLaws);
     learn(computer, Writing);
@@ -632,6 +635,19 @@ describe('an audience under Civilization IV', (): void => {
       'wants 100',
     ]);
 
+    // What they owe each turn is still theirs to keep back, and the rest to pay with.
+    const owed = new Agreement(
+      person,
+      third,
+      [new GoldEachTurnTerm(person, third, 1)],
+      10,
+      game.turn.value()
+    );
+
+    game.extension(agreements).register(owed);
+    expect(lines(comesWith(played, 'TradeTech'))?.at(-1)).equal('wants 100');
+    game.extension(agreements).unregister(owed);
+
     // It asks for no more than they have, where it does well enough out of that.
     game.playerTreasuries.getByPlayerAndType(person, Gold).set(20);
     expect(lines(comesWith(played, 'TradeTech'))).eql([
@@ -651,6 +667,18 @@ describe('an audience under Civilization IV', (): void => {
       'gives 40',
       'wants CodeOfLaws',
     ]);
+
+    // Nor is either given what they couldn't have learnt yet.
+    const early = new Requirements(
+      'test:requirements',
+      new Criterion((advance) => advance === Writing),
+      new Effect(() => false)
+    );
+
+    // It has too little gold to do without.
+    game.rules.register(early);
+    expect(comesWith(played, 'TradeTech')).equal(null);
+    game.rules.unregister(early);
 
     // It asks for nothing of theirs in return for what it won't part with.
     setRemembered(game, computer, person, 'ReceivedTechFromAny', 1000);

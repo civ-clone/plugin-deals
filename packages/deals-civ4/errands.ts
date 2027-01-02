@@ -14,6 +14,7 @@ import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
 import Player from '@civ-clone/core-player/Player';
 import Term, { TermType } from '@civ-clone/core-deal/Term';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
+import { advancesFor } from '@civ-clone/civ4/diplomacy/lib/trading';
 import { choicesOf } from '@civ-clone/core-deal/terms';
 
 /** What part of what it gets a leader has to give for it, for a trade to be worth putting to anybody. */
@@ -35,24 +36,31 @@ export const getErrands = (game: Game, prefix: string): Approaching[] => {
           })
         )
       ),
-    // What `from` could give `to`, and would: a person's to say for themself.
-    tradable = <T extends Term>(
-      from: Player,
-      to: Player,
-      kind: new (...args: any[]) => T
-    ): T[] =>
-      (
-        choicesOf(from, to, kind as unknown as TermType, game.rules) as T[]
-      ).filter((term) => {
-        const deal = new Deal(from, to, term);
+    // Whether `from` may give `term`, and would: a person's to say for themself.
+    isTradable = (term: Term): boolean => {
+      const deal = new Deal(term.from(), term.to(), term);
 
-        return (
+      return (
+        game.rules
+          .process(TermAvailable, term, deal, null)
+          .every((answer) => answer) &&
+        refusalsOf(game, deal, term.from()).length === 0
+      );
+    },
+    // Only what they've learnt all that goes before, as with whatever else leaders come about.
+    advances = (from: Player, to: Player): AdvanceTerm[] =>
+      advancesFor(from, to, game)
+        .map((advance) => new AdvanceTerm(from, to, advance))
+        .filter(isTradable),
+    maps = (from: Player, to: Player): MapsTerm[] =>
+      (
+        choicesOf(
+          from,
+          to,
+          MapsTerm as unknown as TermType,
           game.rules
-            .process(TermAvailable, term, deal, null)
-            .every((answer) => answer) &&
-          refusalsOf(game, deal, from).length === 0
-        );
-      }),
+        ) as MapsTerm[]
+      ).filter(isTradable),
     any = <T>(of: T[]): T | null =>
       of[Math.floor(game.rng() * of.length)] ?? null,
     // It never puts what it wouldn't agree to if it were asked.
@@ -61,29 +69,33 @@ export const getErrands = (game: Game, prefix: string): Approaching[] => {
 
   return [
     errand('trade-advance', 'TradeTech', (leader, person): Deal | null => {
-      const wanted = any(tradable(person, leader, AdvanceTerm));
+      const wanted = any(advances(person, leader));
 
       if (wanted === null) {
         return null;
       }
 
-      const given = any(tradable(leader, person, AdvanceTerm)),
+      const given = any(advances(leader, person)),
         margin = 1 + marginWith(game, leader, person),
         ours = termWorth(game, wanted, leader),
         theirs = given === null ? 0 : termWorth(game, given, person),
         // What it wants besides, for what it thinks of them, or could add and still come out of it well enough.
         short = Math.ceil(theirs * margin - ours),
         spare = Math.floor(ours / margin - theirs),
-        canPay = (from: Player, to: Player, most: number): number =>
-          tradable(from, to, GoldTerm).length === 0
-            ? 0
-            : Math.floor(Math.min(most, goldOf(game, from))),
+        canPay = (from: Player, to: Player, most: number): number => {
+          const amount = Math.floor(Math.min(most, goldOf(game, from)));
+
+          return amount > 0 && isTradable(new GoldTerm(from, to, amount))
+            ? amount
+            : 0;
+        },
         asked = short > 0 ? canPay(person, leader, short) : 0,
         added =
           spare > 0
-            ? Math.min(
-                canPay(leader, person, spare),
-                Math.floor(goldOf(game, leader) * (1 - KEPT))
+            ? canPay(
+                leader,
+                person,
+                Math.min(spare, goldOf(game, leader) * (1 - KEPT))
               )
             : 0;
 
@@ -103,8 +115,8 @@ export const getErrands = (game: Game, prefix: string): Approaching[] => {
         : null;
     }),
     errand('trade-map', 'TradeMap', (leader, person): Deal | null => {
-      const [given] = tradable(leader, person, MapsTerm),
-        [wanted] = tradable(person, leader, MapsTerm);
+      const [given] = maps(leader, person),
+        [wanted] = maps(person, leader);
 
       return given === undefined ||
         wanted === undefined ||
