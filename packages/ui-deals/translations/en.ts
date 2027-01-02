@@ -138,6 +138,7 @@ i18next.addResources('en', 'default', {
   'Deals.name.PeaceTerm': 'Peace',
   'Deals.name.ResourceTerm': '{{resource}} on loan',
   'Deals.name.RightOfPassageTerm': 'Right of passage',
+  'Deals.name.RightOfPassageTerm_open-borders': 'Open borders',
   'Deals.name.TerritoryMapTerm': 'Territory map',
   'Deals.name.UnitTerm': '{{unit}}',
   'Deals.name.WarTerm': 'War on the {{against}}',
@@ -170,6 +171,9 @@ i18next.addResources('en', 'default', {
     'a right of passage through your land',
   'Deals.words.RightOfPassageTerm-theirs':
     'a right of passage through their land',
+  'Deals.words.RightOfPassageTerm_open-borders': 'open borders',
+  'Deals.words.RightOfPassageTerm-asked_open-borders': 'open borders',
+  'Deals.words.RightOfPassageTerm-theirs_open-borders': 'open borders',
   'Deals.words.TerritoryMapTerm': 'a map of our territory',
   'Deals.words.TerritoryMapTerm-asked': 'a map of your territory',
   'Deals.words.TerritoryMapTerm-theirs': 'a map of their territory',

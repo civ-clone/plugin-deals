@@ -60,6 +60,15 @@ const PREFIX = 'deals-civ4';
 /** For how many turns anything given each turn runs: as long as such a deal has to be kept in the game, where it goes on until it's called off. */
 export const LENGTH = 10;
 
+// What has to have been learnt before each is traded.
+const LEARNT: [kind: new (...args: any[]) => Term, what: Tradable][] = [
+  [AdvanceTerm, 'techTrading'],
+  [GoldEachTurnTerm, 'goldTrading'],
+  [MapsTerm, 'mapTrading'],
+  [TerritoryMapTerm, 'mapTrading'],
+  [RightOfPassageTerm, 'openBordersTrading'],
+];
+
 /** How much more than it gives a leader wants, for how it feels about whoever it deals with, as a part of it. Ours. */
 export const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number> = {
   Friendly: 0,
@@ -75,12 +84,11 @@ export const MARGIN_FOR_ATTITUDE: Record<AttitudeLevel, number> = {
  */
 export const register = (game: Game): void => {
   const person = (player: Player): boolean => isHuman(player, game.clients),
-    eitherKnows = (what: Tradable) =>
-      new Effect((term: Term): boolean =>
-        [term.from(), term.to()].some((player) =>
-          knowsTrading(player, what, game)
-        )
-      ),
+    eitherKnows = (from: Player, to: Player, what: Tradable): boolean =>
+      [from, to].some((player) => knowsTrading(player, what, game)),
+    // Nobody needs to have learnt it to pay for peace.
+    mayPay = (from: Player, to: Player): boolean =>
+      areEnemies(from, to, game) || eitherKnows(from, to, 'goldTrading'),
     // What a computer player won't part with, whatever it's offered.
     keeps = (
       name: string,
@@ -138,11 +146,17 @@ export const register = (game: Game): void => {
 
   const dependencies = dependenciesOf(game),
     // What `deals` has for a right of passage, which the other games let one have without the other.
-    passage = game.rules.getById('deals:term/value/right-of-passage');
+    passage = game.rules.getById('deals:term/value/right-of-passage'),
+    // And for what may be asked for, which they can trade from the start.
+    asked = ['advance', 'gold', 'maps'].flatMap(
+      (what) => game.rules.getById(`deals:term/asked/${what}`) ?? []
+    ) as TermAsked[];
 
   if (passage !== null) {
     game.rules.unregister(passage);
   }
+
+  asked.forEach((rule) => game.rules.unregister(rule));
 
   // Importing these packages registers them in the default game only.
   (
@@ -235,33 +249,36 @@ export const register = (game: Game): void => {
           new Effect((): boolean => true)
         )
     ),
-    ...(
-      [
-        [AdvanceTerm, 'techTrading'],
-        [GoldEachTurnTerm, 'goldTrading'],
-        [MapsTerm, 'mapTrading'],
-        [TerritoryMapTerm, 'mapTrading'],
-        [RightOfPassageTerm, 'openBordersTrading'],
-      ] as [new (...args: any[]) => Term, Tradable][]
-    ).map(
+    ...LEARNT.map(
       ([kind, what]) =>
         new TermAvailable(
           `${PREFIX}:term/available/${kind.name}`,
           termIs(kind) as any,
-          eitherKnows(what) as any
+          new Effect((term: Term): boolean =>
+            eitherKnows(term.from(), term.to(), what)
+          ) as any
         )
     ),
-    // Nor does anybody need to have learnt it to pay for peace.
     new TermAvailable(
       `${PREFIX}:term/available/${GoldTerm.name}`,
       termIs(GoldTerm) as any,
-      new Effect(
-        (term: Term): boolean =>
-          areEnemies(term.from(), term.to(), game) ||
-          [term.from(), term.to()].some((player) =>
-            knowsTrading(player, 'goldTrading', game)
-          )
-      ) as any
+      new Effect((term: Term): boolean => mayPay(term.from(), term.to())) as any
+    ),
+    // What can't be traded yet isn't there to be asked for, rather than there and always refused.
+    new TermAsked(
+      `${PREFIX}:term/asked/once-learnt`,
+      new Criterion((from: Player, to: Player, kind: unknown): boolean =>
+        kind === GoldTerm
+          ? mayPay(from, to)
+          : LEARNT.some(
+              ([learnt, what]) => learnt === kind && eitherKnows(from, to, what)
+            )
+      ) as any,
+      new Effect((from: Player, to: Player, kind: TermType): Asked[] =>
+        asked
+          .filter((rule) => rule.validate(from, to, kind))
+          .flatMap((rule) => rule.process(from, to, kind) ?? [])
+      )
     ),
     new TermAsked(
       `${PREFIX}:term/asked/open-borders`,

@@ -40,6 +40,7 @@ import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
 import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
 import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
 import Term from '@civ-clone/core-deal/Term';
+import TermAsked from '@civ-clone/deals/Rules/TermAsked';
 import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
 import { areEnemies } from '@civ-clone/civ4/diplomacy/lib/enemies';
 import { dependenciesOf } from '@civ-clone/civ4/diplomacy/lib/dependencies';
@@ -263,6 +264,37 @@ describe('an audience under Civilization IV', (): void => {
     expect(offered(terms[2])).equal(true);
     learn(person, Writing);
     expect(offered(terms[3])).equal(true);
+  });
+
+  it('has nothing to be asked for that can’t be traded yet', (): void => {
+    const { computer, game, learn, person } = setUp(),
+      asked = (...kinds: unknown[]): number[] =>
+        kinds.map(
+          (kind) =>
+            game.rules.process(TermAsked, computer, person, kind as any).flat()
+              .length
+        ),
+      kinds = [AdvanceTerm, GoldTerm, GoldEachTurnTerm, MapsTerm];
+
+    learn(computer, CodeOfLaws);
+    expect(asked(...kinds)).eql([0, 0, 0, 0]);
+
+    learn(person, Alphabet);
+    expect(asked(...kinds)).eql([1, 0, 0, 0]);
+    learn(person, Currency);
+    expect(asked(...kinds)).eql([1, 1, 1, 0]);
+    learn(person, Paper);
+    expect(asked(...kinds)).eql([1, 1, 1, 1]);
+  });
+
+  it('has gold to be asked for at war, as the price of peace', (): void => {
+    const { computer, game, person } = setUp(),
+      asked = (kind: unknown): number =>
+        game.rules.process(TermAsked, computer, person, kind as any).flat()
+          .length;
+
+    goToWar(person, computer, game);
+    expect([GoldTerm, GoldEachTurnTerm].map(asked)).eql([1, 0]);
   });
 
   it('opens borders with a leader who likes them well enough, for good', async (): Promise<void> => {

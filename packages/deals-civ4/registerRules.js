@@ -51,6 +51,14 @@ const openBorders_1 = require("@civ-clone/civ4/diplomacy/Rules/Player/openBorder
 const PREFIX = 'deals-civ4';
 /** For how many turns anything given each turn runs: as long as such a deal has to be kept in the game, where it goes on until it's called off. */
 exports.LENGTH = 10;
+// What has to have been learnt before each is traded.
+const LEARNT = [
+    [AdvanceTerm_1.default, 'techTrading'],
+    [GoldEachTurnTerm_1.default, 'goldTrading'],
+    [MapsTerm_1.default, 'mapTrading'],
+    [TerritoryMapTerm_1.default, 'mapTrading'],
+    [RightOfPassageTerm_1.default, 'openBordersTrading'],
+];
 /** How much more than it gives a leader wants, for how it feels about whoever it deals with, as a part of it. Ours. */
 exports.MARGIN_FOR_ATTITUDE = {
     Friendly: 0,
@@ -64,7 +72,9 @@ exports.MARGIN_FOR_ATTITUDE = {
  *  hear of it yet. What can be traded goes by what either has learnt, and what a leader will part with by how it feels.
  */
 const register = (game) => {
-    const person = (player) => (0, isHuman_1.default)(player, game.clients), eitherKnows = (what) => new Effect_1.default((term) => [term.from(), term.to()].some((player) => (0, trading_1.knowsTrading)(player, what, game))), 
+    const person = (player) => (0, isHuman_1.default)(player, game.clients), eitherKnows = (from, to, what) => [from, to].some((player) => (0, trading_1.knowsTrading)(player, what, game)), 
+    // Nobody needs to have learnt it to pay for peace.
+    mayPay = (from, to) => (0, enemies_1.areEnemies)(from, to, game) || eitherKnows(from, to, 'goldTrading'), 
     // What a computer player won't part with, whatever it's offered.
     keeps = (name, kinds, refuses) => new DealRefused_1.default(`${PREFIX}:refused/${name}`, new Criterion_1.default((deal, player) => !person(player)), new Effect_1.default((deal, player) => {
         const term = deal
@@ -96,10 +106,13 @@ const register = (game) => {
     };
     const dependencies = (0, dependencies_1.dependenciesOf)(game), 
     // What `deals` has for a right of passage, which the other games let one have without the other.
-    passage = game.rules.getById('deals:term/value/right-of-passage');
+    passage = game.rules.getById('deals:term/value/right-of-passage'), 
+    // And for what may be asked for, which they can trade from the start.
+    asked = ['advance', 'gold', 'maps'].flatMap((what) => { var _a; return (_a = game.rules.getById(`deals:term/asked/${what}`)) !== null && _a !== void 0 ? _a : []; });
     if (passage !== null) {
         game.rules.unregister(passage);
     }
+    asked.forEach((rule) => game.rules.unregister(rule));
     // Importing these packages registers them in the default game only.
     [
         ['base-deal-term-advance:valid', registerRules_1.register],
@@ -155,16 +168,13 @@ const register = (game) => {
     // Open borders with nothing else that runs go on for as long as both would have them, by Civ IV's own rule.
     new AgreementLength_1.default(`${PREFIX}:agreement/length`, new Criterion_1.default((deal) => deal
         .terms()
-        .some((term) => term.runs() && !(term instanceof RightOfPassageTerm_1.default))), new Effect_1.default(() => exports.LENGTH)), new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[AdvanceTerm_1.default, GoldTerm_1.default, RightOfPassageTerm_1.default, TerritoryMapTerm_1.default].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), ...[
-        [AdvanceTerm_1.default, 'techTrading'],
-        [GoldEachTurnTerm_1.default, 'goldTrading'],
-        [MapsTerm_1.default, 'mapTrading'],
-        [TerritoryMapTerm_1.default, 'mapTrading'],
-        [RightOfPassageTerm_1.default, 'openBordersTrading'],
-    ].map(([kind, what]) => new TermAvailable_1.default(`${PREFIX}:term/available/${kind.name}`, (0, criteria_1.termIs)(kind), eitherKnows(what))), 
-    // Nor does anybody need to have learnt it to pay for peace.
-    new TermAvailable_1.default(`${PREFIX}:term/available/${GoldTerm_1.default.name}`, (0, criteria_1.termIs)(GoldTerm_1.default), new Effect_1.default((term) => (0, enemies_1.areEnemies)(term.from(), term.to(), game) ||
-        [term.from(), term.to()].some((player) => (0, trading_1.knowsTrading)(player, 'goldTrading', game)))), new TermAsked_1.default(`${PREFIX}:term/asked/open-borders`, (0, criteria_1.choosing)(RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
+        .some((term) => term.runs() && !(term instanceof RightOfPassageTerm_1.default))), new Effect_1.default(() => exports.LENGTH)), new TermInRules_1.default(`${PREFIX}:term/in-rules/no-joint-research`, (0, criteria_1.kindIs)(JointResearchTerm_1.default), new Effect_1.default(() => false)), ...[AdvanceTerm_1.default, GoldTerm_1.default, RightOfPassageTerm_1.default, TerritoryMapTerm_1.default].map((kind) => new TermInRules_1.default(`${PREFIX}:term/in-rules/${kind.name}`, (0, criteria_1.kindIs)(kind), new Effect_1.default(() => true))), ...LEARNT.map(([kind, what]) => new TermAvailable_1.default(`${PREFIX}:term/available/${kind.name}`, (0, criteria_1.termIs)(kind), new Effect_1.default((term) => eitherKnows(term.from(), term.to(), what)))), new TermAvailable_1.default(`${PREFIX}:term/available/${GoldTerm_1.default.name}`, (0, criteria_1.termIs)(GoldTerm_1.default), new Effect_1.default((term) => mayPay(term.from(), term.to()))), 
+    // What can't be traded yet isn't there to be asked for, rather than there and always refused.
+    new TermAsked_1.default(`${PREFIX}:term/asked/once-learnt`, new Criterion_1.default((from, to, kind) => kind === GoldTerm_1.default
+        ? mayPay(from, to)
+        : LEARNT.some(([learnt, what]) => learnt === kind && eitherKnows(from, to, what))), new Effect_1.default((from, to, kind) => asked
+        .filter((rule) => rule.validate(from, to, kind))
+        .flatMap((rule) => { var _a; return (_a = rule.process(from, to, kind)) !== null && _a !== void 0 ? _a : []; }))), new TermAsked_1.default(`${PREFIX}:term/asked/open-borders`, (0, criteria_1.choosing)(RightOfPassageTerm_1.default), new Effect_1.default((from, to, kind) => (0, terms_1.choicesOf)(from, to, kind, game.rules)
         .filter((term) => game.rules
         .process(TermAvailable_1.default, term, new Deal_1.default(term.to(), term.from(), term), null)
         .every((answer) => answer))
