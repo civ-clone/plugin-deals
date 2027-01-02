@@ -1,3 +1,5 @@
+import { breakOff, lengthOf } from '@civ-clone/core-agreement/agreeing';
+import { agreements } from '@civ-clone/core-agreement/Agreement';
 import {
   Alphabet,
   CodeOfLaws,
@@ -45,8 +47,7 @@ import { expect } from 'chai';
 import { haveOpenBorders } from '@civ-clone/civ4/diplomacy/lib/borders';
 import { inRules } from '@civ-clone/core-deal/terms';
 import { leaderTable } from '@civ-clone/civ4/civilizations/leaderTable';
-import { lengthOf } from '@civ-clone/core-agreement/agreeing';
-import { marginWith } from '@civ-clone/deals/worth';
+import { marginWith, trustIn } from '@civ-clone/deals/worth';
 import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
 import registerAgreements from '@civ-clone/core-agreement/registerRules';
 import registerCiv4 from '@civ-clone/civ4/diplomacy/registerRules';
@@ -348,6 +349,88 @@ describe('an audience under Civilization IV', (): void => {
       'Accept'
     );
     expect(areEnemies(person, computer, game)).equal(false);
+  });
+
+  it('can always be paid for with what they have, learnt to trade it or not', async (): Promise<void> => {
+    const { computer, game, person, put } = setUp(),
+      treasury = game.playerTreasuries.getByPlayerAndType(person, Gold),
+      peace = [
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person),
+      ];
+
+    treasury.set(60);
+    goToWar(person, computer, game);
+    setRemembered(game, computer, person, TURNS.war, 100);
+    setRemembered(game, computer, person, WAR_SUCCESS, 100);
+    expect(await put(...peace)).not.equal('Accept');
+    expect(await put(...peace, new GoldTerm(person, computer, 60))).equal(
+      'Accept'
+    );
+    expect(areEnemies(person, computer, game)).equal(false);
+    expect(treasury.value()).equal(0);
+  });
+
+  it('opens borders as readily whoever has more land, but never one way', async (): Promise<void> => {
+    const { computer, game, learn, person, put, third } = setUp(),
+      ours = new RightOfPassageTerm(person, computer),
+      theirs = new RightOfPassageTerm(computer, person);
+
+    learn(person, Writing);
+    Array.from({ length: 7 }, () =>
+      game.cities.register(
+        Object.assign(Object.create(City.prototype), {
+          destroyed: () => false,
+          player: () => computer,
+          tile: () => null,
+          tiles: () => ({ entries: () => [] }),
+        })
+      )
+    );
+    expect(await put(theirs)).not.equal('Accept');
+    expect(await put(ours)).not.equal('Accept');
+    expect(await put(ours, theirs)).equal('Accept');
+
+    const [agreement] = game.extension(agreements).getByPlayer(person);
+
+    expect(agreement.left(person)).greaterThan(1000);
+    breakOff(game, agreement, person);
+    expect([computer, third].map((each) => trustIn(game, each, person))).eql(
+      Array(2).fill(trustIn(game, person, third))
+    );
+  });
+
+  it('counts how many advances they have had by their own level, and a deal’s own', (): void => {
+    const { computer, game, learn, person, refused, third } = setUp(),
+      known = [CodeOfLaws, Currency, Paper, Writing],
+      asks = (had: number, count: number): boolean => {
+        setRemembered(game, computer, person, 'ReceivedTechFromAny', had);
+
+        return (
+          refused(
+            ...known
+              .slice(0, count)
+              .map((advance) => new AdvanceTerm(computer, person, advance)),
+            new GoldTerm(person, computer, 90)
+          ).length > 0
+        );
+      },
+      most = Math.floor(
+        leaderTable.find(({ entry }) => entry?.key === 'Saladin')!.entry!
+          .noTechTradeThreshold! * 1.7
+      );
+
+    learn(computer, Alphabet, ...known);
+    learn(third, ...known);
+    expect([asks(most, 1), asks(most + 1, 1), asks(most, 2)]).eql([
+      false,
+      true,
+      true,
+    ]);
+    expect([asks(most - 2, 3), asks(most - 2, 4)]).eql([false, true]);
+    // A friend may have as many as they like.
+    setRemembered(game, computer, person, 'GiveHelp', 100);
+    expect(asks(most + 1, 1)).equal(false);
   });
 
   it('ends one that neither has the better of for nothing', async (): Promise<void> => {
