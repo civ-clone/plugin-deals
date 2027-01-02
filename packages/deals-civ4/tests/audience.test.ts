@@ -1,0 +1,366 @@
+import {
+  Alphabet,
+  CodeOfLaws,
+  Currency,
+  Paper,
+  Writing,
+} from '@civ-clone/civ4/science/Advances';
+import {
+  Arabian,
+  Aztec,
+  Roman,
+} from '@civ-clone/civ4/civilizations/Civilizations';
+import { LENGTH, MARGIN_FOR_ATTITUDE, register } from '../registerRules';
+import { TURNS, WAR_SUCCESS } from '@civ-clone/civ4/diplomacy/lib/attitude';
+import { goToWar } from '@civ-clone/civ4/diplomacy/lib/wars';
+import { remembered, setRemembered } from '@civ-clone/base-attitude';
+import AIClient from '@civ-clone/core-ai-client/AIClient';
+import AdvanceTerm from '@civ-clone/base-deal-term-advance/AdvanceTerm';
+import City from '@civ-clone/core-city/City';
+import CityGrowth from '@civ-clone/core-city-growth/CityGrowth';
+import Client from '@civ-clone/core-client/Client';
+import Contact from '@civ-clone/base-diplomacy-interaction-contact/Contact';
+import Deal from '@civ-clone/core-deal/Deal';
+import Effect from '@civ-clone/core-rule/Effect';
+import Game from '@civ-clone/core-game/Game';
+import Gold from '@civ-clone/base-city-yield-gold/Gold';
+import GoldEachTurnTerm from '@civ-clone/base-deal-term-gold-each-turn/GoldEachTurnTerm';
+import GoldTerm from '@civ-clone/base-deal-term-gold/GoldTerm';
+import { IAction } from '@civ-clone/core-diplomacy/Negotiation/Action';
+import JointResearchTerm from '@civ-clone/base-deal-term-joint-research/JointResearchTerm';
+import MapsTerm from '@civ-clone/base-deal-term-maps/MapsTerm';
+import OpenedTalks from '@civ-clone/base-diplomacy/OpenedTalks';
+import PeaceTerm from '@civ-clone/base-deal-term-peace/PeaceTerm';
+import Player from '@civ-clone/core-player/Player';
+import PlayerResearch from '@civ-clone/core-science/PlayerResearch';
+import PlayerTreasury from '@civ-clone/core-treasury/PlayerTreasury';
+import PlayerWorld from '@civ-clone/core-player-world/PlayerWorld';
+import Resolution from '@civ-clone/core-diplomacy/Proposal/Resolution';
+import RightOfPassageTerm from '@civ-clone/base-deal-term-right-of-passage/RightOfPassageTerm';
+import Term from '@civ-clone/core-deal/Term';
+import TermAvailable from '@civ-clone/core-deal/Rules/TermAvailable';
+import { areEnemies } from '@civ-clone/civ4/diplomacy/lib/enemies';
+import { dependenciesOf } from '@civ-clone/civ4/diplomacy/lib/dependencies';
+import { expect } from 'chai';
+import { haveOpenBorders } from '@civ-clone/civ4/diplomacy/lib/borders';
+import { inRules } from '@civ-clone/core-deal/terms';
+import { leaderTable } from '@civ-clone/civ4/civilizations/leaderTable';
+import { lengthOf } from '@civ-clone/core-agreement/agreeing';
+import { marginWith } from '@civ-clone/deals/worth';
+import { mayOpenTalks } from '@civ-clone/base-diplomacy/lib/mayOpenTalks';
+import registerAgreements from '@civ-clone/core-agreement/registerRules';
+import registerCiv4 from '@civ-clone/civ4/diplomacy/registerRules';
+import registerDeals from '@civ-clone/deals/registerRules';
+import registerEachTurn from '@civ-clone/base-deal-term-gold-each-turn/registerRules';
+import registerJointResearch from '@civ-clone/base-deal-term-joint-research/registerRules';
+import registerRightOfPassage from '@civ-clone/base-deal-term-right-of-passage/registerRules';
+import { refusalsOf } from '@civ-clone/deals/judge';
+import { replyWith } from '@civ-clone/deals/reply';
+
+/** A person and a leader at peace, who have met, and a third they both know. */
+const setUp = ({ leader = 'Saladin', met = true } = {}) => {
+  const game = new Game();
+
+  (game as any).rng = Object.assign(() => 0.999, {
+    calls: () => 0,
+    restore: () => {},
+    seed: () => 1,
+  });
+
+  registerAgreements(game);
+  registerEachTurn(game);
+  registerJointResearch(game);
+  registerRightOfPassage(game);
+  registerCiv4(game);
+  registerDeals(game);
+  register(game);
+
+  const [person, computer, third] = [Roman, Arabian, Aztec].map(
+    (CivilizationType, index) => {
+      const player = new Player(game.rules),
+        treasury = new PlayerTreasury(
+          player,
+          Gold,
+          game.cityBuilds,
+          game.rules
+        );
+
+      treasury.set(1000);
+      player.setCivilization(new CivilizationType());
+      game.players.register(player);
+      game.playerTreasuries.register(treasury);
+      game.playerResearch.register(
+        new PlayerResearch(player, game.advances, game.rules)
+      );
+      game.clients.register(new (index === 0 ? Client : AIClient)(player));
+      game.playerWorlds.register(
+        Object.assign(Object.create(PlayerWorld.prototype), {
+          includes: () => false,
+          player: () => player,
+          register: () => {},
+          tiles: () => [],
+        })
+      );
+
+      const city = Object.assign(Object.create(City.prototype), {
+        player: () => player,
+        tile: () => null,
+        tiles: () => ({ entries: () => [] }),
+        destroyed: () => false,
+      });
+
+      game.cities.register(city);
+      game.cityGrowth.register(
+        Object.assign(Object.create(CityGrowth.prototype), {
+          city: () => city,
+          size: () => 4,
+        })
+      );
+
+      return player;
+    }
+  );
+
+  computer
+    .civilization()
+    .setLeader(
+      new (leaderTable.find(({ entry }) => entry?.key === leader)!
+        .leader as any)()
+    );
+
+  (met
+    ? [
+        [person, computer],
+        [person, third],
+        [computer, third],
+      ]
+    : []
+  ).forEach(([one, other]) =>
+    game.interactions.register(new Contact(one, other, game.rules))
+  );
+
+  return {
+    computer,
+    game,
+    person,
+    third,
+    learn: (by: Player, ...advances: any[]) =>
+      advances.forEach((advance) =>
+        game.playerResearch.getByPlayer(by).addAdvance(advance)
+      ),
+    may: (from = person, to = computer): boolean =>
+      mayOpenTalks(dependenciesOf(game), from, to),
+    offered: (term: Term): boolean =>
+      game.rules
+        .process(
+          TermAvailable,
+          term,
+          new Deal(term.from(), term.to(), term),
+          null
+        )
+        .every((answer) => answer),
+    /** Why the leader won't have a deal at any price, if it won't. */
+    refused: (...terms: Term[]): string[] =>
+      refusalsOf(game, new Deal(person, computer, ...terms), computer).map(
+        ({ reason }) => reason
+      ),
+    /** Puts `terms` to the leader in an audience of their own, and gives the name of its answer. */
+    put: async (...terms: Term[]): Promise<string> => {
+      const negotiation = new OpenedTalks(person, computer, game.rules),
+        say = async (step: IAction): Promise<IAction> => {
+          negotiation.proceed(step);
+
+          if (step instanceof Resolution) {
+            await step.proposal().resolve(step);
+          }
+
+          return step;
+        };
+
+      await say(negotiation.nextSteps()[0]);
+      await say(negotiation.nextSteps()[0]);
+
+      const step = replyWith(
+        new Deal(person, computer, ...terms),
+        negotiation.nextSteps(),
+        game.rules
+      );
+
+      if ('reason' in step) {
+        return step.reason;
+      }
+
+      await say(step as IAction);
+
+      return (await say(negotiation.nextSteps()[0])).constructor.name;
+    },
+  };
+};
+
+describe('an audience under Civilization IV', (): void => {
+  it('is with any leader they have met, and asked for by a person only', (): void => {
+    const { may, person, computer, third } = setUp();
+
+    expect(may()).equal(true);
+    expect(may(computer, person)).equal(false);
+    expect(may(computer, third)).equal(false);
+    expect(setUp({ met: false }).may()).equal(false);
+  });
+
+  it('waits until a leader at war with them will hear of it', (): void => {
+    const { computer, game, may, person } = setUp();
+
+    expect(goToWar(person, computer, game)).equal(true);
+    expect(may()).equal(false);
+
+    setRemembered(game, computer, person, TURNS.war, 100);
+    expect(may()).equal(true);
+  });
+
+  it('has what is given each turn run for 10 of them, and no joint research', (): void => {
+    const { computer, game, person } = setUp();
+
+    expect(
+      lengthOf(
+        game,
+        new Deal(person, computer, new GoldEachTurnTerm(person, computer, 1))
+      )
+    )
+      .equal(LENGTH)
+      .equal(10);
+    expect(
+      lengthOf(
+        game,
+        new Deal(
+          person,
+          computer,
+          new RightOfPassageTerm(person, computer),
+          new RightOfPassageTerm(computer, person)
+        )
+      )
+    ).greaterThan(1000);
+    expect(inRules(JointResearchTerm, game.rules)).equal(false);
+  });
+
+  it('has on the table what either has learnt to trade', (): void => {
+    const { computer, learn, offered, person } = setUp(),
+      terms = [
+        new AdvanceTerm(person, computer, CodeOfLaws),
+        new GoldTerm(person, computer, 10),
+        new MapsTerm(person, computer),
+        new RightOfPassageTerm(person, computer),
+      ];
+
+    learn(person, CodeOfLaws);
+    expect(terms.map(offered)).eql([false, false, false, false]);
+
+    learn(computer, Alphabet);
+    expect(offered(terms[0])).equal(true);
+    learn(person, Currency);
+    expect(offered(terms[1])).equal(true);
+    learn(computer, Paper);
+    expect(offered(terms[2])).equal(true);
+    learn(person, Writing);
+    expect(offered(terms[3])).equal(true);
+  });
+
+  it('opens borders with a leader who likes them well enough, for good', async (): Promise<void> => {
+    const { computer, game, learn, person, put, refused } = setUp(),
+      both = [
+        new RightOfPassageTerm(person, computer),
+        new RightOfPassageTerm(computer, person),
+      ];
+
+    learn(person, Writing);
+    setRemembered(game, computer, person, 'CancelledOpenBorders', 1);
+    expect(refused(...both)).eql(['hostile']);
+    expect(await put(...both)).equal('Decline');
+    setRemembered(game, computer, person, 'CancelledOpenBorders', 0);
+    expect(await put(...both)).equal('Accept');
+    expect(haveOpenBorders(person, computer, game)).equal(true);
+  });
+
+  it('gets an advance only once others have it, which everybody makes a note of', async (): Promise<void> => {
+    const { computer, game, learn, person, put, refused, third } = setUp(),
+      deal = [
+        new AdvanceTerm(computer, person, CodeOfLaws),
+        new GoldTerm(person, computer, 900),
+      ];
+
+    learn(computer, Alphabet, Currency, CodeOfLaws);
+    expect(refused(...deal)).eql(['hostile']);
+
+    learn(third, CodeOfLaws);
+    expect(await put(...deal)).equal('Accept');
+    expect(game.playerResearch.getByPlayer(person).completed(CodeOfLaws)).equal(
+      true
+    );
+    expect([
+      remembered(game, person, computer, 'TradedTechToUs'),
+      remembered(game, computer, person, 'ReceivedTechFromAny'),
+      remembered(game, third, person, 'ReceivedTechFromAny'),
+      remembered(game, person, computer, 'ReceivedTechFromAny'),
+    ]).eql([1, 1, 1, 0]);
+
+    setRemembered(game, computer, person, 'ReceivedTechFromAny', 1000);
+    learn(computer, Writing);
+    learn(third, Writing);
+    expect(
+      refused(
+        new AdvanceTerm(computer, person, Writing),
+        new GoldTerm(person, computer, 90)
+      )
+    ).eql(['hostile']);
+  });
+
+  it('wants more the less it likes them', (): void => {
+    const { computer, game, person } = setUp(),
+      wants = (): number => marginWith(game, computer, person),
+      before = wants();
+
+    setRemembered(game, computer, person, 'DeclaredWar', 20);
+    expect(wants()).greaterThan(before);
+    expect(Object.values(MARGIN_FOR_ATTITUDE).sort()).eql([
+      0, 0.05, 0.1, 0.25, 0.5,
+    ]);
+  });
+
+  it('ends a war, for a price where the person has more to lose', async (): Promise<void> => {
+    const { computer, game, learn, person, put } = setUp(),
+      peace = [
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person),
+      ];
+
+    learn(person, Currency);
+    goToWar(person, computer, game);
+    setRemembered(game, computer, person, TURNS.war, 100);
+    // The leader has beaten them again and again.
+    setRemembered(game, computer, person, WAR_SUCCESS, 100);
+
+    expect(await put(...peace)).not.equal('Accept');
+    // What it asks is the same however little it thinks of them.
+    expect(await put(...peace, new GoldTerm(person, computer, 980))).not.equal(
+      'Accept'
+    );
+    expect(areEnemies(person, computer, game)).equal(true);
+    expect(await put(...peace, new GoldTerm(person, computer, 1000))).equal(
+      'Accept'
+    );
+    expect(areEnemies(person, computer, game)).equal(false);
+  });
+
+  it('ends one that neither has the better of for nothing', async (): Promise<void> => {
+    const { computer, game, person, put } = setUp();
+
+    goToWar(person, computer, game);
+    setRemembered(game, computer, person, TURNS.war, 100);
+    expect(
+      await put(
+        new PeaceTerm(person, computer),
+        new PeaceTerm(computer, person)
+      )
+    ).equal('Accept');
+    expect(areEnemies(person, computer, game)).equal(false);
+  });
+});
